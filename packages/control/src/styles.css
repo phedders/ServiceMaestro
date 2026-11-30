@@ -5395,6 +5395,11 @@ body.resizing-live-queue {
   font-size: 0.7rem;
 }
 
+.page-content-hint {
+  margin: -2px 0 0;
+  font-size: 0.7rem;
+}
+
 .page-content-box {
   border: 1px solid var(--border);
   border-radius: 9px;

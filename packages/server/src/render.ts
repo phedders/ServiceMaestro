@@ -596,6 +596,48 @@ function paginateBlock(block: Block, options: RenderOptions): Block[] {
   const shouldSmartWrap =
     smartWrapModules.includes(options.smartWrapModule ?? "text");
 
+  // A line containing exactly [---] is a preferred split point. It only takes
+  // effect when the block is longer than the effective lines/page limit.
+  const splitHint = "[---]";
+  let workingBlock = block;
+  if (block.lines.some((line) => line.text.trim() === splitHint)) {
+    const contentLines = block.lines.filter(
+      (line) => line.text.trim() !== splitHint,
+    );
+    if (contentLines.length > metrics.maxLines) {
+      const segments: Block[] = [];
+      let segmentStart = 0;
+      for (let index = 0; index < block.lines.length; index += 1) {
+        if (block.lines[index].text.trim() !== splitHint) continue;
+        const lines = block.lines
+          .slice(segmentStart, index)
+          .filter((line) => line.text.trim() !== splitHint);
+        if (lines.length) {
+          segments.push({
+            section: segments.length === 0 ? block.section : null,
+            lines,
+            hardBreakAfter: false,
+          });
+        }
+        segmentStart = index + 1;
+      }
+      const tail = block.lines
+        .slice(segmentStart)
+        .filter((line) => line.text.trim() !== splitHint);
+      if (tail.length) {
+        segments.push({
+          section: segments.length === 0 ? block.section : null,
+          lines: tail,
+          hardBreakAfter: false,
+        });
+      }
+      if (segments.length > 1) {
+        return segments.flatMap((segment) => paginateBlock(segment, options));
+      }
+    }
+    workingBlock = { ...block, lines: contentLines };
+  }
+
   const pages: Block[] = [];
   let pageLines: string[] = [];
   let pageWords = 0;
@@ -622,7 +664,7 @@ function paginateBlock(block: Block, options: RenderOptions): Block[] {
     if (pageWords >= maxWords) flush();
   };
 
-  for (const line of block.lines) {
+  for (const line of workingBlock.lines) {
     const segments =
       shouldSmartWrap && countWrapWords(line.text) >= smartWrapMinWords
         ? wrapWords(line.text, metrics.charsPerLine)

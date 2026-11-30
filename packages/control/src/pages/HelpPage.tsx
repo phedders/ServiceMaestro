@@ -546,8 +546,13 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 Choose Markdown, plain text, HTML or reStructuredText, plus left or centre alignment.
               </li>
               <li>
-                Use <strong>Insert page marker</strong> for an inline break or <strong>+ Add page box</strong>
-                for separate pages.
+                Use <strong>Insert page marker</strong> for an inline break or{" "}
+                <strong>+ Add page box</strong> for separate pages.
+              </li>
+              <li>
+                Use <strong>Insert split hint</strong> to place <code>[---]</code> on its own line.
+                It is a preferred split point and is only used when the page is longer than the
+                current lines/page limit. The hint line is removed from the output.
               </li>
               <li>Bible passages and quick text use the same page-splitting rules.</li>
             </ul>

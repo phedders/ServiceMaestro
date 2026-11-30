@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 const PAGE_BREAK_RE =
   /\s*(?:<!--\s*-?\s*page\s*-?\s*-->|<hr\b[^>]*class=["'][^"']*page-break[^"']*["'][^>]*>)\s*/i;
 const PAGE_SEPARATOR = "\n\n<!-- page -->\n\n";
+const SPLIT_HINT = "[---]";
 
 function splitPages(value: string): string[] {
   const parts = value.replace(/\r\n?/g, "\n").split(PAGE_BREAK_RE);
@@ -83,6 +84,26 @@ export function PageContentEditor({
     });
   }
 
+  function insertSplitHint() {
+    const index = Math.min(activePage, Math.max(0, pages.length - 1));
+    const element = refs.current[index];
+    const page = pages[index] ?? "";
+    const start = element?.selectionStart ?? page.length;
+    const end = element?.selectionEnd ?? start;
+    const before = page.slice(0, start);
+    const prefix = before.length && !before.endsWith("\n") ? "\n" : "";
+    const marker = `${prefix}${SPLIT_HINT}\n`;
+    const nextPage = page.slice(0, start) + marker + page.slice(end);
+    updatePage(index, nextPage);
+    requestAnimationFrame(() => {
+      const textarea = refs.current[index];
+      if (!textarea) return;
+      const cursor = start + marker.length;
+      textarea.focus();
+      textarea.setSelectionRange(cursor, cursor);
+    });
+  }
+
   return (
     <div className="page-content-editor">
       <div className="page-content-toolbar">
@@ -96,6 +117,14 @@ export function PageContentEditor({
         </button>
         <button
           type="button"
+          className="button ghost small"
+          onClick={insertSplitHint}
+          title="Insert a soft split hint at the cursor. It is used only when the page exceeds the current lines/page limit."
+        >
+          Insert split hint
+        </button>
+        <button
+          type="button"
           className="button small"
           onClick={addPage}
           title="Add another text box for a separate page"
@@ -104,6 +133,10 @@ export function PageContentEditor({
         </button>
         <span className="hint">Both markers and page boxes create new pages.</span>
       </div>
+      <p className="hint page-content-hint">
+        Put <code>[---]</code> on its own line to suggest where a long page should split. The line
+        is removed from the output and is ignored when the page already fits the lines/page limit.
+      </p>
       {pages.map((page, index) => (
         <div className="page-content-box" key={index}>
           <div className="page-content-box-head">

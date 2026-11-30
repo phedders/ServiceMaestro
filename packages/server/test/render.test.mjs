@@ -193,6 +193,52 @@ test("honours semicolon-separated full page names", () => {
   assert.match(pages[3].html, /Chorus/);
 });
 
+test("uses [---] as a preferred split point when the page is too long", () => {
+  const pages = buildPages({
+    kind: "song",
+    title: "Split hint",
+    lyrics:
+      "[Verse 1]\nline one\nline two\n[---]\nline three\nline four\nline five",
+    transpose: 0,
+    maxLines: 3,
+  });
+  assert.equal(pages.length, 2);
+  assert.match(pages[0].html, /line one/);
+  assert.match(pages[0].html, /line two/);
+  assert.doesNotMatch(pages[0].html, /line three/);
+  assert.match(pages[1].html, /line three/);
+  assert.match(pages[1].html, /line five/);
+  assert.doesNotMatch(pages.map((page) => page.html).join(" "), /\[---\]/);
+});
+
+test("ignores [---] when the page already fits", () => {
+  const pages = buildPages({
+    kind: "song",
+    title: "Short split hint",
+    lyrics: "[Verse 1]\nline one\n[---]\nline two",
+    transpose: 0,
+    maxLines: 4,
+  });
+  assert.equal(pages.length, 1);
+  assert.match(pages[0].html, /line one/);
+  assert.match(pages[0].html, /line two/);
+  assert.doesNotMatch(pages[0].html, /\[---\]/);
+});
+
+test("uses [---] in plain text pages", () => {
+  const pages = buildPages({
+    kind: "text",
+    title: "Text split hint",
+    content: "line one\nline two\n[---]\nline three\nline four",
+    transpose: 0,
+    maxLines: 3,
+  });
+  assert.equal(pages.length, 2);
+  assert.match(pages[0].html, /line one/);
+  assert.doesNotMatch(pages[0].html, /line three/);
+  assert.match(pages[1].html, /line three/);
+});
+
 test("uses each duplicate section once when a verse order repeats its label", () => {
   const pages = buildPages({
     kind: "song",
