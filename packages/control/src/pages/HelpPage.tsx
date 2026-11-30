@@ -518,7 +518,8 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 <code>(Last time to Chorus 1b)</code> are detected in the song editor. Review them to
                 remove the instruction text and, where possible, apply a suggested verse order.
                 Simple repeats such as <code>(repeat)</code> or <code>(x2)</code> can instead be
-                kept as italic Markdown notes.
+                kept as italic Markdown notes. Instructions already wrapped in Markdown, RST or
+                simple HTML emphasis are left alone and are not reported as new instructions.
               </li>
               <li>
                 Import from folder scans OpenLP XML, ChordPro and plain-text files. Upload an

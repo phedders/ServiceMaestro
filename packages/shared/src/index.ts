@@ -2114,6 +2114,26 @@ export function isRepeatCountInstruction(
   return /^(?:repeat|x\s*\d+|\d+\s*x)$/i.test(inner.trim());
 }
 
+/**
+ * True when the parenthesised instruction is already wrapped in markup such as
+ * Markdown/RST emphasis, inline code, strikethrough or simple HTML emphasis.
+ */
+function markedUpInstruction(
+  line: string,
+  offset: number,
+  length: number,
+): boolean {
+  const before = line[offset - 1] ?? "";
+  const after = line[offset + length] ?? "";
+  if (before && before === after && /[*_~`]/.test(before)) return true;
+  const beforeText = line.slice(0, offset);
+  const afterText = line.slice(offset + length);
+  return (
+    /<(?:em|i|strong|b|code|span)\b[^>]*>\s*$/i.test(beforeText) &&
+    /^\s*<\/(?:em|i|strong|b|code|span)>/i.test(afterText)
+  );
+}
+
 function songInstructionTarget(inner: string): string | null {
   const lastTime = inner.match(/^last\s+time(?:\s+through)?\s+(?:to\s+)?(.+)$/i);
   if (lastTime) return cleanInstructionTarget(lastTime[1]);
@@ -2246,6 +2266,8 @@ export function songInstructionAnalysis(lyrics: string): SongInstructionAnalysis
       return;
     }
     for (const match of line.matchAll(/\(([^)]+)\)/g)) {
+      const offset = match.index ?? 0;
+      if (markedUpInstruction(line, offset, match[0].length)) continue;
       const inner = match[1].trim().replace(/\s+/g, " ");
       const kind = songInstructionKind(inner);
       if (!kind) continue;
@@ -2274,8 +2296,9 @@ export function removeSongInstructions(lyrics: string): SongInstructionRemoval {
     .map((line) => {
       let changed = false;
       const without = line.replace(
-        /(\*{1,2}|_{1,2})?\(([^)]+)\)(\1)?/g,
-        (match, _opening: string | undefined, raw: string) => {
+        /\(([^)]+)\)/g,
+        (match: string, raw: string, offset: number, whole: string) => {
+          if (markedUpInstruction(whole, offset, match.length)) return match;
           const inner = raw.trim().replace(/\s+/g, " ");
           if (!songInstructionKind(inner)) return match;
           changed = true;
@@ -2310,16 +2333,7 @@ export function italicizeRepeatInstructions(lyrics: string): SongInstructionItal
       (match: string, raw: string, offset: number, whole: string) => {
         const inner = raw.trim().replace(/\s+/g, " ");
         if (!isRepeatCountInstruction(inner)) return match;
-        const before = whole[offset - 1] ?? "";
-        const after = whole[offset + match.length] ?? "";
-        if (
-          before === "*" ||
-          before === "_" ||
-          after === "*" ||
-          after === "_"
-        ) {
-          return match;
-        }
+        if (markedUpInstruction(whole, offset, match.length)) return match;
         return `*${match}*`;
       },
     ),

@@ -93,7 +93,30 @@ Fifth line (Last time to Chorus 1b)`;
   const again = italicizeRepeatInstructions(result.lyrics);
   assert.equal(again.lyrics, result.lyrics);
 
+  const remaining = songInstructionAnalysis(result.lyrics);
+  assert.equal(remaining.instructions.length, 1);
+  assert.equal(remaining.instructions[0].kind, "last-time");
+
   const removed = removeSongInstructions(result.lyrics);
-  assert.doesNotMatch(removed.lyrics, /repeat|x2|x3|x4|Last time/);
+  assert.match(removed.lyrics, /\*\(repeat\)\*/);
+  assert.match(removed.lyrics, /\*\(x2\)\*/);
+  assert.doesNotMatch(removed.lyrics, /Last time/);
   assert.doesNotMatch(removed.lyrics, /\*\*/);
+});
+
+test("ignores instructions already wrapped in markup", () => {
+  const marked = `[v1]
+*(repeat)*
+_(x2)_
+**(x3)**
+~~(x4)~~
+\`(x5)\`
+<em>(x6)</em>`;
+
+  assert.equal(songInstructionAnalysis(marked).instructions.length, 0);
+  const removed = removeSongInstructions(marked);
+  assert.equal(removed.lyrics, marked);
+  const italicized = italicizeRepeatInstructions(marked);
+  assert.equal(italicized.lyrics, marked);
+  assert.equal(italicized.italicized.length, 0);
 });
