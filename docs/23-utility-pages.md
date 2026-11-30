@@ -42,6 +42,8 @@ These pages sit outside the normal service-day flow and are available from the *
 - Per-module permissions can override the role defaults for Songs, Set lists, Images, Tarp, Bible,
   Live, ChurchSuite, Backgrounds, Stingers and Settings.
 - Administrators can create users, reset passwords, rename users and edit roles/permissions.
+- **My account** is always available from the sidebar footer or **Menu → My account**, even when
+  Settings read access is hidden, so users can still change their password and manage passkeys.
 - A user should refresh or reconnect their control window after a permission change.
 - Users can register passkeys and manage their own password from the account panel.
 - Personal settings stay per user, including SongSelect credentials, clicker mappings and saved

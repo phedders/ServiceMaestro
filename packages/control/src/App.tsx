@@ -22,6 +22,7 @@ import { api, ApiError } from "./api";
 import { EMPTY_LIVE } from "./empty";
 import { PageAccessProvider } from "./page-access";
 import { MqttControls } from "./components/MqttControls";
+import { AccountPanel } from "./components/AccountPanel";
 import Login from "./components/Login";
 import LivePage from "./pages/LivePage";
 import SetlistsPage from "./pages/SetlistsPage";
@@ -71,6 +72,7 @@ type Page =
   | "archives"
   | "clicker"
   | "presentations"
+  | "account"
   | "help";
 
 type MenuSection = "features" | "external" | "experimental";
@@ -710,6 +712,8 @@ export default function App() {
         return "Clicker";
       case "presentations":
         return "Presentations";
+      case "account":
+        return "My account";
       case "help":
         return "Help";
     }
@@ -752,10 +756,11 @@ export default function App() {
     "archives",
     "clicker",
     "presentations",
+    "account",
     "help",
   ];
   function canOpenPage(candidate: Page): boolean {
-    if (candidate === "help") return true;
+    if (candidate === "help" || candidate === "account") return true;
     if (candidate === "archives") return canUseArchives;
     if (candidate === "churchsuite") return churchSuiteAvailable;
     return canReadModule(PAGE_MODULE[candidate]);
@@ -780,6 +785,7 @@ export default function App() {
       "clicker",
       "presentations",
       "tarp",
+      "account",
     ] as Page[]
   ).includes(page);
 
@@ -979,6 +985,21 @@ export default function App() {
         )}
         <div className="nav-dropdown-separator" />
         <div className="nav-dropdown-label">Main Configuration</div>
+        <button
+          type="button"
+          className="nav-dropdown-link"
+          role="menuitem"
+          onClick={() => {
+            setPage("account");
+            close();
+          }}
+          title="Manage your password, passkeys and personal credentials"
+        >
+          <span>My account</span>
+          <span className="nav-dropdown-external" aria-hidden="true">
+            ⛉
+          </span>
+        </button>
         {user?.role === "admin" && adapterContext.mqttEnabled && (
           <button
             type="button"
@@ -1408,13 +1429,22 @@ export default function App() {
               <strong>{user.username}</strong>
               <span>{user.role}</span>
             </div>
-            <button
-              className="button ghost small"
-              onClick={logout}
-              title="Sign out of Service Maestro"
-            >
-              Sign out
-            </button>
+            <div className="user-line-actions">
+              <button
+                className="button ghost small"
+                onClick={() => setPage("account")}
+                title="Manage your password, passkeys and personal credentials"
+              >
+                Account
+              </button>
+              <button
+                className="button ghost small"
+                onClick={logout}
+                title="Sign out of Service Maestro"
+              >
+                Sign out
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -1580,6 +1610,7 @@ export default function App() {
           )}
           {page === "backgrounds" && <BackgroundsPage notify={notify} />}
           {page === "stingers" && <StingersPage notify={notify} />}
+          {page === "account" && <AccountPanel user={user} notify={notify} />}
           {page === "help" && <HelpPage onOpenSettings={() => setPage("settings")} />}
           </>
           )}

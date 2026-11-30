@@ -654,6 +654,12 @@ img.brand-mark.large {
   letter-spacing: 0.08em;
 }
 
+.user-line .user-line-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .main {
   overflow: auto;
   padding: 26px 30px 60px;
