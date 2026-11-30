@@ -398,9 +398,7 @@ export default function LivePage({
   );
   const previewLink =
     previewOptions.find((view) => view.id === previewView) ?? previewOptions[0];
-  const previewLabel = previewLink
-    ? previewLink.menuTitle || previewLink.label
-    : "Preview";
+  const previewLabel = previewLink?.label ?? "Preview";
 
   if (live.status === "idle") {
     return (
@@ -526,7 +524,6 @@ export default function LivePage({
           <div className="preview-view-switcher" role="group" aria-label="Preview view">
             {previewOptions.map((view) => {
               const active = previewLink?.id === view.id;
-              const label = view.menuTitle || view.label;
               return (
                 <button
                   key={view.id}
@@ -534,9 +531,9 @@ export default function LivePage({
                   className={`preview-view-button ${active ? "active" : ""}`}
                   aria-pressed={active}
                   onClick={() => setPreviewView(view.id)}
-                  title={`Preview the ${label} live view`}
+                  title={`Preview the ${view.label} live view`}
                 >
-                  {label}
+                  {view.label}
                 </button>
               );
             })}
