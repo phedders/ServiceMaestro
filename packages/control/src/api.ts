@@ -739,10 +739,18 @@ export const api = {
     }
     return data as OpenLpScan;
   },
-  applyOpenLpDatabase: (scanId: string, sourceRefs: string[]) =>
+  applyOpenLpDatabase: (
+    scanId: string,
+    sourceRefs: string[],
+    approvedBy?: string,
+  ) =>
     request<OpenLpApplyReport>("/api/import/openlp/apply", {
       method: "POST",
-      body: JSON.stringify({ scanId, sourceRefs }),
+      body: JSON.stringify({
+        scanId,
+        sourceRefs,
+        ...(approvedBy?.trim() ? { approvedBy: approvedBy.trim() } : {}),
+      }),
     }),
   applyImports: (decisions?: SongImportDecision[], simplifyPageIds = false) =>
     request<SongImportReport>("/api/import/apply", {

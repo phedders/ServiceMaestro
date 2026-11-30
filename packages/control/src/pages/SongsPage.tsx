@@ -146,6 +146,7 @@ export default function SongsPage({
   const [openlpScanning, setOpenlpScanning] = useState(false);
   const [openlpApplying, setOpenlpApplying] = useState(false);
   const [showOpenlpUnchanged, setShowOpenlpUnchanged] = useState(false);
+  const [openlpApprovedBy, setOpenlpApprovedBy] = useState("");
   const [importReport, setImportReport] = useState<SongImportReport | null>(null);
   const [importDecisions, setImportDecisions] = useState<
     Record<
@@ -854,6 +855,7 @@ export default function SongsPage({
       const result = await api.applyOpenLpDatabase(
         openlpScan.scanId,
         [...openlpSelected],
+        openlpApprovedBy,
       );
       await load();
       setOpenlpScan(null);
@@ -1816,6 +1818,21 @@ export default function SongsPage({
           >
             {openlpScanning ? "Scanning…" : "Scan database"}
           </button>
+          <label className="openlp-approved-by">
+            Set approved by (optional)
+            <input
+              value={openlpApprovedBy}
+              onChange={(event) => setOpenlpApprovedBy(event.target.value)}
+              placeholder="e.g. OpenLP import"
+              maxLength={120}
+              disabled={!canApproveSongs || openlpApplying}
+              title={
+                canApproveSongs
+                  ? "Mark every applied song as approved by this text"
+                  : "You do not have permission to approve songs"
+              }
+            />
+          </label>
           <button
             className="button primary"
             onClick={() => void applyOpenLpImport()}
@@ -1825,6 +1842,12 @@ export default function SongsPage({
             {openlpApplying ? "Applying…" : `Apply selected (${openlpSelected.size})`}
           </button>
         </div>
+        {openlpApprovedBy.trim() && (
+          <p className="hint">
+            Applied OpenLP songs will be marked <strong>Approved by {openlpApprovedBy.trim()}</strong>{" "}
+            with the current time.
+          </p>
+        )}
 
         {openlpScan && (
           <>

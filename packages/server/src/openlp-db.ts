@@ -413,6 +413,7 @@ export function previewOpenLpScan(scanId: string, filename: string): OpenLpScan 
 export function applyOpenLpScan(
   scanId: string,
   sourceRefs: string[],
+  approvedBy: string | null = null,
 ): OpenLpApplyReport {
   const file = scanPath(scanId);
   const parsed = parseOpenLpDatabase(file);
@@ -450,6 +451,8 @@ export function applyOpenLpScan(
     if (local) {
       const changes = contentChanges(local.song, remote);
       const contentChanged = changes.some((change) => change !== "Source link");
+      const nextApprovedBy = approvedBy ?? (contentChanged ? null : local.song.approved_by);
+      const nextApprovedAt = approvedBy ? now : contentChanged ? null : local.song.approved_at;
       update.run(
         remote.title,
         remote.alternateTitles,
@@ -460,8 +463,8 @@ export function applyOpenLpScan(
         remote.verseOrder,
         remote.sourceRef,
         `openlp-db/${remote.openlpId}`,
-        contentChanged ? null : local.song.approved_by,
-        contentChanged ? null : local.song.approved_at,
+        nextApprovedBy,
+        nextApprovedAt,
         now,
         local.song.id,
       );
@@ -481,8 +484,8 @@ export function applyOpenLpScan(
         lyrics: remote.lyrics,
         verse_order: remote.verseOrder,
         source_ref: remote.sourceRef,
-        approved_by: contentChanged ? null : local.song.approved_by,
-        approved_at: contentChanged ? null : local.song.approved_at,
+        approved_by: nextApprovedBy,
+        approved_at: nextApprovedAt,
       });
     } else {
       const id = randomUUID();
@@ -500,6 +503,13 @@ export function applyOpenLpScan(
         now,
         now,
       );
+      if (approvedBy) {
+        db.prepare("UPDATE songs SET approved_by = ?, approved_at = ? WHERE id = ?").run(
+          approvedBy,
+          now,
+          id,
+        );
+      }
       report.imported += 1;
       report.songs.push({ id, title: remote.title, sourceRef: remote.sourceRef });
       index.bySourceRef.set(remote.sourceRef, {
@@ -512,8 +522,8 @@ export function applyOpenLpScan(
         lyrics: remote.lyrics,
         verse_order: remote.verseOrder,
         source_ref: remote.sourceRef,
-        approved_by: null,
-        approved_at: null,
+        approved_by: approvedBy,
+        approved_at: approvedBy ? now : null,
       });
     }
   }

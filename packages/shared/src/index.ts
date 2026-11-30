@@ -2414,6 +2414,7 @@ export interface OpenLpScan {
 export interface OpenLpApplyRequest {
   scanId: string;
   sourceRefs: string[];
+  approvedBy?: string | null;
 }
 
 export interface OpenLpApplyReport {

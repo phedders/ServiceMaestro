@@ -84,10 +84,12 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
     const selected = first.songs
       .filter((song) => song.status !== "unchanged")
       .map((song) => song.sourceRef);
-    const apply = applyOpenLpScan(scanId, selected);
+    const apply = applyOpenLpScan(scanId, selected, "OpenLP import");
 
     const stored = db
-      .prepare("SELECT id, title, source, source_ref, lyrics FROM songs ORDER BY id")
+      .prepare(
+        "SELECT id, title, source, source_ref, lyrics, approved_by, approved_at FROM songs ORDER BY id",
+      )
       .all();
 
     const scanId2 = storeOpenLpScan(
@@ -108,7 +110,11 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
     const third = previewOpenLpScan(scanId3, "songs.sqlite");
     const thirdChanged = third.songs.find((song) => song.sourceRef === "openlp:1");
     const apply3 = applyOpenLpScan(scanId3, ["openlp:1"]);
-    const updated = db.prepare("SELECT title, lyrics FROM songs WHERE source_ref = 'openlp:1'").get();
+    const updated = db
+      .prepare(
+        "SELECT title, lyrics, approved_by, approved_at FROM songs WHERE source_ref = 'openlp:1'",
+      )
+      .get();
 
     console.log(JSON.stringify({
       first: {
@@ -180,6 +186,8 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
   for (const song of data.stored) {
     assert.equal(song.source, "openlp");
     assert.match(song.source_ref, /^openlp:/);
+    assert.equal(song.approved_by, "OpenLP import");
+    assert.ok(song.approved_at);
   }
 
   assert.deepEqual(
@@ -191,4 +199,6 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
   assert.equal(data.apply3.updated, 1);
   assert.equal(data.updated.title, "OpenLP One Updated");
   assert.match(data.updated.lyrics, /Changed lyric/);
+  assert.equal(data.updated.approved_by, null);
+  assert.equal(data.updated.approved_at, null);
 });

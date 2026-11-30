@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requirePermission } from "../auth.js";
+import { hasSongApprovalPermission } from "../users.js";
 import { importSongs, scanSongs } from "../importer.js";
 import { parseSongFile } from "../importers/index.js";
 import {
@@ -34,6 +35,7 @@ const parseSchema = z.object({
 const openLpApplySchema = z.object({
   scanId: z.string().uuid(),
   sourceRefs: z.array(z.string().trim().min(1).max(200)).max(5000),
+  approvedBy: z.string().trim().max(120).optional().nullable(),
 });
 
 export async function importRoutes(app: FastifyInstance): Promise<void> {
@@ -101,8 +103,16 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
       if (!parsed.success) {
         return reply.code(400).send({ error: "Invalid import selection", issues: parsed.error.issues });
       }
+      const approvedBy = parsed.data.approvedBy?.trim() || null;
+      if (approvedBy && !hasSongApprovalPermission(request.user!)) {
+        return reply.code(403).send({ error: "No song approval permission" });
+      }
       try {
-        return applyOpenLpScan(parsed.data.scanId, parsed.data.sourceRefs);
+        return applyOpenLpScan(
+          parsed.data.scanId,
+          parsed.data.sourceRefs,
+          approvedBy,
+        );
       } catch (error) {
         return reply.code(400).send({ error: (error as Error).message });
       }

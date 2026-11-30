@@ -5389,6 +5389,10 @@ body.resizing-live-queue {
   flex: 1 1 320px;
 }
 
+.openlp-import-controls .openlp-approved-by {
+  flex: 0 1 220px;
+}
+
 .openlp-summary {
   display: flex;
   align-items: center;
