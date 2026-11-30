@@ -2957,6 +2957,18 @@ body.resizing-live-queue {
   width: fit-content;
 }
 
+.permission-check.read-only-chip {
+  cursor: default;
+  opacity: 0.55;
+  border-style: dashed;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.permission-check-placeholder {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .account-permission-row {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);

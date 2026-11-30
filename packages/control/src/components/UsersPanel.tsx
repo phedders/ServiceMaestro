@@ -556,17 +556,34 @@ function PermissionChecks({
         <div className="permission-grid">
           {modules.map((module) => {
             const readOnly = "readOnly" in module && module.readOnly === true;
-            const readable = Boolean(readPermissions[module.id]) && !readOnly;
+            if (readOnly) {
+              return (
+                <span
+                  key={module.id}
+                  className="permission-check read-only-chip"
+                  title={`${module.label} is a read-only module`}
+                  aria-disabled="true"
+                >
+                  <input
+                    type="checkbox"
+                    className="permission-check-placeholder"
+                    disabled
+                    aria-hidden="true"
+                    tabIndex={-1}
+                  />
+                  {module.label}
+                </span>
+              );
+            }
+            const readable = Boolean(readPermissions[module.id]);
             return (
               <label
                 key={module.id}
                 className={`permission-check ${readable ? "" : "disabled"}`}
                 title={
-                  readOnly
-                    ? `${module.label} is a read-only module`
-                    : readable
-                      ? `Allow changes to ${module.label}: ${module.description}`
-                      : `Read access to ${module.label} is required before write access can be enabled`
+                  readable
+                    ? `Allow changes to ${module.label}: ${module.description}`
+                    : `Read access to ${module.label} is required before write access can be enabled`
                 }
               >
                 <input
