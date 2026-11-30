@@ -63,7 +63,11 @@ export async function liveRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const parsed = quickTextSchema.safeParse(request.body);
       if (!parsed.success) return reply.code(400).send({ error: "Invalid text" });
-      return { state: live.quickText(parsed.data.text) };
+      return {
+        state: parsed.data.replace
+          ? live.quickTextNow(parsed.data.text)
+          : live.quickText(parsed.data.text),
+      };
     },
   );
 

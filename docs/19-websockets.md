@@ -274,11 +274,14 @@ socket.emit("live:quickText", {
 | Field | Rules |
 | --- | --- |
 | `text` | Required string, 1–50,000 characters. |
-| `mode` | Optional `direct` or `setlist`. Reserved for compatibility; the server appends quick text to the current live page queue. |
+| `mode` | Optional `direct` or `setlist`. Reserved for compatibility. |
+| `replace` | Optional boolean. When true, replaces the live page queue with the text as a temporary overlay, matching **Make LIVE Now**; the set list is unchanged. |
 
-Quick text appends its pages to the current live page queue, becomes the active page and does not
-edit the set list. Changing to another set-list item clears the appended queue, including quick
-text and quick images. The quick-text event is also recorded in the activity log.
+By default quick text appends its pages to the current live page queue, becomes the active page
+and does not edit the set list. With `replace: true` it acts like a quick song overlay and replaces
+the current live pages until navigation leaves the overlay. Changing to another set-list item
+clears the appended queue, including quick text and quick images. The quick-text event is also
+recorded in the activity log.
 
 ## 6. HTTP equivalents
 

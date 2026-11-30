@@ -320,7 +320,8 @@ export async function buildApp(
           module: "live",
           detail: parsed.data.text.slice(0, 500),
         });
-        live.quickText(parsed.data.text);
+        if (parsed.data.replace) live.quickTextNow(parsed.data.text);
+        else live.quickText(parsed.data.text);
       }
     });
   });

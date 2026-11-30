@@ -18,10 +18,12 @@ import { useSessionState } from "../session-state";
 export default function BiblePage({
   live,
   onQuickText,
+  onQuickTextNow,
   notify,
 }: {
   live: LiveState;
   onQuickText: (text: string) => void;
+  onQuickTextNow: (text: string) => void;
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
   const { canWrite } = usePageAccess();
@@ -255,6 +257,12 @@ export default function BiblePage({
     if (body) onQuickText(body);
   }
 
+  function makeLiveNow() {
+    if (!canWrite) return;
+    const body = passageBody();
+    if (body) onQuickTextNow(body);
+  }
+
   async function addToSetlist() {
     if (!canWrite) return;
     const body = passageBody(layout === "paragraph");
@@ -449,22 +457,36 @@ export default function BiblePage({
             <BibleLayoutButtons value={layout} onChange={setLayout} />
           </div>
           <div className="bible-target">
-            <label>
-              Current set list
-              <select
-                value={targetSetlist}
-                onChange={(event) => setTargetSetlist(event.target.value)}
-                disabled={!canWrite}
+            <div className="bible-setlist-picker">
+              <label>
+                Current set list
+                <select
+                  value={targetSetlist}
+                  onChange={(event) => setTargetSetlist(event.target.value)}
+                  disabled={!canWrite}
+                >
+                  {!setlists.length && <option value="">No set lists yet</option>}
+                  {setlists.map((setlist) => (
+                    <option key={setlist.id} value={setlist.id}>
+                      {setlist.name} — {compactDate(setlist.serviceDate)}
+                      {setlist.serviceTime ? ` ${setlist.serviceTime}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="button"
+                onClick={addToSetlist}
+                disabled={!canWrite || !targetSetlist || !verses.length || adding}
+                title={
+                  canWrite
+                    ? "Adds a text item to the selected set list without changing the live output"
+                    : "Read-only access to Bible"
+                }
               >
-                {!setlists.length && <option value="">No set lists yet</option>}
-                {setlists.map((setlist) => (
-                  <option key={setlist.id} value={setlist.id}>
-                    {setlist.name} — {compactDate(setlist.serviceDate)}
-                    {setlist.serviceTime ? ` ${setlist.serviceTime}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+                {adding ? "Adding…" : "Add to current setlist"}
+              </button>
+            </div>
             <div className="button-row">
               <button
                 className="button ghost"
@@ -478,18 +500,6 @@ export default function BiblePage({
                 Copy text
               </button>
               <button
-                className="button"
-                onClick={addToSetlist}
-                disabled={!canWrite || !targetSetlist || !verses.length || adding}
-                title={
-                  canWrite
-                    ? "Adds a text item to the selected set list without changing the live output"
-                    : "Read-only access to Bible"
-                }
-              >
-                {adding ? "Adding…" : "Add to current setlist"}
-              </button>
-              <button
                 className="button primary"
                 onClick={display}
                 disabled={!canWrite || !verses.length || live.status === "idle"}
@@ -500,6 +510,18 @@ export default function BiblePage({
                 }
               >
                 Add to live page queue
+              </button>
+              <button
+                className="button primary"
+                onClick={makeLiveNow}
+                disabled={!canWrite || !verses.length || live.status === "idle"}
+                title={
+                  canWrite
+                    ? "Replace the live page queue with this passage now; the set list is unchanged"
+                    : "Read-only access to Bible"
+                }
+              >
+                Make LIVE Now
               </button>
             </div>
           </div>

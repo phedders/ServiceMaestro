@@ -1008,6 +1008,54 @@ class LiveService {
     return this.appendQuickItem(item);
   }
 
+  /**
+   * Replace the live page queue with a one-off text overlay, mirroring the
+   * Songs page "Make LIVE Now" action. The set list is never modified.
+   */
+  quickTextNow(text: string): LiveState {
+    if (!this.active) return idleState();
+    const record = this.active;
+    const item: SnapshotItem = {
+      kind: "text",
+      itemId: null,
+      songId: null,
+      title: "Quick text",
+      content: text,
+      format: "text",
+      textAlign: "left",
+      transpose: 0,
+      maxLines: record.state.maxLines,
+      verseOrder: null,
+      notes: null,
+    };
+    if (!record.transient) {
+      record.transientReturnItemIndex =
+        record.state.itemIndex >= 0 ? record.state.itemIndex : 0;
+    }
+    record.transient = item;
+    record.quickAppendedItems = [];
+    record.state.mode = "text";
+    record.state.title = "Quick text";
+    record.state.itemIndex = -1;
+    record.state.pageIndex = 0;
+    record.state.halfPageMode = false;
+    record.state.halfPageOffset = 0;
+    record.state.blank = false;
+    record.state.appendedItems = [];
+    record.state.queuedItemIndex = null;
+    record.state.queuedTitle = null;
+    record.state.queuedPages = [];
+    record.state.queuedMaxLines = null;
+    record.state.queuedOutOfDatePages = [];
+    record.state.stagePreview = false;
+    this.renderCurrent();
+    record.state.version += 1;
+    record.state.updatedAt = now();
+    this.persist();
+    this.broadcast();
+    return this.getState();
+  }
+
   quickSong(
     songId: string,
     options: { keyOverride?: string | null; transpose?: number; verseOrder?: string | null } = {},

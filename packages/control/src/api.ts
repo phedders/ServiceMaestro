@@ -863,6 +863,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ text, mode }),
     }),
+  quickTextNow: (text: string) =>
+    request<{ state: LiveState }>("/api/live/quick-text", {
+      method: "POST",
+      body: JSON.stringify({ text, mode: "direct", replace: true }),
+    }),
   quickSong: (songId: string) =>
     request<{ state: LiveState }>("/api/live/quick-song", {
       method: "POST",

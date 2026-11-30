@@ -465,7 +465,9 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
               </li>
               <li>
                 <strong>Add to current setlist</strong> saves the passage; <strong>Add to live
-                page queue</strong> appends it to the live queue without saving.
+                page queue</strong> appends it to the live queue without saving. <strong>Make LIVE
+                Now</strong> replaces the current live page queue with the passage and does not
+                change the set list.
               </li>
               {churchSuiteEnabled && (
                 <>

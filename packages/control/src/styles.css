@@ -5549,6 +5549,13 @@ body.resizing-live-queue {
   min-width: 260px;
 }
 
+.bible-setlist-picker {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .checkbox {
   display: flex;
   align-items: center;
@@ -5626,6 +5633,11 @@ body.resizing-live-queue {
 
   .bible-target label {
     min-width: 0;
+  }
+
+  .bible-setlist-picker {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 

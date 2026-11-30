@@ -559,6 +559,17 @@ export default function App() {
     }
   };
 
+  const quickTextNow = async (text: string) => {
+    if (!canWriteLive) return;
+    try {
+      const result = await api.quickTextNow(text);
+      setLive(result.state);
+      notify("Text is now live");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not display text", "error");
+    }
+  };
+
   const quickSong = async (songId: string) => {
     if (!canWriteLive) return;
     try {
@@ -1442,7 +1453,14 @@ export default function App() {
               <TarpPage notify={notify} />
             </Suspense>
           )}
-          {page === "bible" && <BiblePage live={live} onQuickText={quickText} notify={notify} />}
+          {page === "bible" && (
+            <BiblePage
+              live={live}
+              onQuickText={quickText}
+              onQuickTextNow={quickTextNow}
+              notify={notify}
+            />
+          )}
           {page === "churchsuite" && churchSuiteAvailable && (
             <ChurchsuitePage notify={notify} onOpenSetlists={() => setPage("setlists")} />
           )}

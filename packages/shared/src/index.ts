@@ -2569,6 +2569,7 @@ export const livePagePreviewSchema = z.object({
 export const quickTextSchema = z.object({
   text: z.string().min(1).max(50_000),
   mode: z.enum(["direct", "setlist"]).default("direct"),
+  replace: z.boolean().optional(),
 });
 
 export const quickSongSchema = z.object({

@@ -47,6 +47,8 @@ test("quick text and images append to the live queue and become active", () => {
     const imagePage = image.pages[image.pageIndex];
     const previousToText = live.command({ type: "page", delta: -1 });
     const previousToSong = live.command({ type: "page", delta: -1 });
+    const replaced = live.quickTextNow("Replacement only");
+    const replacedPage = replaced.pages[replaced.pageIndex];
     const reloaded = live.command({ type: "goto", itemIndex: 0 });
 
     console.log(JSON.stringify({
@@ -92,6 +94,15 @@ test("quick text and images append to the live queue and become active", () => {
         pageIndex: previousToSong.pageIndex,
         mode: previousToSong.mode,
         title: previousToSong.title,
+      },
+      replaced: {
+        itemIndex: replaced.itemIndex,
+        pageCount: replaced.pageCount,
+        pageIndex: replaced.pageIndex,
+        appendedItems: replaced.appendedItems,
+        mode: replaced.mode,
+        title: replaced.title,
+        html: replacedPage.html,
       },
       reloaded: {
         itemIndex: reloaded.itemIndex,
@@ -154,6 +165,15 @@ test("quick text and images append to the live queue and become active", () => {
     pageIndex: 3,
     mode: "song",
     title: "Song B",
+  });
+  assert.deepEqual(data.replaced, {
+    itemIndex: -1,
+    pageCount: 1,
+    pageIndex: 0,
+    appendedItems: [],
+    mode: "text",
+    title: "Quick text",
+    html: '<div class="slide-inner" style="text-align:left"><div class="line">Replacement only</div></div>',
   });
   assert.deepEqual(data.reloaded, {
     itemIndex: 0,
