@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  normalizeSearchText,
   removeSongInstructions,
   simplifySongPageIds,
   songInstructionAnalysis,
@@ -379,11 +380,11 @@ export default function SongsPage({
   }
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeSearchText(search);
     if (!q) return songs;
     return songs.filter((song) =>
       songSearchValues(song, searchFieldMode, searchBody).some((value) =>
-        value.toLowerCase().includes(q),
+        normalizeSearchText(value).includes(q),
       ),
     );
   }, [songs, search, searchFieldMode, searchBody]);

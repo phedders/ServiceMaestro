@@ -264,6 +264,16 @@ export function songLyricsWithoutChords(lyrics: string): string {
     .join("\n");
 }
 
+/** Lower-case text with combining accents removed, for forgiving search. */
+export function normalizeSearchText(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Normalized song text with chord symbols and section labels removed.
  * Used to estimate whether two versions differ only by their chords.

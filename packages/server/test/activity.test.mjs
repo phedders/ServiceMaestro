@@ -32,17 +32,18 @@ test("records and filters user activity", () => {
     const user = mapUser(getUserById("activity-user"));
     logActivity({ user, action: "login", module: "auth", status: 200, detail: "Password login" });
     logActivity({ user, action: "create", module: "songs", path: "/api/songs", status: 201 });
-    logActivity({ user, action: "download_pdf", module: "setlists", status: 200, detail: "Big Print PDF" });
+    logActivity({ user, action: "download_pdf", module: "setlists", status: 200, detail: "Café Big Print PDF" });
     logActivity({ user, action: "export", module: "settings", status: 200, detail: 'a, "quoted"\\nline' });
     const beforePrune = {
       all: listActivity(),
       songs: listActivity({ module: "songs" }),
       search: listActivity({ q: "Print" }),
+      accent: listActivity({ q: "Cafe" }),
     };
     const retentionDefault = getActivityRetentionDays();
     db.prepare("UPDATE activity_log SET created_at = ? WHERE detail = ?").run(
       new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString(),
-      "Big Print PDF",
+      "Café Big Print PDF",
     );
     const retentionSaved = saveActivityRetentionDays(30);
     const afterPrune = listActivity({ q: "Print" });
@@ -82,6 +83,8 @@ test("records and filters user activity", () => {
   assert.equal(data.songs.entries[0].path, "/api/songs");
   assert.equal(data.search.total, 1);
   assert.equal(data.search.entries[0].action, "download_pdf");
+  assert.equal(data.accent.total, 1);
+  assert.equal(data.accent.entries[0].action, "download_pdf");
   assert.match(
     data.settingsCsv,
     /^id,created_at,username,action,module,method,path,status,detail,ip,user_agent\r\n/,

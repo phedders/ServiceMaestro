@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ImageAsset, LiveState, SetlistSummary } from "@sm/shared";
+import {
+  normalizeSearchText,
+  type ImageAsset,
+  type LiveState,
+  type SetlistSummary,
+} from "@sm/shared";
 import { api, ApiError } from "../api";
 import { usePageAccess } from "../page-access";
 import { compactDate, compactDateTime, pickCurrentSetlist } from "../service-date";
@@ -126,9 +131,11 @@ export default function ImagesPage({
   }, []);
 
   const tree = useMemo(() => buildTree(images), [images]);
-  const query = search.trim().toLowerCase();
+  const query = normalizeSearchText(search);
   const visible = images.filter((image) => {
-    if (query) return `${image.name} ${image.folder}`.toLowerCase().includes(query);
+    if (query) {
+      return normalizeSearchText(`${image.name} ${image.folder}`).includes(query);
+    }
     return folder === "" || image.folder === folder || image.folder.startsWith(`${folder}/`);
   });
 

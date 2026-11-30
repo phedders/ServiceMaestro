@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  normalizeSearchText,
   parseImageListContent,
   type SetlistDetail,
   type SetlistItem,
@@ -368,11 +369,11 @@ export default function MusiciansPage({
   const allSongsKey = transposeKey(selectedAllSong?.key, allSongsSemitones);
   const selectedAllSongAssets = selectedSongId ? allSongAssets[selectedSongId] ?? [] : [];
   const filteredAllSongs = useMemo(() => {
-    const query = songSearch.trim().toLowerCase();
+    const query = normalizeSearchText(songSearch);
     if (!query) return allSongs;
     return allSongs.filter((song) =>
-      [song.title, song.alternateTitles ?? "", song.author ?? "", song.ccli ?? ""].some((value) =>
-        value.toLowerCase().includes(query),
+      [song.title, song.alternateTitles ?? "", song.author ?? "", song.ccli ?? ""].some(
+        (value) => normalizeSearchText(value).includes(query),
       ),
     );
   }, [allSongs, songSearch]);

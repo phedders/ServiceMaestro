@@ -8,6 +8,7 @@ import {
   parseTarpItemContent,
   serializeImageListContent,
   serializeTarpItemContent,
+  normalizeSearchText,
   songHasChords,
   songPageOrder,
   type BackgroundAsset,
@@ -2240,7 +2241,7 @@ export default function SetlistsPage({
     }
   }
 
-  const songQuery = songSearch.trim().toLowerCase();
+  const songQuery = normalizeSearchText(songSearch);
   const filteredSongs = songs.filter((song) => {
     if (!songQuery) return true;
     const fields: string[] = [];
@@ -2248,7 +2249,7 @@ export default function SetlistsPage({
     if (songSearchFields.alternateTitles) fields.push(song.alternateTitles ?? "");
     if (songSearchFields.firstLines) fields.push(songFirstLines(song));
     if (songSearchFields.body) fields.push(song.lyrics);
-    return fields.some((value) => value.toLowerCase().includes(songQuery));
+    return fields.some((value) => normalizeSearchText(value).includes(songQuery));
   });
   const imageListFolderImages =
     imageListFolder === null ? [] : imagesForFolder(images, imageListFolder);

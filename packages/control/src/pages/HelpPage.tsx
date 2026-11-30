@@ -336,6 +336,10 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 <code>a[C]mazing</code>.
               </li>
               <li>
+                Library and list search boxes ignore case and accents, so <code>cafe</code> finds
+                <code>Café</code>.
+              </li>
+              <li>
                 <code>[Verse 1]</code> on its own line becomes a section label. Blank lines separate
                 sections.
               </li>

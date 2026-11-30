@@ -1,7 +1,33 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyRequest } from "fastify";
-import type { ActivityEntry, ActivityPage, PublicUser } from "@sm/shared";
+import {
+  normalizeSearchText,
+  type ActivityEntry,
+  type ActivityPage,
+  type PublicUser,
+} from "@sm/shared";
 import { db } from "./db.js";
+
+function registerSearchFunction(): boolean {
+  const fold = (value: unknown) => normalizeSearchText(String(value ?? ""));
+  try {
+    db.function("sm_search_text", { deterministic: true }, fold);
+    return true;
+  } catch {
+    try {
+      (
+        db as unknown as {
+          function: (name: string, callback: (value: unknown) => string) => void;
+        }
+      ).function("sm_search_text", fold);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+const hasSearchFunction = registerSearchFunction();
 
 interface ActivityRow {
   id: string;
@@ -296,11 +322,20 @@ export function listActivity(options: {
     params.push(options.userId);
   }
   if (options.q?.trim()) {
+    const columns = ["username", "action", "module", "path", "detail"];
     where.push(
-      "(username LIKE ? OR action LIKE ? OR module LIKE ? OR path LIKE ? OR detail LIKE ?)",
+      `(${columns
+        .map((column) =>
+          hasSearchFunction
+            ? `sm_search_text(${column}) LIKE ?`
+            : `${column} LIKE ?`,
+        )
+        .join(" OR ")})`,
     );
-    const value = `%${options.q.trim()}%`;
-    params.push(value, value, value, value, value);
+    const value = `%${
+      hasSearchFunction ? normalizeSearchText(options.q) : options.q.trim()
+    }%`;
+    params.push(...columns.map(() => value));
   }
   const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const total = (
