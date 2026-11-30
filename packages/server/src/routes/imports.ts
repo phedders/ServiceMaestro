@@ -11,7 +11,12 @@ import {
   previewOpenLpScan,
   storeOpenLpScan,
 } from "../openlp-db.js";
-import { getAppSettings } from "../settings.js";
+import {
+  getOpenLpRemoteCredentials,
+  getOpenLpRemoteSettings,
+  saveOpenLpRemoteSettings,
+} from "../openlp-remote.js";
+import { saveSharedSettingsToGit } from "../git-store.js";
 
 const applySchema = z.object({
   paths: z.array(z.string().min(1).max(1000)).max(2000).optional(),
@@ -38,6 +43,13 @@ const openLpApplySchema = z.object({
   scanId: z.string().uuid(),
   sourceRefs: z.array(z.string().trim().min(1).max(200)).max(5000),
   approvedBy: z.string().trim().max(120).optional().nullable(),
+});
+
+const openLpRemoteSchema = z.object({
+  url: z.string().trim().url().max(2000).nullable(),
+  username: z.string().trim().max(200).optional().nullable(),
+  password: z.string().max(500).optional(),
+  clearPassword: z.boolean().optional(),
 });
 
 export async function importRoutes(app: FastifyInstance): Promise<void> {
@@ -76,8 +88,28 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
 
   app.get(
     "/api/import/openlp/remote",
-    { preHandler: [requireAuth, requirePermission("songs")] },
-    async () => ({ url: getAppSettings().openLpRemoteUrl }),
+    { preHandler: requireAuth },
+    async () => getOpenLpRemoteSettings(),
+  );
+
+  app.put(
+    "/api/import/openlp/remote",
+    { preHandler: [requireAuth, requirePermission("settings")] },
+    async (request, reply) => {
+      const parsed = openLpRemoteSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "Invalid OpenLP remote settings", issues: parsed.error.issues });
+      }
+      try {
+        const settings = saveOpenLpRemoteSettings(parsed.data);
+        await saveSharedSettingsToGit().catch((error) =>
+          request.log.warn({ err: error }, "shared OpenLP URL save failed"),
+        );
+        return settings;
+      } catch (error) {
+        return reply.code(400).send({ error: (error as Error).message });
+      }
+    },
   );
 
   app.post(
@@ -85,8 +117,11 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
     { preHandler: [requireAuth, requirePermission("songs")] },
     async (_request, reply) => {
       try {
+        const remote = getOpenLpRemoteCredentials();
         const downloaded = await downloadOpenLpRemote(
-          getAppSettings().openLpRemoteUrl,
+          remote.url,
+          remote.username,
+          remote.password,
         );
         const scanId = storeOpenLpScan(downloaded.buffer, downloaded.filename);
         try {
@@ -106,8 +141,11 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
     { preHandler: [requireAuth, requirePermission("songs")] },
     async (_request, reply) => {
       try {
+        const remote = getOpenLpRemoteCredentials();
         const downloaded = await downloadOpenLpRemote(
-          getAppSettings().openLpRemoteUrl,
+          remote.url,
+          remote.username,
+          remote.password,
         );
         const scanId = storeOpenLpScan(downloaded.buffer, downloaded.filename);
         const preview = previewOpenLpScan(scanId, downloaded.filename);

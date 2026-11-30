@@ -10,6 +10,7 @@ import type {
 } from "@sm/shared";
 import { DATA_DIR } from "./config.js";
 import { db } from "./db.js";
+import { parseRemoteCredentials } from "./openlp-remote.js";
 
 const OPENLP_SOURCE = "openlp";
 const SCAN_DIR = path.join(DATA_DIR, "imports", "openlp");
@@ -374,22 +375,32 @@ function cleanupScans(): void {
 
 export async function downloadOpenLpRemote(
   url: string | null,
+  username = "",
+  password = "",
 ): Promise<{ buffer: Buffer; filename: string }> {
   const value = url?.trim();
   if (!value) throw new Error("No OpenLP remote URL is configured in Settings");
   let parsed: URL;
+  const inline = parseRemoteCredentials(value);
+  const user = username || inline.username;
+  const pass = password || inline.password;
   try {
-    parsed = new URL(value);
+    parsed = new URL(inline.url ?? value);
   } catch {
     throw new Error("The OpenLP remote URL is not valid");
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("The OpenLP remote URL must use HTTP or HTTPS");
   }
+  const headers: Record<string, string> = {};
+  if (user || pass) {
+    headers.authorization = `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`;
+  }
   let response: Response;
   try {
     response = await fetch(parsed.toString(), {
       redirect: "follow",
+      headers,
       signal: AbortSignal.timeout(30_000),
     });
   } catch (error) {

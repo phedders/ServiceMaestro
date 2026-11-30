@@ -118,6 +118,10 @@ export default function SettingsPage({
   const [gitSyncing, setGitSyncing] = useState(false);
   const [gitExporting, setGitExporting] = useState(false);
   const [openLpUrlDraft, setOpenLpUrlDraft] = useState("");
+  const [openLpUsernameDraft, setOpenLpUsernameDraft] = useState("");
+  const [openLpPasswordDraft, setOpenLpPasswordDraft] = useState("");
+  const [openLpHasPassword, setOpenLpHasPassword] = useState(false);
+  const [openLpClearPassword, setOpenLpClearPassword] = useState(false);
   const [openLpSyncing, setOpenLpSyncing] = useState(false);
   const [openLpSyncResult, setOpenLpSyncResult] = useState("");
 
@@ -143,6 +147,14 @@ export default function SettingsPage({
         setSettings(result.settings);
         setSavedSettings(result.settings);
         setOpenLpUrlDraft(result.settings.openLpRemoteUrl ?? "");
+      })
+      .catch(() => undefined);
+    api
+      .openLpRemote()
+      .then((result) => {
+        setOpenLpUrlDraft(result.url ?? "");
+        setOpenLpUsernameDraft(result.username);
+        setOpenLpHasPassword(result.hasPassword);
       })
       .catch(() => undefined);
     api
@@ -556,17 +568,35 @@ export default function SettingsPage({
     notify("Keyboard shortcuts reset to defaults");
   }
 
-  async function saveOpenLpUrl() {
+  function applyOpenLpRemoteInfo(result: {
+    url: string | null;
+    username: string;
+    hasPassword: boolean;
+  }) {
+    setOpenLpUrlDraft(result.url ?? "");
+    setOpenLpUsernameDraft(result.username);
+    setOpenLpHasPassword(result.hasPassword);
+    setOpenLpPasswordDraft("");
+    setOpenLpClearPassword(false);
+    const next = { ...settings, openLpRemoteUrl: result.url };
+    setSettings(next);
+    setSavedSettings(next);
+  }
+
+  async function saveOpenLpRemote() {
     const url = openLpUrlDraft.trim() || null;
     setSavingSettings(true);
     try {
-      const result = await api.saveSettings({ ...settings, openLpRemoteUrl: url });
-      setSettings(result.settings);
-      setSavedSettings(result.settings);
-      setOpenLpUrlDraft(result.settings.openLpRemoteUrl ?? "");
-      notify("OpenLP database URL saved");
+      const result = await api.saveOpenLpRemote({
+        url,
+        username: openLpUsernameDraft.trim() || null,
+        password: openLpPasswordDraft || undefined,
+        clearPassword: openLpClearPassword,
+      });
+      applyOpenLpRemoteInfo(result);
+      notify("OpenLP remote connection saved");
     } catch (error) {
-      notify(error instanceof ApiError ? error.message : "Could not save OpenLP URL", "error");
+      notify(error instanceof ApiError ? error.message : "Could not save OpenLP connection", "error");
     } finally {
       setSavingSettings(false);
     }
@@ -581,11 +611,13 @@ export default function SettingsPage({
     setOpenLpSyncing(true);
     setOpenLpSyncResult("");
     try {
-      if (url !== settings.openLpRemoteUrl) {
-        const saved = await api.saveSettings({ ...settings, openLpRemoteUrl: url });
-        setSettings(saved.settings);
-        setSavedSettings(saved.settings);
-      }
+      const saved = await api.saveOpenLpRemote({
+        url,
+        username: openLpUsernameDraft.trim() || null,
+        password: openLpPasswordDraft || undefined,
+        clearPassword: openLpClearPassword,
+      });
+      applyOpenLpRemoteInfo(saved);
       const result = await api.syncOpenLpDatabase();
       setOpenLpSyncResult(
         `${result.preview.newCount} new, ${result.preview.changedCount} changed, ${result.preview.unchangedCount} unchanged · imported ${result.report.imported}, updated ${result.report.updated}, skipped ${result.report.skipped}`,
@@ -1015,14 +1047,48 @@ export default function SettingsPage({
               type="url"
             />
           </label>
+          <div className="output-form-grid">
+            <label>
+              Username
+              <input
+                value={openLpUsernameDraft}
+                onChange={(event) => setOpenLpUsernameDraft(event.target.value)}
+                placeholder="Optional"
+                autoComplete="username"
+              />
+            </label>
+            <label>
+              Password
+              <input
+                value={openLpPasswordDraft}
+                onChange={(event) => setOpenLpPasswordDraft(event.target.value)}
+                placeholder={openLpHasPassword ? "Saved — leave blank to keep" : "Optional"}
+                type="password"
+                autoComplete="new-password"
+              />
+            </label>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={openLpClearPassword}
+                onChange={(event) => setOpenLpClearPassword(event.target.checked)}
+                disabled={!openLpHasPassword}
+              />
+              Remove saved password
+            </label>
+          </div>
+          <p className="hint">
+            You can paste a URL containing <code>user:password@</code>; the credentials are moved
+            out of the shared URL and stored locally. Use HTTPS for authenticated downloads.
+          </p>
           <div className="button-row">
             <button
               className="button"
-              onClick={() => void saveOpenLpUrl()}
+              onClick={() => void saveOpenLpRemote()}
               disabled={savingSettings || openLpSyncing}
-              title="Save this URL as the global OpenLP database source"
+              title="Save this URL and the local credentials"
             >
-              Save URL
+              Save connection
             </button>
             <button
               className="button primary"

@@ -42,6 +42,7 @@ import type {
   ModulePermissions,
   MqttPublicControl,
   OpenLpApplyReport,
+  OpenLpRemoteInfo,
   OpenLpScan,
   OpenLpSyncResult,
   MqttSettings,
@@ -725,7 +726,17 @@ export const api = {
 
   scanImports: () => request<SongImportScan>("/api/import/scan"),
   openLpRemote: () =>
-    request<{ url: string | null }>("/api/import/openlp/remote"),
+    request<OpenLpRemoteInfo>("/api/import/openlp/remote"),
+  saveOpenLpRemote: (payload: {
+    url: string | null;
+    username?: string | null;
+    password?: string;
+    clearPassword?: boolean;
+  }) =>
+    request<OpenLpRemoteInfo>("/api/import/openlp/remote", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
   downloadOpenLpDatabase: () =>
     request<OpenLpScan>("/api/import/openlp/download", { method: "POST" }),
   syncOpenLpDatabase: () =>

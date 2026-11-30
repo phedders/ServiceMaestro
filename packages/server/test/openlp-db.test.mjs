@@ -117,7 +117,13 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
       .get();
 
     const fixtureBytes = fs.readFileSync(path.join(process.env.SM_DATA_DIR, "songs.sqlite"));
-    const server = http.createServer((_request, response) => {
+    const expectedAuth = "Basic " + Buffer.from("user:pass").toString("base64");
+    const server = http.createServer((request, response) => {
+      if (request.headers.authorization !== expectedAuth) {
+        response.statusCode = 401;
+        response.end("unauthorized");
+        return;
+      }
       response.setHeader("content-type", "application/octet-stream");
       response.setHeader("content-length", fixtureBytes.length);
       response.end(fixtureBytes);
@@ -125,9 +131,15 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const port = server.address().port;
     let downloaded;
+    let inlineDownloaded;
     try {
       downloaded = await downloadOpenLpRemote(
         "http://127.0.0.1:" + port + "/songs.sqlite",
+        "user",
+        "pass",
+      );
+      inlineDownloaded = await downloadOpenLpRemote(
+        "http://user:pass@127.0.0.1:" + port + "/songs.sqlite",
       );
     } finally {
       server.close();
@@ -144,6 +156,10 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
         filename: downloaded.filename,
         bytes: downloaded.buffer.length,
         matches: downloaded.buffer.equals(fixtureBytes),
+      },
+      inlineDownloaded: {
+        bytes: inlineDownloaded.buffer.length,
+        matches: inlineDownloaded.buffer.equals(fixtureBytes),
       },
       noUrlError,
       first: {
@@ -189,6 +205,7 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
   assert.equal(data.downloaded.filename, "songs.sqlite");
   assert.ok(data.downloaded.bytes > 0);
   assert.equal(data.downloaded.matches, true);
+  assert.equal(data.inlineDownloaded.matches, true);
   assert.match(data.noUrlError, /No OpenLP remote URL/);
   assert.equal(data.first.total, 2);
   assert.equal(data.first.newCount, 1);

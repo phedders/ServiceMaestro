@@ -2427,6 +2427,12 @@ export interface OpenLpApplyReport {
   errors: string[];
 }
 
+export interface OpenLpRemoteInfo {
+  url: string | null;
+  username: string;
+  hasPassword: boolean;
+}
+
 export interface OpenLpSyncResult {
   preview: {
     total: number;

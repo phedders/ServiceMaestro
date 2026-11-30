@@ -8,6 +8,7 @@ import {
 import { db } from "./db.js";
 import { setBibleShortNames } from "./bible.js";
 import { GIT_AUTO_PUSH, GIT_AUTO_SAVE, GIT_PULL_INTERVAL } from "./config.js";
+import { sanitizeRemoteUrl } from "./openlp-remote.js";
 
 const DEFAULTS: AppSettings = {
   pageNavigation: "stop",
@@ -129,7 +130,7 @@ export function getAppSettings(): AppSettings {
     rawSongApproval === "warning" || rawSongApproval === "required"
       ? rawSongApproval
       : DEFAULTS.songApproval;
-  const openLpRemoteUrl = values.get("openlp_remote_url")?.trim() || null;
+  const openLpRemoteUrl = sanitizeRemoteUrl(values.get("openlp_remote_url"));
   return {
     pageNavigation:
       pageNavigation === "next-item" ? "next-item" : DEFAULTS.pageNavigation,
@@ -162,7 +163,7 @@ export function saveAppSettings(settings: AppSettings): AppSettings {
   write.run("song_sheet_font_size", String(settings.songSheetFontSize), now);
   write.run("song_sheet_columns", String(settings.songSheetColumns), now);
   write.run("song_approval", settings.songApproval, now);
-  write.run("openlp_remote_url", settings.openLpRemoteUrl ?? "", now);
+  write.run("openlp_remote_url", sanitizeRemoteUrl(settings.openLpRemoteUrl) ?? "", now);
   return getAppSettings();
 }
 
