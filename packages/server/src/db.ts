@@ -82,6 +82,8 @@ db.exec(`
     verse_order TEXT,
     priority INTEGER NOT NULL DEFAULT 0,
     different_from_ids TEXT NOT NULL DEFAULT '[]',
+    source TEXT NOT NULL DEFAULT 'manual',
+    source_ref TEXT,
     source_format TEXT,
     source_path TEXT,
     songselect_info TEXT,
@@ -329,6 +331,8 @@ ensureColumn("users", "read_permissions_json", "TEXT");
 ensureColumn("users", "song_approval", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("songs", "priority", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("songs", "different_from_ids", "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn("songs", "source", "TEXT NOT NULL DEFAULT 'manual'");
+ensureColumn("songs", "source_ref", "TEXT");
 ensureColumn("songs", "source_format", "TEXT");
 ensureColumn("songs", "source_path", "TEXT");
 ensureColumn("songs", "songselect_info", "TEXT");
@@ -372,6 +376,26 @@ ensureColumn("display_config", "lower_third_image_padding", "INTEGER NOT NULL DE
 ensureColumn("display_config", "lower_third_font_family", "TEXT");
 ensureColumn("display_config", "lower_third_text_scale", "REAL");
 db.exec("CREATE INDEX IF NOT EXISTS idx_songs_source_path ON songs(source_path)");
+db.exec("CREATE INDEX IF NOT EXISTS idx_songs_source_ref ON songs(source_ref)");
+
+// Existing songs predate the explicit source field. Seed it from the legacy
+// source_format once so every song has a provenance value.
+const songSourceMarker = db
+  .prepare("SELECT value FROM app_settings WHERE key = 'songs_source_v1'")
+  .get() as { value: string } | undefined;
+if (!songSourceMarker) {
+  db.prepare(
+    `UPDATE songs
+        SET source = CASE
+          WHEN source_format IS NOT NULL AND trim(source_format) <> '' THEN trim(source_format)
+          ELSE 'manual'
+        END
+      WHERE source IS NULL OR trim(source) = '' OR source = 'manual'`,
+  ).run();
+  db.prepare(
+    "INSERT INTO app_settings (key, value, updated_at) VALUES ('songs_source_v1', '1', ?) ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = excluded.updated_at",
+  ).run(new Date().toISOString());
+}
 db.exec(
   "CREATE INDEX IF NOT EXISTS idx_setlists_churchsuite_plan ON setlists(churchsuite_plan_id)",
 );

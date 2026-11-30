@@ -41,6 +41,8 @@ import type {
   LiveState,
   ModulePermissions,
   MqttPublicControl,
+  OpenLpApplyReport,
+  OpenLpScan,
   MqttSettings,
   MqttSettingsInput,
   MqttStatus,
@@ -716,6 +718,32 @@ export const api = {
   deleteAsset: (id: string) => request<{ ok: true }>(`/api/assets/${id}`, { method: "DELETE" }),
 
   scanImports: () => request<SongImportScan>("/api/import/scan"),
+  previewOpenLpDatabase: async (file: File) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    const response = await fetch("/api/import/openlp/preview", {
+      method: "POST",
+      body: form,
+      credentials: "include",
+    });
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!response.ok) {
+      throw new ApiError(
+        response.status,
+        data?.error ?? response.statusText,
+        data?.issues,
+        data?.code,
+        data,
+      );
+    }
+    return data as OpenLpScan;
+  },
+  applyOpenLpDatabase: (scanId: string, sourceRefs: string[]) =>
+    request<OpenLpApplyReport>("/api/import/openlp/apply", {
+      method: "POST",
+      body: JSON.stringify({ scanId, sourceRefs }),
+    }),
   applyImports: (decisions?: SongImportDecision[], simplifyPageIds = false) =>
     request<SongImportReport>("/api/import/apply", {
       method: "POST",

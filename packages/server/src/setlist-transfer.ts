@@ -29,6 +29,8 @@ const songSchema = z.object({
   verseOrder: z.string().nullable().optional(),
   lyricsMarkdown: z.boolean().optional(),
   songSelectInfo: z.string().nullable().optional(),
+  source: z.string().nullable().optional(),
+  sourceRef: z.string().nullable().optional(),
   approvedBy: z.string().nullable().optional(),
   approvedAt: z.string().nullable().optional(),
   verseOrders: z
@@ -169,12 +171,14 @@ function songRow(id: string): {
   verse_order: string | null;
   lyrics_markdown: number;
   songselect_info: string | null;
+  source: string;
+  source_ref: string | null;
   approved_by: string | null;
   approved_at: string | null;
 } | undefined {
   return db
     .prepare(
-      "SELECT id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order, lyrics_markdown, songselect_info, approved_by, approved_at FROM songs WHERE id = ?",
+      "SELECT id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order, lyrics_markdown, songselect_info, source, source_ref, approved_by, approved_at FROM songs WHERE id = ?",
     )
     .get(id) as
     | {
@@ -189,6 +193,8 @@ function songRow(id: string): {
         verse_order: string | null;
         lyrics_markdown: number;
         songselect_info: string | null;
+        source: string;
+        source_ref: string | null;
         approved_by: string | null;
         approved_at: string | null;
       }
@@ -312,6 +318,8 @@ export function buildSetlistExport(
               verseOrder: song.verse_order,
               lyricsMarkdown: Boolean(song.lyrics_markdown),
               songSelectInfo: song.songselect_info,
+              source: song.source,
+              sourceRef: song.source_ref,
               approvedBy: song.approved_by,
               approvedAt: song.approved_at,
               verseOrders: songVerseOrders(song.id),
@@ -546,9 +554,9 @@ export function importSetlistFile(
         db.prepare(
           `INSERT INTO songs
            (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
-            lyrics_markdown, songselect_info, approved_by, approved_at, source_format, source_path,
-            created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', NULL, ?, ?)`,
+            lyrics_markdown, songselect_info, source, source_ref, approved_by, approved_at,
+            source_format, source_path, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', NULL, ?, ?)`,
         ).run(
           songId,
           item.song.title,
@@ -561,6 +569,8 @@ export function importSetlistFile(
           item.song.verseOrder ?? null,
           item.song.lyricsMarkdown ? 1 : 0,
           item.song.songSelectInfo ?? null,
+          item.song.source ?? "import",
+          item.song.sourceRef ?? null,
           item.song.approvedBy ?? null,
           item.song.approvedAt ?? null,
           now,

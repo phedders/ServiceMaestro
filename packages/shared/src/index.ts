@@ -251,6 +251,8 @@ export interface Song {
   verseOrders: SongVerseOrder[];
   priority: number;
   differentFromIds: string[];
+  source: string;
+  sourceRef: string | null;
   sourceFormat: string | null;
   sourcePath: string | null;
   approvedBy: string | null;
@@ -2376,6 +2378,50 @@ export interface SongImportReport {
   skipped: Array<{ path: string; reason: string }>;
   errors: Array<{ path: string; error: string }>;
   songs: Array<{ id: string; title: string; path: string }>;
+}
+
+export type OpenLpSongStatus = "new" | "changed" | "unchanged";
+
+export interface OpenLpSongPreview {
+  sourceRef: string;
+  openlpId: number;
+  title: string;
+  alternateTitles: string | null;
+  author: string | null;
+  copyright: string | null;
+  ccli: string | null;
+  lyrics: string;
+  verseOrder: string | null;
+  status: OpenLpSongStatus;
+  localSongId: string | null;
+  previousTitle: string | null;
+  matchedBy: "source" | "ccli" | "title" | null;
+  changes: string[];
+  warnings: string[];
+}
+
+export interface OpenLpScan {
+  scanId: string;
+  filename: string;
+  total: number;
+  newCount: number;
+  changedCount: number;
+  unchangedCount: number;
+  songs: OpenLpSongPreview[];
+  errors: string[];
+}
+
+export interface OpenLpApplyRequest {
+  scanId: string;
+  sourceRefs: string[];
+}
+
+export interface OpenLpApplyReport {
+  imported: number;
+  updated: number;
+  skipped: number;
+  songs: Array<{ id: string; title: string; sourceRef: string }>;
+  errors: string[];
 }
 
 export interface BibleTranslationInfo {

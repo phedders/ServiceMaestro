@@ -87,6 +87,7 @@ export async function importSiteSong(
          key = COALESCE(key, ?),
          lyrics = CASE WHEN trim(lyrics) = '' THEN ? ELSE lyrics END,
          songselect_info = ?,
+         source = 'songselect',
          source_format = 'songselect',
          source_path = COALESCE(source_path, ?),
          updated_at = ?
@@ -98,8 +99,8 @@ export async function importSiteSong(
     db.prepare(
       `INSERT INTO songs
          (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
-          lyrics_markdown, songselect_info, source_format, source_path, created_at, updated_at)
-       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, NULL, 0, ?, 'songselect', ?, ?, ?)`,
+          lyrics_markdown, songselect_info, source, source_format, source_path, created_at, updated_at)
+       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, NULL, 0, ?, 'songselect', 'songselect', ?, ?, ?)`,
     ).run(songId, title, authors, copyright, ccli, key, lyrics, songSelectInfo, sourceUrl, now, now);
   }
 

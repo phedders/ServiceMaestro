@@ -12,6 +12,7 @@ import type {
   SiteScraperProviderSummary,
   Song,
   SongAsset,
+  OpenLpScan,
   SongImportDecision,
   SongImportReport,
   SongImportScan,
@@ -139,6 +140,12 @@ export default function SongsPage({
   const [scan, setScan] = useState<SongImportScan | null>(null);
   const [scanning, setScanning] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [openlpFile, setOpenlpFile] = useState<File | null>(null);
+  const [openlpScan, setOpenlpScan] = useState<OpenLpScan | null>(null);
+  const [openlpSelected, setOpenlpSelected] = useState<Set<string>>(new Set());
+  const [openlpScanning, setOpenlpScanning] = useState(false);
+  const [openlpApplying, setOpenlpApplying] = useState(false);
+  const [showOpenlpUnchanged, setShowOpenlpUnchanged] = useState(false);
   const [importReport, setImportReport] = useState<SongImportReport | null>(null);
   const [importDecisions, setImportDecisions] = useState<
     Record<
@@ -441,6 +448,13 @@ export default function SongsPage({
     { label: "Simplify page IDs", before: false, after: simplifyPageIds },
   ]);
   const duplicateFiles = (scan?.files ?? []).filter((file) => file.duplicate);
+  const openlpVisible = useMemo(
+    () =>
+      (openlpScan?.songs ?? []).filter(
+        (song) => showOpenlpUnchanged || song.status !== "unchanged",
+      ),
+    [openlpScan, showOpenlpUnchanged],
+  );
   const visibleSongIds = filtered.map((song) => song.id);
   const allVisibleSelected =
     visibleSongIds.length > 0 && visibleSongIds.every((id) => selectedSongIds.has(id));
@@ -793,6 +807,68 @@ export default function SongsPage({
     }
   }
 
+  async function scanOpenLpDatabase() {
+    if (!openlpFile) return;
+    setOpenlpScanning(true);
+    setOpenlpScan(null);
+    setOpenlpSelected(new Set());
+    try {
+      const result = await api.previewOpenLpDatabase(openlpFile);
+      setOpenlpScan(result);
+      setOpenlpSelected(
+        new Set(
+          result.songs
+            .filter((song) => song.status !== "unchanged")
+            .map((song) => song.sourceRef),
+        ),
+      );
+      notify(
+        `OpenLP database: ${result.newCount} new, ${result.changedCount} changed, ${result.unchangedCount} unchanged`,
+      );
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not scan OpenLP database", "error");
+    } finally {
+      setOpenlpScanning(false);
+    }
+  }
+
+  function selectOpenLpSongs(status: "new" | "changed" | "all") {
+    if (!openlpScan) return;
+    setOpenlpSelected(
+      new Set(
+        openlpScan.songs
+          .filter(
+            (song) =>
+              song.status !== "unchanged" &&
+              (status === "all" || song.status === status),
+          )
+          .map((song) => song.sourceRef),
+      ),
+    );
+  }
+
+  async function applyOpenLpImport() {
+    if (!openlpScan || !openlpSelected.size) return;
+    setOpenlpApplying(true);
+    try {
+      const result = await api.applyOpenLpDatabase(
+        openlpScan.scanId,
+        [...openlpSelected],
+      );
+      await load();
+      setOpenlpScan(null);
+      setOpenlpFile(null);
+      setOpenlpSelected(new Set());
+      notify(
+        `OpenLP import: ${result.imported} new, ${result.updated} updated, ${result.skipped} skipped`,
+      );
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "OpenLP import failed", "error");
+    } finally {
+      setOpenlpApplying(false);
+    }
+  }
+
   async function importAll() {
     setImporting(true);
     try {
@@ -1110,6 +1186,14 @@ export default function SongsPage({
                   ? `Approved ${compactDateTime(selectedSong.approvedAt)}`
                   : "This song has not been approved"
               }
+            />
+          </label>
+          <label className="meta-source">
+            Source
+            <input
+              value={selectedSong?.source ?? "manual"}
+              readOnly
+              title={selectedSong?.sourceRef ?? undefined}
             />
           </label>
           <label className="meta-date">
@@ -1694,6 +1778,148 @@ export default function SongsPage({
               </details>
             )}
           </div>
+        )}
+      </section>
+
+      <section className="panel import-panel openlp-import-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Import from OpenLP database</h2>
+            <p className="muted">
+              Upload an OpenLP <code>songs.sqlite</code> file. Existing songs are matched by the
+              stored OpenLP source, CCLI or title, so reimporting an updated database updates
+              songs instead of duplicating them. Choose which new and changed songs to apply.
+            </p>
+          </div>
+          {openlpScanning && <span className="muted">Scanning…</span>}
+        </div>
+
+        <div className="openlp-import-controls">
+          <label className="grow">
+            OpenLP database
+            <input
+              type="file"
+              accept=".sqlite,.sqlite3,.db"
+              onChange={(event) => {
+                setOpenlpFile(event.target.files?.[0] ?? null);
+                setOpenlpScan(null);
+                setOpenlpSelected(new Set());
+              }}
+              disabled={!canWrite || openlpScanning || openlpApplying}
+            />
+          </label>
+          <button
+            className="button"
+            onClick={() => void scanOpenLpDatabase()}
+            disabled={!canWrite || !openlpFile || openlpScanning || openlpApplying}
+            title="Scan the selected OpenLP database and compare it with the local song library"
+          >
+            {openlpScanning ? "Scanning…" : "Scan database"}
+          </button>
+          <button
+            className="button primary"
+            onClick={() => void applyOpenLpImport()}
+            disabled={!canWrite || !openlpSelected.size || openlpApplying}
+            title="Import or update the selected OpenLP songs"
+          >
+            {openlpApplying ? "Applying…" : `Apply selected (${openlpSelected.size})`}
+          </button>
+        </div>
+
+        {openlpScan && (
+          <>
+            <div className="openlp-summary">
+              <span className="openlp-count new">{openlpScan.newCount} new</span>
+              <span className="openlp-count changed">{openlpScan.changedCount} changed</span>
+              <span className="openlp-count unchanged">
+                {openlpScan.unchangedCount} unchanged
+              </span>
+              <div className="button-row">
+                <button
+                  className="button ghost small"
+                  onClick={() => selectOpenLpSongs("new")}
+                  disabled={!openlpScan.newCount}
+                >
+                  Select new
+                </button>
+                <button
+                  className="button ghost small"
+                  onClick={() => selectOpenLpSongs("changed")}
+                  disabled={!openlpScan.changedCount}
+                >
+                  Select changed
+                </button>
+                <button className="button ghost small" onClick={() => selectOpenLpSongs("all")}>
+                  Select all
+                </button>
+                <button
+                  className="button ghost small"
+                  onClick={() => setOpenlpSelected(new Set())}
+                  disabled={!openlpSelected.size}
+                >
+                  Clear
+                </button>
+              </div>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={showOpenlpUnchanged}
+                  onChange={(event) => setShowOpenlpUnchanged(event.target.checked)}
+                />
+                Show unchanged
+              </label>
+            </div>
+            {openlpScan.errors.length > 0 && (
+              <details className="import-errors">
+                <summary>{openlpScan.errors.length} songs skipped or warned</summary>
+                <ul>
+                  {openlpScan.errors.map((error) => (
+                    <li key={error}>{error}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <div className="openlp-list">
+              {openlpVisible.map((song) => (
+                <label
+                  key={song.sourceRef}
+                  className={`openlp-row ${song.status}`}
+                  title={song.warnings.join("\n") || undefined}
+                >
+                  <input
+                    type="checkbox"
+                    checked={openlpSelected.has(song.sourceRef)}
+                    disabled={song.status === "unchanged"}
+                    onChange={(event) =>
+                      setOpenlpSelected((current) => {
+                        const next = new Set(current);
+                        if (event.target.checked) next.add(song.sourceRef);
+                        else next.delete(song.sourceRef);
+                        return next;
+                      })
+                    }
+                  />
+                  <span className={`openlp-status ${song.status}`}>{song.status}</span>
+                  <span className="openlp-row-main">
+                    <strong>{song.title}</strong>
+                    <span className="muted">
+                      {song.author || "Unknown author"}
+                      {song.ccli ? ` · CCLI ${song.ccli}` : ""}
+                      {song.previousTitle && song.previousTitle !== song.title
+                        ? ` · was “${song.previousTitle}”`
+                        : ""}
+                    </span>
+                    {song.changes.length > 0 && (
+                      <span className="openlp-changes">{song.changes.join(" · ")}</span>
+                    )}
+                  </span>
+                </label>
+              ))}
+              {!openlpVisible.length && (
+                <p className="muted">No new or changed songs to review.</p>
+              )}
+            </div>
+          </>
         )}
       </section>
 

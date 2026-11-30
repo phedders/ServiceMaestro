@@ -230,7 +230,7 @@ export async function runSongSelectWatch(force = false): Promise<SongSelectWatch
         if (existingBySource) {
           db.prepare(
             `UPDATE songs SET title = ?, author = ?, copyright = ?, ccli = ?, lyrics = ?,
-             songselect_info = ?, source_format = 'ccli', source_path = ?, updated_at = ? WHERE id = ?`,
+             songselect_info = ?, source = 'songselect', source_format = 'ccli', source_path = ?, updated_at = ? WHERE id = ?`,
           ).run(
             parsed.title,
             parsed.author,
@@ -269,8 +269,8 @@ export async function runSongSelectWatch(force = false): Promise<SongSelectWatch
         db.prepare(
           `INSERT INTO songs
            (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
-            lyrics_markdown, songselect_info, source_format, source_path, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, 'ccli', ?, ?, ?)`,
+            lyrics_markdown, songselect_info, source, source_format, source_path, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, 'songselect', 'ccli', ?, ?, ?)`,
         ).run(
           id,
           parsed.title,

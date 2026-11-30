@@ -504,6 +504,11 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 remove the instruction text and, where possible, apply a suggested verse order.
               </li>
               <li>
+                Import from folder scans OpenLP XML, ChordPro and plain-text files. Upload an
+                OpenLP <code>songs.sqlite</code> in <strong>Import from OpenLP database</strong> to
+                review new and changed songs before applying a duplicate-free sync.
+              </li>
+              <li>
                 Attach scores, tabs, ChordPro files or lyric sheets for the read-only musicians view.
               </li>
               <li>

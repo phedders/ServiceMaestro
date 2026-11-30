@@ -138,13 +138,13 @@ export function importSongs(
   const insert = db.prepare(
     `INSERT INTO songs
      (id, title, alternate_titles, author, copyright, ccli, key, lyrics, songselect_info,
-      source_format, source_path, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      source, source_ref, source_format, source_path, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
   );
   const update = db.prepare(
     `UPDATE songs SET title = ?, alternate_titles = COALESCE(?, alternate_titles), author = ?,
        copyright = ?, ccli = ?, key = ?, lyrics = ?, songselect_info = ?,
-       source_format = ?, source_path = ?, updated_at = ?
+       source = ?, source_format = ?, source_path = ?, updated_at = ?
      WHERE id = ?`,
   );
 
@@ -171,6 +171,7 @@ export function importSongs(
         preview.key,
         lyrics,
         preview.songSelectInfo,
+        preview.format,
         preview.format,
         preview.path,
         now,
@@ -203,6 +204,7 @@ export function importSongs(
           lyrics,
           preview.songSelectInfo,
           preview.format,
+          preview.format,
           preview.path,
           now,
           duplicate.songId,
@@ -233,6 +235,7 @@ export function importSongs(
         lyrics,
         preview.songSelectInfo,
         preview.format,
+        preview.format,
         preview.path,
         now,
         now,
@@ -253,6 +256,7 @@ export function importSongs(
       preview.key,
       lyrics,
       preview.songSelectInfo,
+      preview.format,
       preview.format,
       preview.path,
       now,

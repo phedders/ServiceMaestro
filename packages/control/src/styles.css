@@ -2107,6 +2107,10 @@ body.resizing-live-queue {
   flex: 1 1 150px;
 }
 
+.song-meta-grid .meta-source {
+  flex: 0 0 132px;
+}
+
 
 
 .setlist-item {
@@ -5372,6 +5376,123 @@ body.resizing-live-queue {
 .import-panel {
   display: grid;
   gap: 12px;
+}
+
+.openlp-import-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.openlp-import-controls .grow {
+  flex: 1 1 320px;
+}
+
+.openlp-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.openlp-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.openlp-count.new {
+  border-color: rgba(74, 222, 128, 0.4);
+  color: #86efac;
+}
+
+.openlp-count.changed {
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.openlp-count.unchanged {
+  color: var(--muted);
+}
+
+.openlp-list {
+  display: grid;
+  gap: 6px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(5, 10, 18, 0.45);
+}
+
+.openlp-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  cursor: pointer;
+}
+
+.openlp-row.unchanged {
+  opacity: 0.65;
+}
+
+.openlp-row input {
+  width: auto;
+  margin-top: 3px;
+}
+
+.openlp-status {
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.openlp-status.new {
+  background: rgba(74, 222, 128, 0.12);
+  color: #86efac;
+}
+
+.openlp-status.changed {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fde68a;
+}
+
+.openlp-status.unchanged {
+  background: rgba(148, 163, 184, 0.1);
+  color: var(--muted);
+}
+
+.openlp-row-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.openlp-row-main strong {
+  font-size: 0.8rem;
+}
+
+.openlp-row-main .muted {
+  font-size: 0.7rem;
+}
+
+.openlp-changes {
+  color: #fbbf24;
+  font-size: 0.66rem;
 }
 
 .import-list {

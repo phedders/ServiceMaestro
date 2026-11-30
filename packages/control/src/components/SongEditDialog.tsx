@@ -20,6 +20,8 @@ const EMPTY = {
   approved: false,
   approvedBy: "",
   approvedAt: null as string | null,
+  source: "manual",
+  sourceRef: null as string | null,
 };
 
 function formFromSong(song: Song) {
@@ -37,6 +39,8 @@ function formFromSong(song: Song) {
     approved: Boolean(song.approvedBy),
     approvedBy: song.approvedBy ?? "",
     approvedAt: song.approvedAt,
+    source: song.source,
+    sourceRef: song.sourceRef,
   };
 }
 
@@ -243,6 +247,14 @@ export function SongEditDialog({
                       ? `Approved ${new Date(form.approvedAt).toLocaleString()}`
                       : "This song has not been approved"
                   }
+                />
+              </label>
+              <label>
+                Source
+                <input
+                  value={form.source || "manual"}
+                  readOnly
+                  title={form.sourceRef ?? undefined}
                 />
               </label>
               <label

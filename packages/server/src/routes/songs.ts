@@ -46,6 +46,8 @@ interface SongRow {
   lyrics_markdown: number;
   priority: number;
   different_from_ids: string | null;
+  source: string;
+  source_ref: string | null;
   source_format: string | null;
   source_path: string | null;
   songselect_info: string | null;
@@ -112,6 +114,8 @@ function mapSong(row: SongRow): Song {
     verseOrders: verseOrders(row.id),
     priority: row.priority ?? 0,
     differentFromIds: parseDifferentIds(row.different_from_ids),
+    source: row.source ?? "manual",
+    sourceRef: row.source_ref ?? null,
     sourceFormat: row.source_format,
     sourcePath: row.source_path,
     songSelectInfo: row.songselect_info,

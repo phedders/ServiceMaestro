@@ -3,6 +3,12 @@ import { z } from "zod";
 import { requireAuth, requirePermission } from "../auth.js";
 import { importSongs, scanSongs } from "../importer.js";
 import { parseSongFile } from "../importers/index.js";
+import {
+  applyOpenLpScan,
+  discardOpenLpScan,
+  previewOpenLpScan,
+  storeOpenLpScan,
+} from "../openlp-db.js";
 
 const applySchema = z.object({
   paths: z.array(z.string().min(1).max(1000)).max(2000).optional(),
@@ -23,6 +29,11 @@ const applySchema = z.object({
 const parseSchema = z.object({
   filename: z.string().min(1).max(500),
   content: z.string().min(1).max(2_000_000),
+});
+
+const openLpApplySchema = z.object({
+  scanId: z.string().uuid(),
+  sourceRefs: z.array(z.string().trim().min(1).max(200)).max(5000),
 });
 
 export async function importRoutes(app: FastifyInstance): Promise<void> {
@@ -53,6 +64,45 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
           parsed.data.decisions,
           { simplifyPageIds: parsed.data.simplifyPageIds },
         );
+      } catch (error) {
+        return reply.code(400).send({ error: (error as Error).message });
+      }
+    },
+  );
+
+  app.post(
+    "/api/import/openlp/preview",
+    { preHandler: [requireAuth, requirePermission("songs")] },
+    async (request, reply) => {
+      const file = await request.file();
+      if (!file) return reply.code(400).send({ error: "Upload a songs.sqlite file" });
+      const buffer = await file.toBuffer();
+      if (
+        buffer.length < 16 ||
+        buffer.subarray(0, 16).toString("utf8") !== "SQLite format 3\u0000"
+      ) {
+        return reply.code(400).send({ error: "That file is not a SQLite database" });
+      }
+      const scanId = storeOpenLpScan(buffer, file.filename || "songs.sqlite");
+      try {
+        return previewOpenLpScan(scanId, file.filename || "songs.sqlite");
+      } catch (error) {
+        discardOpenLpScan(scanId);
+        return reply.code(400).send({ error: (error as Error).message });
+      }
+    },
+  );
+
+  app.post(
+    "/api/import/openlp/apply",
+    { preHandler: [requireAuth, requirePermission("songs")] },
+    async (request, reply) => {
+      const parsed = openLpApplySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "Invalid import selection", issues: parsed.error.issues });
+      }
+      try {
+        return applyOpenLpScan(parsed.data.scanId, parsed.data.sourceRefs);
       } catch (error) {
         return reply.code(400).send({ error: (error as Error).message });
       }
