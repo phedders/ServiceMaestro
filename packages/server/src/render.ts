@@ -420,11 +420,19 @@ function sectionAliases(label: string): string[] {
     aliases.add("turnaround");
     aliases.add("tr");
   }
-  if (key === "e" || key === "ending" || key === "end") aliases.add("ending");
-  if (key === "o" || key === "outro" || key === "out") {
-    aliases.add("o");
-    aliases.add("out");
-    aliases.add("outro");
+  const ending = key.match(/^(?:ending|end|e)(\d*)([a-z]?)$/);
+  if (ending) {
+    const suffix = `${ending[1] ?? ""}${ending[2] ?? ""}`;
+    aliases.add(`e${suffix}`);
+    aliases.add(`end${suffix}`);
+    aliases.add(`ending${suffix}`);
+  }
+  const outro = key.match(/^(?:outro|out|o)(\d*)([a-z]?)$/);
+  if (outro) {
+    const suffix = `${outro[1] ?? ""}${outro[2] ?? ""}`;
+    aliases.add(`o${suffix}`);
+    aliases.add(`out${suffix}`);
+    aliases.add(`outro${suffix}`);
   }
   if (["int", "instr", "inst", "instrumental"].includes(key)) {
     aliases.add("int");

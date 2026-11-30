@@ -48,6 +48,18 @@ test("recognises OpenLP pre-chorus page IDs such as p1", () => {
   assert.equal(simplifySongPageIds("[p1]\nline", "p1").verseOrder, "p1");
 });
 
+test("recognises OpenLP outro and ending page IDs such as o1 and e1", () => {
+  for (const page of ["o1", "e1"]) {
+    assert.equal(suggestSongPageId(page), page);
+  }
+  assert.deepEqual(
+    songPageNameCandidates("[o1]\nline\n\n[e1]\nline"),
+    ["o1", "e1"],
+  );
+  assert.equal(songPageOrder("[o1]\nline\n\n[e1]\nline"), "o1; e1");
+  assert.equal(simplifySongPageIds("[o1]\nline", "o1").verseOrder, "o1");
+});
+
 test("uses configured shortcuts and keeps per-song IDs unique", () => {
   const simplified = simplifySongPageIds(
     "[Verse 1]\nline\n\n[Chorus]\nline",

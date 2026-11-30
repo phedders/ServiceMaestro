@@ -192,6 +192,22 @@ test("honours OpenLP pre-chorus page IDs such as p1", () => {
   assert.match(pages[2].html, /section-label">c1</);
 });
 
+test("honours OpenLP outro and ending page IDs such as o1 and e1", () => {
+  const pages = buildPages({
+    kind: "song",
+    title: "OpenLP outro and ending",
+    lyrics:
+      "[v1]\nverse one\n\n[o1]\noutro line\n\n[e1]\nending line",
+    verseOrder: "v1; o1; e1",
+    transpose: 0,
+    maxLines: 4,
+  });
+  assert.equal(pages.length, 3);
+  assert.match(pages[0].html, /section-label">v1</);
+  assert.match(pages[1].html, /section-label">o1</);
+  assert.match(pages[2].html, /section-label">e1</);
+});
+
 test("honours semicolon-separated full page names", () => {
   const pages = buildPages({
     kind: "song",
