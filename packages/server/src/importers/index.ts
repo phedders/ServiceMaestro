@@ -132,10 +132,15 @@ function isSectionLabel(value: string, orderTokens: string[]): boolean {
 
 function friendlyLabel(name: string): string {
   const key = name.trim();
-  if (/^v\d+/i.test(key)) return `Verse ${key.replace(/^v/i, "")}`;
-  if (/^c\d+/i.test(key)) return `Chorus ${key.replace(/^c/i, "")}`;
-  if (/^b\d+/i.test(key)) return `Bridge ${key.replace(/^b/i, "")}`;
-  if (/^e\d+/i.test(key)) return `Ending ${key.replace(/^e/i, "")}`;
+  // Keep OpenLP's compact page IDs (v1, c1, p1, i1, o1, e1, …) so the
+  // imported lyrics and any verse order use the same tokens.
+  if (
+    /^(?:[vcbioetrp]\d+[a-z]?|(?:pc|tr|il|ins|inst|instr|int|in|out)\d*[a-z]?|[vcbioetrp])$/i.test(
+      key,
+    )
+  ) {
+    return key.toLowerCase();
+  }
   return key.charAt(0).toUpperCase() + key.slice(1);
 }
 

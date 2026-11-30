@@ -4,7 +4,11 @@ import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import { ADMIN_PASSWORD, ASSETS_DIR, DATA_DIR } from "./config.js";
 import { hashPassword } from "./password.js";
-import { formatVerseOrder, parseVerseOrder } from "@sm/shared";
+import {
+  formatVerseOrder,
+  parseVerseOrder,
+  simplifySongPageIds,
+} from "@sm/shared";
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
@@ -398,6 +402,39 @@ for (const table of ["songs", "setlist_items"]) {
     }
   })();
 }
+
+// Older OpenLP imports created full page labels such as [Verse 1] while the
+// verse order used V1/C1. Compact those labels once so existing libraries use
+// the same v1/c1 tokens as the current importer.
+const legacyOpenLpSongs = db
+  .prepare(
+    `SELECT id, lyrics, verse_order FROM songs
+      WHERE source = 'openlp' AND lyrics LIKE '%[%'`,
+  )
+  .all() as Array<{ id: string; lyrics: string; verse_order: string | null }>;
+if (legacyOpenLpSongs.length) {
+  const updateOpenLp = db.prepare(
+    "UPDATE songs SET lyrics = ?, verse_order = ?, updated_at = ? WHERE id = ?",
+  );
+  const migratedAt = new Date().toISOString();
+  db.transaction(() => {
+    for (const song of legacyOpenLpSongs) {
+      const simplified = simplifySongPageIds(song.lyrics, song.verse_order);
+      if (
+        simplified.lyrics !== song.lyrics ||
+        simplified.verseOrder !== song.verse_order
+      ) {
+        updateOpenLp.run(
+          simplified.lyrics,
+          simplified.verseOrder,
+          migratedAt,
+          song.id,
+        );
+      }
+    }
+  })();
+}
+
 ensureColumn("display_config", "smart_page_splits", "INTEGER NOT NULL DEFAULT 1");
 ensureColumn("display_config", "smart_wrap_min_words", "INTEGER NOT NULL DEFAULT 15");
 ensureColumn("display_config", "smart_wrap_modules", "TEXT NOT NULL DEFAULT '[\"songs\",\"text\",\"bible\"]'");

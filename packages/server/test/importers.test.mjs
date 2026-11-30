@@ -60,11 +60,11 @@ test("imports OpenLyrics and follows verseOrder", () => {
   assert.equal(song.alternateTitles, "Amazing Grace (alternate)");
   assert.equal(song.author, "John Newton");
   assert.equal(song.copyright, "Public Domain");
-  assert.match(song.lyrics, /\[Verse 1\]/);
-  assert.match(song.lyrics, /\[Chorus 1\]/);
-  const verse1 = song.lyrics.indexOf("[Verse 1]");
-  const chorus = song.lyrics.indexOf("[Chorus 1]");
-  const verse2 = song.lyrics.indexOf("[Verse 2]");
+  assert.match(song.lyrics, /\[v1\]/);
+  assert.match(song.lyrics, /\[c1\]/);
+  const verse1 = song.lyrics.indexOf("[v1]");
+  const chorus = song.lyrics.indexOf("[c1]");
+  const verse2 = song.lyrics.indexOf("[v2]");
   assert.ok(verse1 < chorus && chorus < verse2);
 });
 

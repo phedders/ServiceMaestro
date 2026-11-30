@@ -72,6 +72,18 @@ test("recognises OpenLP intro, outro and ending page IDs", () => {
   assert.equal(simplifySongPageIds("[i1]\nline", "i1").verseOrder, "i1");
 });
 
+test("compacts legacy OpenLP full page labels and verse orders", () => {
+  const simplified = simplifySongPageIds(
+    "[Verse 1]\nfirst\n\n[Chorus 1]\nchorus\n\n[Verse 2]\nsecond",
+    "V1; C1; V2; C1",
+  );
+  assert.equal(
+    simplified.lyrics,
+    "[v1]\nfirst\n\n[c1]\nchorus\n\n[v2]\nsecond",
+  );
+  assert.equal(simplified.verseOrder, "v1; c1; v2; c1");
+});
+
 test("uses configured shortcuts and keeps per-song IDs unique", () => {
   const simplified = simplifySongPageIds(
     "[Verse 1]\nline\n\n[Chorus]\nline",
