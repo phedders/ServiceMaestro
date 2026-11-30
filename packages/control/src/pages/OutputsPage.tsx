@@ -504,7 +504,7 @@ export default function OutputsPage({
                   placeholder="e.g. lowerthird"
                 />
               </label>
-              <label className="grow">
+              <label>
                 Label
                 <input value={draft.label} onChange={(event) => setField("label", event.target.value)} />
               </label>
