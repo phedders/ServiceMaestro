@@ -2666,6 +2666,22 @@ body.resizing-live-queue {
   color: var(--muted);
 }
 
+.output-form-subsection {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.output-form-subsection h4 {
+  margin: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .output-form-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
