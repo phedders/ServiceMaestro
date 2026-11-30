@@ -749,7 +749,7 @@ class LiveService {
         ) {
           break;
         }
-        state.stagePreview = true;
+        state.stagePreview = !state.stagePreview;
         break;
       }
       case "nextHalf": {

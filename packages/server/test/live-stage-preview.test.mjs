@@ -41,6 +41,7 @@ test("stage preview is only enabled for a queued, not-live item", () => {
     const started = live.start("preview-set", "live");
     const queued = live.command({ type: "queueItem", itemIndex: 1 });
     const preview = live.command({ type: "stagePreview" });
+    const previewOff = live.command({ type: "stagePreview" });
     const otherQueue = live.command({ type: "queueItem", itemIndex: 0 });
     const sameItemPreview = live.command({ type: "stagePreview" });
     const queuedAgain = live.command({ type: "queueItem", itemIndex: 1 });
@@ -68,6 +69,7 @@ test("stage preview is only enabled for a queued, not-live item", () => {
         queuedMaxLines: preview.queuedMaxLines,
         pagesChanged: preview.pages.length !== started.pages.length,
       },
+      previewOff: previewOff.stagePreview,
       otherQueue: {
         queuedItemIndex: otherQueue.queuedItemIndex,
         stagePreview: otherQueue.stagePreview,
@@ -127,6 +129,7 @@ test("stage preview is only enabled for a queued, not-live item", () => {
     queuedMaxLines: 5,
     pagesChanged: false,
   });
+  assert.equal(data.previewOff, false);
   assert.deepEqual(data.otherQueue, {
     queuedItemIndex: 0,
     stagePreview: false,

@@ -8,6 +8,7 @@ import { db } from "./db.js";
 
 const SEEDED_KEY = "display_outputs_seeded";
 const FULL_IMAGE_FILL_KEY = "display_outputs_full_image_fill_v1";
+const STAGE_PREVIEWS_KEY = "display_outputs_stage_previews_v1";
 
 interface OutputRow {
   id: string;
@@ -158,6 +159,31 @@ function migrateFullImageFill(): void {
 }
 
 migrateFullImageFill();
+
+/**
+ * Stage and Chords are the natural places to show a queued preview. Enable
+ * previews for existing installations once; operators can still turn them off.
+ */
+function migrateStagePreviews(): void {
+  if (markerFor(STAGE_PREVIEWS_KEY)) return;
+  const update = db.prepare(
+    "UPDATE display_outputs SET config_json = ?, updated_at = ? WHERE id = ?",
+  );
+  const now = new Date().toISOString();
+  for (const id of ["stage", "chords"]) {
+    const row = db
+      .prepare("SELECT id, label, template, scope, sort_order, config_json, created_at, updated_at FROM display_outputs WHERE id = ?")
+      .get(id) as OutputRow | undefined;
+    if (!row) continue;
+    const existing = rowToEntry(row);
+    if (existing.stagePreviews) continue;
+    const { scope: _scope, ...output } = existing;
+    update.run(JSON.stringify({ ...output, stagePreviews: true }), now, id);
+  }
+  setMarkerFor(STAGE_PREVIEWS_KEY);
+}
+
+migrateStagePreviews();
 
 function conflict(
   output: DisplayOutput,

@@ -128,9 +128,10 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
               </li>
               <li>
                 <strong>Stage preview</strong> is available after selecting a queued set-list item
-                that is not live yet. It loads that item from page 1 on outputs with{" "}
-                <strong>Stage previews</strong> enabled, without changing fullscreen or other
-                outputs. It turns off automatically when the queued item goes live.
+                that is not live yet. It toggles the queued item from page 1 on outputs with{" "}
+                <strong>Show previews</strong> enabled, without changing fullscreen or other
+                outputs. Show previews is on by default for Stage and Chords; it turns off
+                automatically when the queued item goes live.
               </li>
               <li>
                 <strong>Transition</strong> chooses <strong>Fade</strong> or <strong>Scroll</strong>

@@ -61,6 +61,9 @@ test("seeds, resolves and separates shared and local display outputs", () => {
       defaultCount: defaults.length,
       defaultScopes: [...new Set(defaults.map((entry) => entry.scope))],
       fullImageHeight: defaults.find((entry) => entry.id === "full")?.image.maxHeightPercent,
+      stagePreviews: Object.fromEntries(
+        defaults.map((entry) => [entry.id, entry.stagePreviews]),
+      ),
       local: { id: local.id, scope: local.scope },
       updatedLabel: updated.label,
       conflict,
@@ -90,6 +93,13 @@ test("seeds, resolves and separates shared and local display outputs", () => {
   assert.equal(data.defaultCount, 5);
   assert.deepEqual(data.defaultScopes, ["shared"]);
   assert.equal(data.fullImageHeight, 100);
+  assert.deepEqual(data.stagePreviews, {
+    lowerthird: false,
+    "two-thirds": false,
+    full: false,
+    stage: true,
+    chords: true,
+  });
   assert.deepEqual(data.local, { id: "youth-full", scope: "local" });
   assert.equal(data.updatedLabel, "Youth fullscreen");
   assert.match(data.conflict, /already in use: main/);
@@ -99,4 +109,51 @@ test("seeds, resolves and separates shared and local display outputs", () => {
   assert.equal(data.sharedCount, 1);
   assert.equal(data.sharedHasScope, false);
   assert.deepEqual(data.mapKeys, ["main"]);
+});
+
+test("enables previews for existing Stage and Chords outputs once", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-outputs-preview-migration-"));
+  const emptyEnv = path.join(dir, "empty.env");
+  const emptyConfig = path.join(dir, "config.yaml");
+  fs.writeFileSync(emptyEnv, "");
+  fs.writeFileSync(emptyConfig, "{}\n");
+
+  const script = `
+    const base = process.env.SM_MODULE_BASE;
+    const { db } = await import(base + "db.js");
+    const { DEFAULT_DISPLAY_OUTPUTS } = await import("@sm/shared");
+    const now = new Date().toISOString();
+    const insert = db.prepare(
+      "INSERT INTO display_outputs (id, label, template, scope, sort_order, config_json, created_at, updated_at) VALUES (?, ?, ?, 'shared', ?, ?, ?, ?)",
+    );
+    ["stage", "chords"].forEach((id, index) => {
+      const output = {
+        ...structuredClone(DEFAULT_DISPLAY_OUTPUTS.find((entry) => entry.id === id)),
+        stagePreviews: false,
+      };
+      insert.run(id, output.label, output.template, index, JSON.stringify(output), now, now);
+    });
+    const { listDisplayOutputs } = await import(base + "display-outputs.js");
+    console.log(JSON.stringify(listDisplayOutputs().map((output) => ({
+      id: output.id,
+      stagePreviews: output.stagePreviews,
+    }))));
+  `;
+
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      SM_ENV_FILE: emptyEnv,
+      SM_CONFIG_FILE: emptyConfig,
+      SM_DATA_DIR: dir,
+      SM_GIT_ENABLED: "false",
+      SM_MODULE_BASE: moduleBase,
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), [
+    { id: "stage", stagePreviews: true },
+    { id: "chords", stagePreviews: true },
+  ]);
 });

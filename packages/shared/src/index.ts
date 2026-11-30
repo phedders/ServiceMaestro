@@ -905,7 +905,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     aliases: ["stage"],
     fade: "template",
     fadeDurationMs: 240,
-    stagePreviews: false,
+    stagePreviews: true,
     background: "#000000",
     backgroundAlpha: 1,
     layout: {
@@ -951,7 +951,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     aliases: ["chords"],
     fade: "template",
     fadeDurationMs: 240,
-    stagePreviews: false,
+    stagePreviews: true,
     background: "#000000",
     backgroundAlpha: 1,
     layout: {

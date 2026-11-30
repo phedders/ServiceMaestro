@@ -168,7 +168,7 @@ Key fields:
 | `transition` | Fullscreen page-change transition: `fade` or `scroll`. Other outputs use their own per-output transition setting. |
 | `halfPageMode`, `halfPageOffset` | Half-page scroll preview state. `halfPageOffset = 1` shows the lower half of the current page and the top of the next; `0` shows the top half of the current page. |
 | `pagesOutOfDate` | True after a max-lines change until the operator reselects a page. |
-| `stagePreview`, `queuedItemIndex`, `queuedPages` | A queued item selected from the set list, and whether outputs with **Stage previews** enabled are showing that queued item instead of the live pages. |
+| `stagePreview`, `queuedItemIndex`, `queuedPages` | A queued item selected from the set list, and whether outputs with **Show previews** enabled are showing that queued item instead of the live pages. |
 | `outOfDatePages`, `queuedOutOfDatePages` | Page indexes with a saved page edit waiting for a reload. Clicking the page reloads the edited content. |
 | `transpose`, `maxLines`, `footer` | Current live overrides. |
 | `bibleVerseNumbers` | Show or hide the superscript verse numbers on Bible paragraph pages. Defaults to `true`. |
@@ -235,7 +235,7 @@ Valid payloads:
 | `{ "type": "next" }` | Advance one page, then into the next item at the item boundary. If an item is queued, commit it at page 0. |
 | `{ "type": "prev" }` | Go back one page, then into the previous item at the item boundary. |
 | `{ "type": "transition", "value": "scroll" }` | Set the fullscreen page-change transition to `fade` or `scroll`. |
-| `{ "type": "stagePreview" }` | Show the queued item from page 1 on outputs with Stage previews enabled; the live pages and other outputs are unchanged. Only valid while the queued item is not live. |
+| `{ "type": "stagePreview" }` | Toggle the queued item from page 1 on outputs with Show previews enabled; the live pages and other outputs are unchanged. Only valid while the queued item is not live. |
 | `{ "type": "nextHalf" }` | Scroll fullscreen/lower-third outputs up by half a page and reveal the top half of the next page. Repeating advances through the item in half-page steps; on the last page it scrolls that page's top half to the top, then a further press shows the full final page. Stage and chords outputs show the same half-step as a close pair of half sections at normal page size when they preview upcoming pages. |
 | `{ "type": "prevHalf" }` | Scroll back by half a page, reversing `nextHalf`. From the full last page it first shows the final page's half view; on earlier pages it shows the lower half of the previous page, and at the first page it returns to the normal full-page view. |
 | `{ "type": "page", "delta": 1 }` | Move by `-50…50` pages. A forward move commits a queued item first. Page boundaries follow the global **Live navigation** setting. |
