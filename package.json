@@ -9,7 +9,7 @@
     "predev": "npm run build -w @sm/shared",
     "pretypecheck": "npm run build -w @sm/shared",
     "dev": "concurrently -k -n server,control -c blue,magenta \"npm run dev -w @sm/server\" \"npm run dev -w @sm/control\"",
-    "build": "npm run build -w @sm/shared && npm run build -w @sm/control && npm run build -w @sm/server",
+    "build": "node tools/write-build-info.mjs && npm run build -w @sm/shared && npm run build -w @sm/control && npm run build -w @sm/server",
     "start": "npm run start -w @sm/server",
     "typecheck": "npm run typecheck -w @sm/shared && npm run typecheck -w @sm/control && npm run typecheck -w @sm/server",
     "test": "npm run test -w @sm/server"

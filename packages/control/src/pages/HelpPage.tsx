@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import type { SystemInfo } from "@sm/shared";
 import { useAdapters } from "../adapters";
+import { api, ApiError } from "../api";
 import {
   SHORTCUT_CHANGE_EVENT,
   SHORTCUT_LABELS,
@@ -9,6 +11,7 @@ import {
 } from "../keyboard";
 
 const QUICK_LINKS = [
+  { id: "system", label: "Running system" },
   { id: "quick-start", label: "Quick start" },
   { id: "live", label: "Live control" },
   { id: "setlists", label: "Set lists" },
@@ -19,9 +22,36 @@ const QUICK_LINKS = [
   { id: "troubleshooting", label: "Troubleshooting" },
 ];
 
+function formatSystemTime(value: string | null): string {
+  if (!value) return "Unknown";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
 export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { songSelectEnabled, churchSuiteEnabled, mqttEnabled } = useAdapters();
   const [shortcuts, setShortcuts] = useState<KeyboardShortcuts>(loadKeyboardShortcuts);
+  const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
+  const [systemError, setSystemError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .systemInfo()
+      .then((info) => {
+        if (!cancelled) setSystemInfo(info);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setSystemError(
+            error instanceof ApiError ? error.message : "Could not load system information",
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const refresh = () => setShortcuts(loadKeyboardShortcuts());
@@ -56,6 +86,106 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
             </a>
           ))}
         </nav>
+      </section>
+
+      <section id="system" className="panel help-section system-info-section">
+        <div className="panel-heading">
+          <div>
+            <h2>Running system</h2>
+            <p className="muted">
+              The build, host and major options active on this Service Maestro instance.
+            </p>
+          </div>
+          {systemInfo && <span className="badge">v{systemInfo.version}</span>}
+        </div>
+        {systemError ? (
+          <p className="muted">{systemError}</p>
+        ) : !systemInfo ? (
+          <p className="muted">Loading system information…</p>
+        ) : (
+          <div className="system-info-grid">
+            <article className="system-info-card">
+              <h3>Build</h3>
+              <dl className="system-info-list">
+                <div>
+                  <dt>Version</dt>
+                  <dd>{systemInfo.version}</dd>
+                </div>
+                <div>
+                  <dt>Git source</dt>
+                  <dd>
+                    {systemInfo.build.shortCommit ? (
+                      <>
+                        <code title={systemInfo.build.commit ?? undefined}>
+                          {systemInfo.build.shortCommit}
+                        </code>
+                        {systemInfo.build.ref && (
+                          <span className="muted"> · {systemInfo.build.ref}</span>
+                        )}
+                      </>
+                    ) : (
+                      "Not recorded"
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Branch</dt>
+                  <dd>{systemInfo.build.branch ?? "Unknown"}</dd>
+                </div>
+                <div>
+                  <dt>Built</dt>
+                  <dd>{formatSystemTime(systemInfo.build.builtAt)}</dd>
+                </div>
+              </dl>
+            </article>
+            <article className="system-info-card">
+              <h3>Host</h3>
+              <dl className="system-info-list">
+                <div>
+                  <dt>Running method</dt>
+                  <dd>{systemInfo.runtime.method}</dd>
+                </div>
+                <div>
+                  <dt>Operating system</dt>
+                  <dd>{systemInfo.runtime.os}</dd>
+                </div>
+                <div>
+                  <dt>Runtime</dt>
+                  <dd>
+                    {systemInfo.runtime.name} {systemInfo.runtime.version}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Architecture</dt>
+                  <dd>
+                    {systemInfo.runtime.platform} / {systemInfo.runtime.arch}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Ports</dt>
+                  <dd>
+                    Control {systemInfo.ports.control} · Display {systemInfo.ports.display}
+                  </dd>
+                </div>
+              </dl>
+            </article>
+            <article className="system-info-card system-info-options">
+              <h3>Major options</h3>
+              <div className="system-option-list">
+                {systemInfo.options.map((option) => (
+                  <span
+                    key={option.label}
+                    className={`system-option ${option.state}`}
+                    title={`${option.label}: ${option.value}`}
+                  >
+                    <strong>{option.label}</strong>
+                    <span>{option.value}</span>
+                  </span>
+                ))}
+              </div>
+            </article>
+          </div>
+        )}
       </section>
 
       <section id="quick-start" className="panel help-section">

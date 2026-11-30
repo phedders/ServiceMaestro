@@ -165,6 +165,9 @@ def stage_app_runtime(work: Path, version: str) -> Path:
             shutil.rmtree(target)
 
     (app_root / "version.txt").write_text(version + "\n", encoding="utf-8")
+    build_info = ROOT / "build-info.json"
+    if build_info.exists():
+        shutil.copy2(build_info, app_root / "build-info.json")
     return app_root
 
 

@@ -52,6 +52,10 @@ image:
 		--label "org.opencontainers.image.source=https://github.com/phedders/ServiceMaestro" \
 		--label "org.opencontainers.image.title=Service Maestro" \
 		--label "org.opencontainers.image.version=$(TAG)" \
+		--build-arg "SM_BUILD_COMMIT=$(shell git rev-parse HEAD 2>/dev/null)" \
+		--build-arg "SM_BUILD_REF=$(shell git describe --tags --always --dirty 2>/dev/null)" \
+		--build-arg "SM_BUILD_BRANCH=$(shell git rev-parse --abbrev-ref HEAD 2>/dev/null)" \
+		--build-arg "SM_BUILD_TIME=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
 		$(IMAGE_TAGS) \
 		.
 

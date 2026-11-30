@@ -78,6 +78,45 @@ export interface UserManagementEntry {
   createdAt: string;
 }
 
+export type SystemInfoState = "on" | "off" | "info" | "warning";
+
+export interface SystemInfoOption {
+  label: string;
+  value: string;
+  state: SystemInfoState;
+}
+
+export interface SystemInfoBuild {
+  commit: string | null;
+  shortCommit: string | null;
+  ref: string | null;
+  branch: string | null;
+  builtAt: string | null;
+  source: "build" | "env" | "git" | "unknown";
+}
+
+export interface SystemInfoRuntime {
+  name: string;
+  version: string;
+  platform: string;
+  arch: string;
+  os: string;
+  method: string;
+  container: boolean;
+  packageType: "deb" | "rpm" | null;
+}
+
+export interface SystemInfo {
+  version: string;
+  build: SystemInfoBuild;
+  runtime: SystemInfoRuntime;
+  ports: {
+    control: number;
+    display: number;
+  };
+  options: SystemInfoOption[];
+}
+
 export interface PasskeySummary {
   id: string;
   name: string;

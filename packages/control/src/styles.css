@@ -3780,6 +3780,112 @@ body.resizing-live-queue {
   margin-bottom: 9px;
 }
 
+.system-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.system-info-card {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--panel-2);
+  padding: 14px;
+}
+
+.system-info-card h3 {
+  margin: 0 0 10px;
+}
+
+.system-info-options {
+  grid-column: 1 / -1;
+}
+
+.system-info-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+
+.system-info-list > div {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+
+.system-info-list dt {
+  color: var(--muted);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.system-info-list dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.system-info-list code {
+  color: #bfe9ff;
+}
+
+.system-option-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.system-option {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.system-option strong {
+  color: var(--text);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.system-option.on {
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+.system-option.on strong {
+  color: #86efac;
+}
+
+.system-option.off {
+  opacity: 0.7;
+}
+
+.system-option.warning {
+  border-color: rgba(251, 191, 36, 0.5);
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.system-option.warning strong,
+.system-option.warning span {
+  color: #fde68a;
+}
+
+.system-option.info strong {
+  color: var(--accent);
+}
+
 .help-list {
   display: grid;
   gap: 7px;
@@ -6963,8 +7069,18 @@ body.resizing-live-queue {
   }
 
   .help-grid,
-  .help-shortcuts {
+  .help-shortcuts,
+  .system-info-grid {
     grid-template-columns: 1fr;
+  }
+
+  .system-info-options {
+    grid-column: auto;
+  }
+
+  .system-info-list > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
   }
 }
 

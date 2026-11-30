@@ -72,6 +72,7 @@ import type {
   SongSelectWatchReport,
   SongSelectWatchStatus,
   SongVerseOrder,
+  SystemInfo,
   TarpPage,
   TarpPageInput,
   TarpPresentationDetail,
@@ -429,6 +430,7 @@ export const api = {
     request<{ branding: BrandingSettings }>("/api/branding/logo", { method: "DELETE" }),
   settings: () => request<{ settings: AppSettings }>("/api/settings"),
   sslStatus: () => request<ControlTlsReport>("/api/ssl/status"),
+  systemInfo: () => request<SystemInfo>("/api/system/info"),
   saveSettings: (settings: AppSettings) =>
     request<{ settings: AppSettings }>("/api/settings", {
       method: "PUT",

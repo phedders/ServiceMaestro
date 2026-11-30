@@ -1,7 +1,17 @@
 FROM node:24-trixie AS build
 WORKDIR /app
 
+ARG SM_BUILD_COMMIT=""
+ARG SM_BUILD_REF=""
+ARG SM_BUILD_BRANCH=""
+ARG SM_BUILD_TIME=""
+ENV SM_BUILD_COMMIT=$SM_BUILD_COMMIT \
+    SM_BUILD_REF=$SM_BUILD_REF \
+    SM_BUILD_BRANCH=$SM_BUILD_BRANCH \
+    SM_BUILD_TIME=$SM_BUILD_TIME
+
 COPY package.json package-lock.json tsconfig.base.json ./
+COPY tools ./tools
 COPY packages ./packages
 RUN npm ci
 RUN npm run build
@@ -17,6 +27,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --from=build /app/package.json ./
+COPY --from=build /app/build-info.json ./build-info.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/packages/shared ./packages/shared
 COPY --from=build /app/packages/server ./packages/server
