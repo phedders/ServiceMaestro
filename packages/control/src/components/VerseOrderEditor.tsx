@@ -44,6 +44,8 @@ export function VerseOrderEditor({
   source,
   savedOrders,
   onUseSavedOrder,
+  onUseDefault,
+  defaultActive = false,
   className = "",
 }: {
   value: string | null;
@@ -58,6 +60,8 @@ export function VerseOrderEditor({
   source?: VerseOrderSource;
   savedOrders?: Array<{ id: string; name: string; order: string }>;
   onUseSavedOrder?: (order: string, name: string) => void;
+  onUseDefault?: () => void;
+  defaultActive?: boolean;
   className?: string;
 }) {
   const [dragging, setDragging] = useState<DragPayload | null>(null);
@@ -262,11 +266,23 @@ export function VerseOrderEditor({
         )}
       </div>
 
-      {savedOrders && savedOrders.length > 0 && (
+      {((savedOrders && savedOrders.length > 0) || onUseDefault) && (
         <div className="verse-order-saved">
-          <span className="field-label">Named verse orders</span>
+          <span className="field-label">Verse order options</span>
           <div className="verse-order-saved-list">
-            {savedOrders.map((order) => {
+            {onUseDefault && (
+              <button
+                type="button"
+                className={`verse-order-saved-item ${defaultActive ? "active" : ""}`.trim()}
+                onClick={onUseDefault}
+                disabled={disabled}
+                title="Use the song default, or a generated order when the song has none"
+              >
+                <strong>Default</strong>
+                <span>Song default / generated</span>
+              </button>
+            )}
+            {(savedOrders ?? []).map((order) => {
               const key = parseVerseOrder(order.order)
                 .map((token) => token.toLowerCase())
                 .join("\u0000");

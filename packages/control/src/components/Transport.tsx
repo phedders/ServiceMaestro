@@ -195,6 +195,8 @@ export function Transport({
             onUseSavedOrder={(order) =>
               onCommand({ type: "verseOrder", value: order })
             }
+            onUseDefault={() => onCommand({ type: "verseOrder", value: null })}
+            defaultActive={verseOrderSource !== "setlist"}
             label={`Verse order — ${queuedSelection ? "selected item" : "current item"}`}
             onChange={(value) => onCommand({ type: "verseOrder", value })}
             disabled={!active}

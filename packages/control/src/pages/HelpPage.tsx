@@ -260,9 +260,10 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
               <li>
                 <strong>Verse order</strong> shows draggable page names for the current song or the
                 selected queued set-list item. It uses the set-list override first, then the song
-                default, otherwise a green generated list from the item’s pages. Named verse orders
-                from the song entry are listed below and can be applied to the item. Drag chips to
-                reorder, use the bin to remove one, and the order is stored on that set-list item.
+                default, otherwise a green generated list from the item’s pages. <strong>Default</strong>{" "}
+                and the song’s named verse orders are listed below and can be applied to the item.
+                Drag chips to reorder, use the bin to remove one, and the order is stored on that
+                set-list item.
               </li>
               <li>
                 <strong>Stage preview</strong> is available after selecting a queued set-list item
@@ -496,6 +497,7 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
               </li>
               <li>
                 Named verse orders are saved with the song and can be selected per set-list item.
+                The set-list item editor lists <strong>Default</strong> plus the song’s named orders.
                 Verse orders use semicolons between page names, so SongSelect labels such as
                 <code>Verse 1</code> stay intact. Drag page-name buttons into the order, drag chips
                 to reorder them, and use the bin to remove one.

@@ -102,11 +102,18 @@ function itemIcon(kind: SetlistItem["kind"]): string {
   return "T";
 }
 
+function inheritedItemVerseOrder(
+  item: SetlistItem,
+  song: Song | undefined,
+  content: string,
+): string {
+  if (item.kind === "song" && song?.verseOrder?.trim()) return song.verseOrder;
+  return songPageOrder(content || song?.lyrics || item.content || "");
+}
+
 function defaultItemVerseOrder(item: SetlistItem, song: Song | undefined): string {
-  if (item.kind !== "song") return "";
   if (item.verseOrder?.trim()) return item.verseOrder;
-  if (song?.verseOrder?.trim()) return "";
-  return songPageOrder(item.content ?? song?.lyrics ?? "");
+  return inheritedItemVerseOrder(item, song, item.content ?? song?.lyrics ?? "");
 }
 
 function previewLines(item: SetlistItem, song: Song | undefined): string {
@@ -319,6 +326,9 @@ function ItemRow({
     item.maxLinesOverride ?? null,
   );
   const [verseOrder, setVerseOrder] = useState(() => defaultItemVerseOrder(item, song));
+  const [verseOrderOverride, setVerseOrderOverride] = useState(
+    Boolean(item.verseOrder?.trim()),
+  );
   const [verseOrderId, setVerseOrderId] = useState(
     song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
   );
@@ -355,6 +365,7 @@ function ItemRow({
     setTranspose(item.transpose);
     setMaxLinesOverride(item.maxLinesOverride ?? null);
     setVerseOrder(defaultItemVerseOrder(item, song));
+    setVerseOrderOverride(Boolean(item.verseOrder?.trim()));
     setVerseOrderId(
       song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
     );
@@ -365,9 +376,8 @@ function ItemRow({
   const displayTitle = item.title || song?.title || "Untitled";
   const generatedVerseOrder =
     item.kind === "song" &&
-    !item.verseOrder?.trim() &&
+    !verseOrderOverride &&
     !song?.verseOrder?.trim() &&
-    !verseOrderId &&
     Boolean(verseOrder);
   const localSongEdit =
     item.kind === "song" && (item.content != null || (song != null && item.title !== song.title));
@@ -461,6 +471,7 @@ function ItemRow({
     setTranspose(item.transpose);
     setMaxLinesOverride(item.maxLinesOverride ?? null);
     setVerseOrder(defaultItemVerseOrder(item, song));
+    setVerseOrderOverride(Boolean(item.verseOrder?.trim()));
     setVerseOrderId(
       song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
     );
@@ -555,7 +566,9 @@ function ItemRow({
       keyOverride: keyOverride || null,
       transpose: Number(transpose) || 0,
       maxLinesOverride: maxLinesOverride ?? null,
-      verseOrder: formatVerseOrder(parseVerseOrder(verseOrder)),
+      verseOrder: verseOrderOverride
+        ? formatVerseOrder(parseVerseOrder(verseOrder))
+        : null,
       notes: notes || null,
       backgroundId: backgroundId || null,
       ...stingerFields(),
@@ -1217,38 +1230,42 @@ function ItemRow({
                 </select>
               </label>
             )}
-            {item.kind === "song" && (song?.verseOrders.length ?? 0) > 0 && (
-              <label>
-                Saved verse order
-                <select
-                  value={verseOrderId}
-                  onChange={(event) => {
-                    setVerseOrderId(event.target.value);
-                    const chosen = song?.verseOrders.find((entry) => entry.id === event.target.value);
-                    setVerseOrder(chosen ? chosen.order : "");
-                  }}
-                >
-                  <option value="">Song default</option>
-                  {song?.verseOrders.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.name} — {entry.order}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
             <div className="verse-order-setting">
               <VerseOrderEditor
                 value={verseOrder || null}
                 lyrics={content || song?.lyrics || ""}
+                source={
+                  verseOrderOverride
+                    ? "setlist"
+                    : song?.verseOrder?.trim()
+                      ? "song"
+                      : generatedVerseOrder
+                        ? "generated"
+                        : "none"
+                }
+                savedOrders={song?.verseOrders ?? []}
+                onUseSavedOrder={(order) => {
+                  setVerseOrder(order);
+                  setVerseOrderId(
+                    song?.verseOrders.find((entry) => entry.order === order)?.id ?? "",
+                  );
+                  setVerseOrderOverride(true);
+                }}
+                onUseDefault={() => {
+                  setVerseOrder(inheritedItemVerseOrder(item, song, content));
+                  setVerseOrderId("");
+                  setVerseOrderOverride(false);
+                }}
+                defaultActive={!verseOrderOverride}
                 onChange={(value) => {
                   setVerseOrder(value ?? "");
                   setVerseOrderId("");
+                  setVerseOrderOverride(Boolean(value));
                 }}
                 hint={
                   generatedVerseOrder
                     ? "Generated from the song's pages in source order. Edit to reorder; saving keeps this order for this set-list item."
-                    : "Saving keeps this order for this set-list item."
+                    : "Choose Default to inherit the song order, or save an order for this set-list item."
                 }
               />
             </div>
