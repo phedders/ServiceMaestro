@@ -2273,9 +2273,26 @@ export function songPageNameCandidates(lyrics: string): string[] {
     const name = match[1].trim();
     const key = name.toLowerCase();
     if (!name || seen.has(key) || !sectionPageId(name)) continue;
-    seen.set(key, name);
+    seen.set(key, compactPageToken(name) ?? name);
   }
   return [...seen.values()];
+}
+
+function compactPageToken(value: string): string | null {
+  const cleaned = value.trim();
+  if (!cleaned || /\s/.test(cleaned)) return null;
+  if (
+    !/^(?:[vcbioetrp]\d+[a-z]?|(?:pc|tr|il|ins|inst|instr|int|in|out)\d*[a-z]?|[vcbioetrp])$/i.test(
+      cleaned,
+    )
+  ) {
+    return null;
+  }
+  const candidate =
+    cleaned.length === 1 && /^[A-Z]$/.test(cleaned)
+      ? cleaned.toLowerCase()
+      : cleaned;
+  return sectionPageId(candidate)?.id ?? null;
 }
 
 /**
@@ -2300,7 +2317,8 @@ export function parseVerseOrder(value: string | null | undefined): string[] {
   }
   return parts
     .map((part) => part.replace(/;/g, " ").replace(/\s+/g, " ").trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((part) => compactPageToken(part) ?? part);
 }
 
 export function formatVerseOrder(tokens: readonly string[]): string | null {
@@ -2321,7 +2339,7 @@ export function songPageOrder(lyrics: string): string {
     const match = line.match(/^\s*\[([^\]]+)\]\s*$/);
     if (!match) continue;
     const name = match[1].trim();
-    if (sectionPageId(name)) tokens.push(name);
+    if (sectionPageId(name)) tokens.push(compactPageToken(name) ?? name);
   }
   return formatVerseOrder(tokens) ?? "";
 }

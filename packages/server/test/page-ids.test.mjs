@@ -25,8 +25,8 @@ test("parses semicolon orders with page names containing spaces", () => {
     "Verse 2",
     "Chorus",
   ]);
-  assert.deepEqual(parseVerseOrder("V1 C1 V2 C1"), ["V1", "C1", "V2", "C1"]);
-  assert.deepEqual(parseVerseOrder("C V1 C"), ["C", "V1", "C"]);
+  assert.deepEqual(parseVerseOrder("V1 C1 V2 C1"), ["v1", "c1", "v2", "c1"]);
+  assert.deepEqual(parseVerseOrder("C V1 C"), ["c", "v1", "c"]);
   assert.equal(
     formatVerseOrder(["Verse 1", "Chorus", "Verse 2", "Chorus"]),
     "Verse 1; Chorus; Verse 2; Chorus",
@@ -46,6 +46,15 @@ test("recognises OpenLP pre-chorus page IDs such as p1", () => {
     "v1; p1; c1",
   );
   assert.equal(simplifySongPageIds("[p1]\nline", "p1").verseOrder, "p1");
+});
+
+test("normalises uppercase compact page IDs such as V1 and V2", () => {
+  assert.deepEqual(
+    songPageNameCandidates("[V1]\nline\n\n[V2]\nline"),
+    ["v1", "v2"],
+  );
+  assert.equal(songPageOrder("[V1]\nline\n\n[V2]\nline"), "v1; v2");
+  assert.equal(simplifySongPageIds("[V1]\nline", "V1").verseOrder, "v1");
 });
 
 test("recognises OpenLP outro and ending page IDs such as o1 and e1", () => {
