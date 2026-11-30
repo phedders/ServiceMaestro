@@ -2942,6 +2942,62 @@ body.resizing-live-queue {
   border-top: 1px solid var(--border);
 }
 
+.users-role-summary {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.users-role-summary h3 {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+.users-role-summary .hint {
+  max-width: 90ch;
+}
+
+.role-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.role-summary-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+
+.role-summary-card > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.role-summary-card strong {
+  font-size: 0.82rem;
+}
+
+.role-summary-card span {
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.role-summary-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
 @media (max-width: 900px) {
   .account-password-grid,
   .site-credential-grid,
@@ -2949,7 +3005,8 @@ body.resizing-live-queue {
   .user-create-grid,
   .user-row-heading,
   .user-password-row,
-  .activity-row {
+  .activity-row,
+  .role-summary-grid {
     grid-template-columns: 1fr;
   }
 }

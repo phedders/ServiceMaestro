@@ -20,6 +20,49 @@ interface UserDraft {
 
 const ROLE_OPTIONS: Role[] = ["admin", "editor", "operator", "musician", "viewer"];
 
+const ROLE_SUMMARIES: Array<{
+  role: Role;
+  title: string;
+  summary: string;
+  writeAccess: string;
+}> = [
+  {
+    role: "admin",
+    title: "Admin",
+    summary: "Full control",
+    writeAccess:
+      "Every module, user management, MQTT, outputs and system settings. Admin write access cannot be restricted.",
+  },
+  {
+    role: "editor",
+    title: "Editor",
+    summary: "Content editor",
+    writeAccess:
+      "All content modules except Settings by default. Good for staff who manage songs, set lists and media but not system configuration.",
+  },
+  {
+    role: "operator",
+    title: "Operator",
+    summary: "Service operator",
+    writeAccess:
+      "Set lists, Images and Live control by default. Good for running a service without changing the wider library.",
+  },
+  {
+    role: "musician",
+    title: "Musician",
+    summary: "Read-only by default",
+    writeAccess:
+      "No write access by default. Intended for the standalone /musicians view; individual modules can still be enabled above.",
+  },
+  {
+    role: "viewer",
+    title: "Viewer",
+    summary: "Read-only by default",
+    writeAccess:
+      "No write access by default. Can browse content and displays but cannot change library data or operate live output.",
+  },
+];
+
 function draftFromUser(user: UserManagementEntry): UserDraft {
   return {
     username: user.username,
@@ -349,6 +392,30 @@ export function UsersPanel({
           })}
         </div>
       )}
+
+      <section className="users-role-summary">
+        <div>
+          <h3>Role summary</h3>
+          <p className="hint">
+            Roles are presets for the module toggles above. Changing a role resets those toggles
+            to that role's defaults; adjust individual modules afterwards and press Save. Read
+            access is available to every signed-in user — these toggles control write actions and
+            live operation only. Administrators always have full access. An affected user should
+            refresh their control window after a permission change.
+          </p>
+        </div>
+        <div className="role-summary-grid">
+          {ROLE_SUMMARIES.map((entry) => (
+            <article key={entry.role} className="role-summary-card">
+              <div>
+                <strong>{entry.title}</strong>
+                <span>{entry.summary}</span>
+              </div>
+              <p>{entry.writeAccess}</p>
+            </article>
+          ))}
+        </div>
+      </section>
     </section>
   );
 }
