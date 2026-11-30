@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  formatVerseOrder,
   normalizeSearchText,
+  parseVerseOrder,
   removeSongInstructions,
   simplifySongPageIds,
   songInstructionAnalysis,
@@ -28,6 +30,7 @@ import { SaveButton } from "../components/SaveButton";
 import { LowercaseChordFixDialog } from "../components/LowercaseChordFixDialog";
 import { SiteSongDownloadPanel } from "../components/SiteSongDownloadPanel";
 import { SongFullscreenPreview } from "../components/SongFullscreenPreview";
+import { VerseOrderEditor } from "../components/VerseOrderEditor";
 import { changeList } from "../form-changes";
 import { ReadOnlyFieldset, usePageAccess } from "../page-access";
 import { songApprovalPrompt } from "../song-approval";
@@ -628,7 +631,7 @@ export default function SongsPage({
     try {
       await api.createVerseOrder(selectedId, {
         name: newOrderName.trim(),
-        order: newOrderText.trim(),
+        order: formatVerseOrder(parseVerseOrder(newOrderText)) ?? "",
       });
       setNewOrderName("");
       setNewOrderText("");
@@ -674,7 +677,10 @@ export default function SongsPage({
     try {
       const pageIds = simplifyPageIds
         ? simplifySongPageIds(form.lyrics, form.verseOrder, pageIdShortcuts)
-        : { lyrics: form.lyrics, verseOrder: form.verseOrder.trim() || null };
+        : {
+            lyrics: form.lyrics,
+            verseOrder: formatVerseOrder(parseVerseOrder(form.verseOrder)),
+          };
       const payload = {
         title: form.title.trim(),
         alternateTitles: form.alternateTitles.trim() || null,
@@ -1299,14 +1305,14 @@ export default function SongsPage({
               onChange={(event) => setForm({ ...form, copyright: event.target.value })}
             />
           </label>
-          <label className="meta-verse-order">
-            Verse order
-            <input
-              value={form.verseOrder}
-              onChange={(event) => setForm({ ...form, verseOrder: event.target.value })}
-              placeholder="e.g. V1 C V2 C B C"
+          <div className="meta-verse-order">
+            <VerseOrderEditor
+              value={form.verseOrder || null}
+              lyrics={form.lyrics}
+              onChange={(value) => setForm({ ...form, verseOrder: value ?? "" })}
+              hint="Drag page names from the lyrics into the order. Use the bin to remove one and drag chips to reorder."
             />
-          </label>
+          </div>
           <label className="meta-approved-by">
             Approved by
             <input
@@ -1523,11 +1529,6 @@ export default function SongsPage({
                   onChange={(event) => setNewOrderName(event.target.value)}
                   placeholder="Name, e.g. Short"
                 />
-                <input
-                  value={newOrderText}
-                  onChange={(event) => setNewOrderText(event.target.value)}
-                  placeholder="Order, e.g. V1 C V2 C"
-                />
                 <button
                   className="button"
                   onClick={addVerseOrder}
@@ -1537,6 +1538,14 @@ export default function SongsPage({
                   Add verse order
                 </button>
               </div>
+              <VerseOrderEditor
+                compact
+                showTextInput={false}
+                label="New saved order"
+                value={newOrderText || null}
+                lyrics={form.lyrics}
+                onChange={(value) => setNewOrderText(value ?? "")}
+              />
             </>
           ) : (
             <p className="muted">Save the song first, then add named verse orders.</p>

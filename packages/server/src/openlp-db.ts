@@ -2,11 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
-import type {
-  OpenLpApplyReport,
-  OpenLpScan,
-  OpenLpSongPreview,
-  OpenLpSongStatus,
+import {
+  formatVerseOrder,
+  parseVerseOrder,
+  type OpenLpApplyReport,
+  type OpenLpScan,
+  type OpenLpSongPreview,
+  type OpenLpSongStatus,
 } from "@sm/shared";
 import { DATA_DIR } from "./config.js";
 import { db } from "./db.js";
@@ -162,7 +164,7 @@ function mapVerseOrder(order: string | null, sections: Section[]): string | null
       const prefix = TOKEN_PREFIX[match[1].toLowerCase()] ?? match[1].toUpperCase();
       return `${prefix}${match[2] ?? ""}`;
     });
-  return tokens.length ? tokens.join(" ") : null;
+  return formatVerseOrder(tokens);
 }
 
 function cleanText(value: string | null | undefined): string | null {
@@ -243,6 +245,12 @@ function normaliseForCompare(value: string | null | undefined): string {
   return normaliseLines(value ?? "");
 }
 
+function verseOrderKey(value: string | null | undefined): string {
+  return parseVerseOrder(value)
+    .map((token) => token.toLowerCase())
+    .join(";");
+}
+
 function contentChanges(local: LocalSong, remote: ParsedSong): string[] {
   const changes: string[] = [];
   if (normaliseForCompare(local.title) !== normaliseForCompare(remote.title)) {
@@ -266,7 +274,7 @@ function contentChanges(local: LocalSong, remote: ParsedSong): string[] {
   if (normaliseForCompare(local.lyrics) !== normaliseForCompare(remote.lyrics)) {
     changes.push("Lyrics");
   }
-  if (normaliseForCompare(local.verse_order) !== normaliseForCompare(remote.verseOrder)) {
+  if (verseOrderKey(local.verse_order) !== verseOrderKey(remote.verseOrder)) {
     changes.push("Verse order");
   }
   if (local.source_ref !== remote.sourceRef) {

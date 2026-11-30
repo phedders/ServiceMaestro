@@ -4,9 +4,12 @@ import type { Server } from "socket.io";
 import {
   NO_BACKGROUND_ID,
   NO_STINGER_ID,
+  formatVerseOrder,
   nextPlaybackPage,
   parseImageListContent,
   parseTarpItemContent,
+  parseVerseOrder,
+  songPageNameCandidates,
   type PlaybackMode,
 } from "@sm/shared";
 import type {
@@ -103,11 +106,15 @@ export function idleState(): LiveState {
     halfPageOffset: 0,
     maxLines: 4,
     transpose: 0,
+    verseOrder: null,
+    pageNames: [],
     footer: "",
     bibleVerseNumbers: true,
     pages: [],
     items: [],
     queuedMaxLines: null,
+    queuedVerseOrder: null,
+    queuedPageNames: [],
     version: 0,
     updatedAt: now(),
     pendingUpdate: false,
@@ -174,7 +181,11 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
   const items: SnapshotItem[] = rows.map((row) => {
     if (row.kind === "song" && row.song_id) {
       const song = db.prepare("SELECT * FROM songs WHERE id = ?").get(row.song_id) as
-        | (Song & { lyrics_markdown: number; page_overrides_json?: string | null })
+        | (Song & {
+            lyrics_markdown: number;
+            verse_order: string | null;
+            page_overrides_json?: string | null;
+          })
         | undefined;
       return {
         kind: "song",
@@ -189,7 +200,7 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
         transpose: row.transpose,
         maxLines: row.max_lines,
         maxLinesOverride: row.max_lines_override ?? null,
-        verseOrder: row.verse_order ?? song?.verseOrder ?? null,
+        verseOrder: row.verse_order ?? song?.verse_order ?? null,
         pageOverrides: parsePageOverrides(row.page_overrides_json),
         sourcePageOverrides: parsePageOverrides(song?.page_overrides_json),
         notes: row.notes,
@@ -417,6 +428,16 @@ class LiveService {
     return {
       ...state,
       pages: state.pages,
+      verseOrder: item?.verseOrder ?? null,
+      pageNames:
+        item?.kind === "song"
+          ? songPageNameCandidates(item.lyrics ?? "")
+          : [],
+      queuedVerseOrder: queuedItem?.verseOrder ?? null,
+      queuedPageNames:
+        queuedItem?.kind === "song"
+          ? songPageNameCandidates(queuedItem.lyrics ?? "")
+          : [],
       songAssets: item?.songId ? listAssets(item.songId) : [],
       queuedSongAssets: queuedItem?.songId ? listAssets(queuedItem.songId) : [],
       background: itemBackground ?? (configuredBackground ? { render: configuredBackground } : null),
@@ -551,6 +572,11 @@ class LiveService {
       halfPageOffset: 0,
       maxLines: resolveItemMaxLines(first, displayConfig),
       transpose: 0,
+      verseOrder: first.verseOrder ?? null,
+      pageNames:
+        first.kind === "song"
+          ? songPageNameCandidates(first.lyrics ?? "")
+          : [],
       footer: "",
       bibleVerseNumbers: true,
       pages: [],
@@ -563,6 +589,8 @@ class LiveService {
       queuedTitle: null,
       queuedPages: [],
       queuedMaxLines: null,
+      queuedVerseOrder: null,
+      queuedPageNames: [],
       appendedItems: [],
       displayConfig,
     };
@@ -909,6 +937,54 @@ class LiveService {
         }
         state.maxLines = value;
         this.rememberItemMaxLines(value);
+        state.pagesOutOfDate = true;
+        break;
+      }
+      case "verseOrder": {
+        const value =
+          typeof command.value === "string"
+            ? formatVerseOrder(parseVerseOrder(command.value.slice(0, 1000)))
+            : null;
+        const record = this.active;
+        if (
+          record &&
+          state.queuedItemIndex != null &&
+          state.queuedItemIndex !== state.itemIndex
+        ) {
+          const queued = record.items[state.queuedItemIndex];
+          if (queued && queued.kind === "song") {
+            queued.verseOrder = value;
+            this.persistItemVerseOrder(queued, value);
+            state.queuedVerseOrder = value;
+            state.queuedPageNames = songPageNameCandidates(queued.lyrics ?? "");
+            const maxLines =
+              state.queuedMaxLines ??
+              resolveItemMaxLines(
+                queued,
+                state.displayConfig ?? getDisplayConfig(),
+              );
+            state.queuedMaxLines = maxLines;
+            state.queuedPages = this.pagesFor(
+              queued,
+              maxLines,
+              state.queuedItemIndex,
+            );
+            state.queuedOutOfDatePages = [];
+            break;
+          }
+        }
+        const item = record
+          ? record.transient ?? record.items[state.itemIndex]
+          : undefined;
+        if (item && item.kind === "song") {
+          item.verseOrder = value;
+          this.persistItemVerseOrder(item, value);
+        }
+        state.verseOrder = value;
+        state.pageNames =
+          item?.kind === "song"
+            ? songPageNameCandidates(item.lyrics ?? "")
+            : [];
         state.pagesOutOfDate = true;
         break;
       }
@@ -1413,6 +1489,24 @@ class LiveService {
     item.maxLines = value;
     item.maxLinesOverride = value;
     this.persistItemMaxLines(item, value);
+  }
+
+  private persistItemVerseOrder(
+    item: SnapshotItem,
+    value: string | null,
+  ): void {
+    const record = this.active;
+    if (!record || !item.itemId) return;
+    db.prepare("UPDATE setlist_items SET verse_order = ? WHERE id = ?").run(
+      value,
+      item.itemId,
+    );
+    if (record.setlistId) {
+      db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(
+        now(),
+        record.setlistId,
+      );
+    }
   }
 
   private renderCurrent(): void {

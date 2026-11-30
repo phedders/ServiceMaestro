@@ -176,6 +176,23 @@ test("honours verse order and repeats sections", () => {
   assert.match(pages[2].html, /Chorus/);
 });
 
+test("honours semicolon-separated full page names", () => {
+  const pages = buildPages({
+    kind: "song",
+    title: "Full page names",
+    lyrics:
+      "[Verse 1]\nverse one\n\n[Chorus]\nchorus line\n\n[Verse 2]\nverse two",
+    verseOrder: "Verse 1; Chorus; Verse 2; Chorus",
+    transpose: 0,
+    maxLines: 4,
+  });
+  assert.equal(pages.length, 4);
+  assert.match(pages[0].html, /Verse 1/);
+  assert.match(pages[1].html, /Chorus/);
+  assert.match(pages[2].html, /Verse 2/);
+  assert.match(pages[3].html, /Chorus/);
+});
+
 test("uses each duplicate section once when a verse order repeats its label", () => {
   const pages = buildPages({
     kind: "song",

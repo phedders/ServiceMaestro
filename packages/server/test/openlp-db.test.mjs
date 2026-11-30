@@ -213,7 +213,7 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
   assert.equal(data.first.unchangedCount, 0);
   assert.match(data.first.errors.join(" "), /No Lyrics/);
   assert.equal(data.firstByRef.one.status, "new");
-  assert.equal(data.firstByRef.one.verseOrder, "V1 C1 V2 C1");
+  assert.equal(data.firstByRef.one.verseOrder, "V1; C1; V2; C1");
   assert.equal(data.firstByRef.one.author, "Author One");
   assert.match(data.firstByRef.one.lyrics, /\[Verse 1\]/);
   assert.match(data.firstByRef.one.lyrics, /\[Chorus 1\]/);

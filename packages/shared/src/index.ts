@@ -1746,6 +1746,8 @@ export interface LiveState {
   halfPageOffset: number;
   maxLines: number;
   transpose: number;
+  verseOrder: string | null;
+  pageNames: string[];
   footer: string;
   bibleVerseNumbers: boolean;
   pages: LivePage[];
@@ -1760,6 +1762,8 @@ export interface LiveState {
   queuedTitle?: string | null;
   queuedPages?: LivePage[];
   queuedMaxLines: number | null;
+  queuedVerseOrder?: string | null;
+  queuedPageNames?: string[];
   appendedItems?: number[];
   autoplay?: LiveAutoplayState | null;
   autoplayOverrides?: Record<string, LiveAutoplaySettings>;
@@ -2172,8 +2176,11 @@ function suggestInstructionOrder(
 
   const sourceLabel = sections.find((section) => section.id === source)?.label ?? source;
   const targetLabel = sections.find((section) => section.id === target)?.label ?? target;
+  const labelById = new Map(sections.map((section) => [section.id, section.label]));
   return {
-    suggestedVerseOrder: order.join(" "),
+    suggestedVerseOrder: formatVerseOrder(
+      order.map((id) => labelById.get(id) ?? id),
+    ),
     suggestedOrderReason: `${instruction.text} — repeat ${sourceLabel} after each verse, then use ${targetLabel} after the final verse.`,
   };
 }
@@ -2262,19 +2269,51 @@ export function songPageNameCandidates(lyrics: string): string[] {
 }
 
 /**
- * Lists recognised page labels in source order, using compact page IDs.
- * Repeats are preserved so a generated verse order can mirror the song's page
- * sequence.
+ * Parses a verse order using semicolons as the primary separator so page
+ * labels supplied by SongSelect can contain spaces. Older whitespace-separated
+ * compact IDs remain supported.
+ */
+export function parseVerseOrder(value: string | null | undefined): string[] {
+  const text = value?.trim();
+  if (!text) return [];
+  let parts: string[];
+  if (text.includes(";")) {
+    parts = text.split(";");
+  } else {
+    const words = text.split(/[\s,]+/).filter(Boolean);
+    // A legacy compact order such as "V1 C1 V2 C1" is safe to split. A single
+    // SongSelect page name such as "Verse 1" is not, so keep it as one token.
+    parts =
+      words.length > 1 && words.every((word) => compactSectionLike(word))
+        ? words
+        : [text];
+  }
+  return parts
+    .map((part) => part.replace(/;/g, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+export function formatVerseOrder(tokens: readonly string[]): string | null {
+  const cleaned = tokens
+    .map((token) => token.replace(/;/g, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  return cleaned.length ? cleaned.join("; ") : null;
+}
+
+/**
+ * Lists recognised page labels in source order, using the names supplied in
+ * the lyrics. Repeats are preserved so a generated verse order can mirror the
+ * song's page sequence.
  */
 export function songPageOrder(lyrics: string): string {
   const tokens: string[] = [];
   for (const line of lyrics.replace(/\r\n?/g, "\n").split("\n")) {
     const match = line.match(/^\s*\[([^\]]+)\]\s*$/);
     if (!match) continue;
-    const page = sectionPageId(match[1]);
-    if (page) tokens.push(page.id);
+    const name = match[1].trim();
+    if (sectionPageId(name)) tokens.push(name);
   }
-  return tokens.join(" ");
+  return formatVerseOrder(tokens) ?? "";
 }
 
 export function simplifySongPageIds(
@@ -2327,11 +2366,11 @@ export function simplifySongPageIds(
   const simplifiedOrder =
     verseOrder == null
       ? null
-      : verseOrder
-          .split(/(\s+)/)
-          .map((part) => (part.trim() ? tokenToId.get(pageIdToken(part)) ?? part : part))
-          .join("")
-          .trim() || null;
+      : formatVerseOrder(
+          parseVerseOrder(verseOrder).map(
+            (token) => tokenToId.get(pageIdToken(token)) ?? token,
+          ),
+        );
 
   return { lyrics: simplifiedLyrics, verseOrder: simplifiedOrder, changes };
 }
@@ -2832,6 +2871,10 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("blank"), value: z.boolean().optional() }),
   z.object({ type: z.literal("transpose"), delta: z.number().int().min(-12).max(12) }),
   z.object({ type: z.literal("maxLines"), value: z.number().int().min(1).max(30) }),
+  z.object({
+    type: z.literal("verseOrder"),
+    value: z.string().trim().max(1000).nullable(),
+  }),
   z.object({
     type: z.literal("editPage"),
     itemIndex: z.number().int().min(0),

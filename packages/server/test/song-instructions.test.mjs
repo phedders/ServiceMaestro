@@ -47,7 +47,7 @@ test("finds SongSelect instructions and suggests a last-time verse order", () =>
   });
   assert.equal(
     analysis.suggestedVerseOrder,
-    "in v1 c1a v2 c1a v3 c1a c1b tr b out",
+    "in; v1; c1a; v2; c1a; v3; c1a; c1b; tr; b; out",
   );
   assert.match(analysis.suggestedOrderReason ?? "", /repeat c1a after each verse/);
 });

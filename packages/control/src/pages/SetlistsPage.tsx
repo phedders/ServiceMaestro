@@ -8,7 +8,9 @@ import {
   parseTarpItemContent,
   serializeImageListContent,
   serializeTarpItemContent,
+  formatVerseOrder,
   normalizeSearchText,
+  parseVerseOrder,
   songHasChords,
   songPageOrder,
   type BackgroundAsset,
@@ -43,6 +45,7 @@ import { IsoDateInput } from "../components/IsoDateInput";
 import { LowercaseChordFixDialog } from "../components/LowercaseChordFixDialog";
 import { PageContentEditor } from "../components/PageContentEditor";
 import { SaveButton } from "../components/SaveButton";
+import { VerseOrderEditor } from "../components/VerseOrderEditor";
 import { changeList } from "../form-changes";
 import { ReadOnlyFieldset, usePageAccess } from "../page-access";
 import { compactDate, compactDateTime, defaultSetlistName } from "../service-date";
@@ -552,7 +555,7 @@ function ItemRow({
       keyOverride: keyOverride || null,
       transpose: Number(transpose) || 0,
       maxLinesOverride: maxLinesOverride ?? null,
-      verseOrder: verseOrder || null,
+      verseOrder: formatVerseOrder(parseVerseOrder(verseOrder)),
       notes: notes || null,
       backgroundId: backgroundId || null,
       ...stingerFields(),
@@ -1234,22 +1237,21 @@ function ItemRow({
                 </select>
               </label>
             )}
-            <label>
-              Verse order
-              <input
-                value={verseOrder}
-                onChange={(event) => {
-                  setVerseOrder(event.target.value);
+            <div className="verse-order-setting">
+              <VerseOrderEditor
+                value={verseOrder || null}
+                lyrics={content || song?.lyrics || ""}
+                onChange={(value) => {
+                  setVerseOrder(value ?? "");
                   setVerseOrderId("");
                 }}
-                placeholder="auto"
-                title={
+                hint={
                   generatedVerseOrder
                     ? "Generated from the song's pages in source order. Edit to reorder; saving keeps this order for this set-list item."
-                    : undefined
+                    : "Saving keeps this order for this set-list item."
                 }
               />
-            </label>
+            </div>
             <label className="grow">
               Notes
               <input

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import type { Song } from "@sm/shared";
+import { formatVerseOrder, parseVerseOrder, type Song } from "@sm/shared";
 import { api, ApiError } from "../api";
 import { changeList } from "../form-changes";
 import { usePageAccess } from "../page-access";
 import { PageContentEditor } from "./PageContentEditor";
 import { SaveButton } from "./SaveButton";
+import { VerseOrderEditor } from "./VerseOrderEditor";
 
 const EMPTY = {
   title: "",
@@ -104,7 +105,7 @@ export function SongEditDialog({
         copyright: form.copyright.trim() || null,
         ccli: form.ccli.trim() || null,
         key: form.key.trim() || null,
-        verseOrder: form.verseOrder.trim() || null,
+        verseOrder: formatVerseOrder(parseVerseOrder(form.verseOrder)),
         lyricsMarkdown: form.lyricsMarkdown,
         lyrics: form.lyrics,
         songSelectInfo: form.songSelectInfo.trim() || null,
@@ -275,14 +276,14 @@ export function SongEditDialog({
                 />
                 Approved
               </label>
-              <label className="grow">
-                Verse order
-                <input
-                  value={form.verseOrder}
-                  onChange={(event) => setForm({ ...form, verseOrder: event.target.value })}
-                  placeholder="e.g. V1 C V2 C B C"
+              <div className="grow meta-verse-order">
+                <VerseOrderEditor
+                  value={form.verseOrder || null}
+                  lyrics={form.lyrics}
+                  onChange={(value) => setForm({ ...form, verseOrder: value ?? "" })}
+                  hint="Drag page names from the lyrics into the order. Use the bin to remove one and drag chips to reorder."
                 />
-              </label>
+              </div>
             </div>
 
             <label className="songselect-info-field">

@@ -1,4 +1,5 @@
 import type { LiveState } from "@sm/shared";
+import { VerseOrderEditor } from "./VerseOrderEditor";
 
 const PLAYBACK_MODES = [
   { value: "single", label: "Single" },
@@ -26,6 +27,16 @@ export function Transport({
   const previewHighlighted = previewAvailable && !live.stagePreview;
   const shownMaxLines =
     queuedSelection && live.queuedMaxLines != null ? live.queuedMaxLines : live.maxLines;
+  const queuedKind =
+    live.queuedItemIndex != null ? live.items[live.queuedItemIndex]?.kind : null;
+  const showVerseOrder =
+    active && (queuedSelection ? queuedKind === "song" : live.mode === "song");
+  const verseOrder = queuedSelection
+    ? live.queuedVerseOrder ?? live.verseOrder ?? null
+    : live.verseOrder ?? null;
+  const verseOrderPageNames = queuedSelection
+    ? live.queuedPageNames ?? []
+    : live.pageNames ?? [];
   return (
     <div className={`transport ${compact ? "compact" : ""}`}>
       <div className="transport-row">
@@ -161,6 +172,24 @@ export function Transport({
           </button>
         </div>
       </div>
+      {showVerseOrder && (
+        <div className="transport-verse-order">
+          <VerseOrderEditor
+            compact
+            showTextInput={false}
+            value={verseOrder}
+            pageNames={verseOrderPageNames}
+            label={`Verse order — ${queuedSelection ? "selected item" : "current item"}`}
+            onChange={(value) => onCommand({ type: "verseOrder", value })}
+            disabled={!active}
+            hint={
+              queuedSelection
+                ? "Applies to the selected queued set-list item."
+                : "Applies to the current live set-list item."
+            }
+          />
+        </div>
+      )}
       {active && autoplay && (
         <div className="transport-autoplay">
           <div className="transport-autoplay-heading">

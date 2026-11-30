@@ -1,6 +1,7 @@
 import {
   SMART_WRAP_MODULES,
   parseImageListContent,
+  parseVerseOrder,
   suggestSongPageId,
   type LivePage,
   type SmartWrapModule,
@@ -432,7 +433,7 @@ function sectionAliases(label: string): string[] {
 }
 
 function orderBlocks(blocks: Block[], verseOrder: string | null | undefined): Block[] {
-  const tokens = (verseOrder ?? "").split(/\s+/).filter(Boolean);
+  const tokens = parseVerseOrder(verseOrder);
   if (!tokens.length) return blocks;
 
   const exact = new Map<string, Block[]>();

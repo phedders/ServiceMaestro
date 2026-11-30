@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import Database from "better-sqlite3";
 import { ADMIN_PASSWORD, ASSETS_DIR, DATA_DIR } from "./config.js";
 import { hashPassword } from "./password.js";
+import { formatVerseOrder, parseVerseOrder } from "@sm/shared";
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
@@ -378,6 +379,25 @@ ensureColumn("service_sessions", "pending_json", "TEXT");
 ensureColumn("display_config", "font_size_unit", "TEXT NOT NULL DEFAULT 'responsive'");
 ensureColumn("display_config", "background_json", "TEXT NOT NULL DEFAULT '{\"type\":\"none\"}'");
 ensureColumn("display_config", "max_words", "INTEGER NOT NULL DEFAULT 90");
+
+// Normalise existing verse orders to the semicolon format. Parsing also accepts
+// the older whitespace-separated compact IDs, so this migration is lossless.
+for (const table of ["songs", "setlist_items"]) {
+  const rows = db
+    .prepare(
+      `SELECT id, verse_order FROM ${table}
+       WHERE verse_order IS NOT NULL AND trim(verse_order) <> ''`,
+    )
+    .all() as Array<{ id: string; verse_order: string }>;
+  if (!rows.length) continue;
+  const update = db.prepare(`UPDATE ${table} SET verse_order = ? WHERE id = ?`);
+  db.transaction(() => {
+    for (const row of rows) {
+      const next = formatVerseOrder(parseVerseOrder(row.verse_order));
+      if (next && next !== row.verse_order) update.run(next, row.id);
+    }
+  })();
+}
 ensureColumn("display_config", "smart_page_splits", "INTEGER NOT NULL DEFAULT 1");
 ensureColumn("display_config", "smart_wrap_min_words", "INTEGER NOT NULL DEFAULT 15");
 ensureColumn("display_config", "smart_wrap_modules", "TEXT NOT NULL DEFAULT '[\"songs\",\"text\",\"bible\"]'");

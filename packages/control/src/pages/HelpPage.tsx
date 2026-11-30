@@ -258,6 +258,11 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 <strong>Display config → Default lines / page</strong>.
               </li>
               <li>
+                <strong>Verse order</strong> shows draggable page names for the current song or the
+                selected queued set-list item. Drag chips to reorder, use the bin to remove one, and
+                the order is stored on that set-list item.
+              </li>
+              <li>
                 <strong>Stage preview</strong> is available after selecting a queued set-list item
                 that is not live yet. It toggles the queued item from page 1 on outputs with{" "}
                 <strong>Show previews</strong> enabled, without changing fullscreen or other
@@ -488,6 +493,9 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
               </li>
               <li>
                 Named verse orders are saved with the song and can be selected per set-list item.
+                Verse orders use semicolons between page names, so SongSelect labels such as
+                <code>Verse 1</code> stay intact. Drag page-name buttons into the order, drag chips
+                to reorder them, and use the bin to remove one.
               </li>
               <li>
                 SongSelect imports and ChordPro updates offer to fix lowercase chord roots such as

@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   fixLowercaseChords,
+  formatVerseOrder,
   isSongChordToken,
+  parseVerseOrder,
   simplifySongPageIds,
   songPageNameCandidates,
   songPageOrder,
@@ -15,6 +17,22 @@ test("suggests compact page IDs and shortens arbitrary page names", () => {
   );
 });
 
+test("parses semicolon orders with page names containing spaces", () => {
+  assert.deepEqual(parseVerseOrder("Verse 1; Chorus; Verse 2; Chorus"), [
+    "Verse 1",
+    "Chorus",
+    "Verse 2",
+    "Chorus",
+  ]);
+  assert.deepEqual(parseVerseOrder("V1 C1 V2 C1"), ["V1", "C1", "V2", "C1"]);
+  assert.deepEqual(parseVerseOrder("C V1 C"), ["C", "V1", "C"]);
+  assert.equal(
+    formatVerseOrder(["Verse 1", "Chorus", "Verse 2", "Chorus"]),
+    "Verse 1; Chorus; Verse 2; Chorus",
+  );
+  assert.equal(formatVerseOrder([]), null);
+});
+
 test("uses configured shortcuts and keeps per-song IDs unique", () => {
   const simplified = simplifySongPageIds(
     "[Verse 1]\nline\n\n[Chorus]\nline",
@@ -22,7 +40,7 @@ test("uses configured shortcuts and keeps per-song IDs unique", () => {
     { "Verse 1": "vs1", Chorus: "vs1" },
   );
   assert.equal(simplified.lyrics, "[vs1]\nline\n\n[vs1_2]\nline");
-  assert.equal(simplified.verseOrder, "vs1 vs1_2");
+  assert.equal(simplified.verseOrder, "vs1; vs1_2");
   assert.deepEqual(simplified.changes, [
     { from: "Verse 1", to: "vs1" },
     { from: "Chorus", to: "vs1_2" },
@@ -50,7 +68,7 @@ test("recognises compact turnaround page IDs", () => {
 });
 
 test("recognises compact intro and outro page IDs", () => {
-  assert.equal(songPageOrder("[in]\n[C] [G]\n\n[out]\n[C] [G]"), "in out");
+  assert.equal(songPageOrder("[in]\n[C] [G]\n\n[out]\n[C] [G]"), "in; out");
   assert.deepEqual(
     songPageNameCandidates("[in]\n[C] [G]\n\n[out]\n[C] [G]"),
     ["in", "out"],
@@ -151,9 +169,9 @@ test("lists pages in source order for a set-list verse order", () => {
     songPageOrder(
       "[Verse 1]\nline\n\n[Chorus]\nline\n\n[Verse 2]\nline\n\n[Chorus]\nline\n\n[Tag]\nline\n\n[tr]\n[Ab] [Db/F]",
     ),
-    "v1 c v2 c t tr",
+    "Verse 1; Chorus; Verse 2; Chorus; Tag; tr",
   );
-  assert.equal(songPageOrder("[v1]\nline\n\n[c]\nline\n\n[i]\nline\n\n[o]\nline"), "v1 c i o");
-  assert.equal(songPageOrder("[Opening Prayer]\nline\n\n[Verse 1]\nline"), "op v1");
-  assert.equal(songPageOrder("[C]\nline\n\n[G/B]\nline\n\n[Verse 1]\nline"), "v1");
+  assert.equal(songPageOrder("[v1]\nline\n\n[c]\nline\n\n[i]\nline\n\n[o]\nline"), "v1; c; i; o");
+  assert.equal(songPageOrder("[Opening Prayer]\nline\n\n[Verse 1]\nline"), "Opening Prayer; Verse 1");
+  assert.equal(songPageOrder("[C]\nline\n\n[G/B]\nline\n\n[Verse 1]\nline"), "Verse 1");
 });
