@@ -37,7 +37,7 @@ there is no required cloud service.
 - Global and per-item backgrounds, transition stingers, images and image-sequence playback.
 - Tarp presentations with independent normal and lower-third layouts.
 - External Canva/PowerPoint/Google Slides presentation embedding or window launching.
-- Standalone musicians view with lyrics, notes, score PDFs and tabs on personal devices.
+- Standalone musicians view with Live views buttons, song search/dropdown, lyrics, notes, score PDFs and tabs on personal devices.
 
 ## Install
 

@@ -5674,6 +5674,32 @@ body.resizing-live-queue {
   gap: 16px;
 }
 
+.musicians-top-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.musicians-live-view-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.musicians-live-view-buttons .button {
+  text-decoration: none;
+}
+
+.musicians-song-picker {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.musicians-song-picker .panel-heading {
+  margin-bottom: 0;
+}
+
 .musicians-toolbar {
   display: flex;
   justify-content: space-between;
@@ -6303,6 +6329,7 @@ body.resizing-live-queue {
 
 @media (max-width: 1100px) {
   .musicians-grid,
+  .musicians-top-grid,
   .presentations-grid {
     grid-template-columns: 1fr;
   }

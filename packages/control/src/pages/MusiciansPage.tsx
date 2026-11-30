@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   normalizeSearchText,
   parseImageListContent,
+  type DisplayViewLink,
   type SetlistDetail,
   type SetlistItem,
   type SetlistSummary,
@@ -206,6 +207,7 @@ export default function MusiciansPage({
   const [downloadingMedia, setDownloadingMedia] = useState<SetlistMediaType | null>(null);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"setlist" | "songs">("setlist");
+  const [liveViews, setLiveViews] = useState<DisplayViewLink[]>([]);
   const [allSongs, setAllSongs] = useState<Song[]>([]);
   const [allSongsLoading, setAllSongsLoading] = useState(false);
   const [allSongsLoaded, setAllSongsLoaded] = useState(false);
@@ -275,7 +277,16 @@ export default function MusiciansPage({
   }, [selectedSetlist]);
 
   useEffect(() => {
-    if (viewMode !== "songs" || allSongsLoaded) return;
+    api
+      .displayViews()
+      .then((result) =>
+        setLiveViews(result.views.filter((view) => view.kind === "display")),
+      )
+      .catch(() => setLiveViews([]));
+  }, []);
+
+  useEffect(() => {
+    if (allSongsLoaded) return;
     setAllSongsLoading(true);
     const pageSize = 500;
     const loadAll = async () => {
@@ -298,7 +309,7 @@ export default function MusiciansPage({
         notify(error instanceof ApiError ? error.message : "Could not load songs", "error");
       })
       .finally(() => setAllSongsLoading(false));
-  }, [viewMode, allSongsLoaded]);
+  }, [allSongsLoaded]);
 
   useEffect(() => {
     if (viewMode !== "songs" || !selectedSongId) return;
@@ -383,6 +394,16 @@ export default function MusiciansPage({
     setSelectedAllAsset("");
   }
 
+  function openSongFromPicker(songId: string) {
+    if (!songId) return;
+    setSelectedSongId(songId);
+    setViewMode("songs");
+    window.setTimeout(
+      () => viewerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      0,
+    );
+  }
+
   function adjustItemTranspose(itemId: string, delta: number) {
     setItemTranspose((current) => ({
       ...current,
@@ -428,6 +449,75 @@ export default function MusiciansPage({
 
   return (
     <div className="musicians-page musicians-standalone-page">
+      <div className="musicians-top-grid">
+        <section className="panel musicians-live-views">
+          <div className="panel-heading">
+            <div>
+              <h2>Live views</h2>
+              <p className="muted">Open a live screen on another device or display.</p>
+            </div>
+          </div>
+          {liveViews.length ? (
+            <div className="musicians-live-view-buttons">
+              {liveViews.map((view) => (
+                <a
+                  key={view.id}
+                  className="button small"
+                  href={view.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={`Open live view “${view.label}”`}
+                >
+                  {view.label}
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">No live views are configured.</p>
+          )}
+        </section>
+
+        <section className="panel musicians-song-picker">
+          <div className="panel-heading">
+            <div>
+              <h2>Find a song</h2>
+              <p className="muted">Open a song without choosing a set list.</p>
+            </div>
+          </div>
+          <label>
+            Search songs
+            <input
+              type="search"
+              value={songSearch}
+              onChange={(event) => setSongSearch(event.target.value)}
+              placeholder="Title, author, CCLI…"
+            />
+          </label>
+          <label>
+            Song
+            <select
+              value={viewMode === "songs" ? selectedSongId : ""}
+              onChange={(event) => openSongFromPicker(event.target.value)}
+              disabled={allSongsLoading || !filteredAllSongs.length}
+            >
+              <option value="">
+                {allSongsLoading
+                  ? "Loading songs…"
+                  : filteredAllSongs.length
+                    ? "Choose a song…"
+                    : "No songs match"}
+              </option>
+              {filteredAllSongs.map((song) => (
+                <option key={song.id} value={song.id}>
+                  {song.title}
+                  {song.author ? ` — ${song.author}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+      </div>
+
       <section className="panel musicians-toolbar">
         <div>
           <h2>{viewMode === "setlist" ? "Service set lists" : "All songs"}</h2>

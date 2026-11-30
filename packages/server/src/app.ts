@@ -181,10 +181,10 @@ export async function buildApp(
     return {
       views: [
         ...listDisplayOutputs()
-          .filter((output) => output.enabled)
+          .filter((output) => output.enabled && output.friendlyName.trim())
           .map((output) => ({
             id: output.id,
-            label: output.label,
+            label: output.friendlyName.trim(),
             url: `/display/${encodeURIComponent(output.id)}?token=${token}`,
             kind: "display" as const,
           })),
