@@ -291,7 +291,7 @@ export default function OutputsPage({
             { label: "ID / URL slug", before: baselineOutput.id, after: draft.id },
             { label: "Label", before: baselineOutput.label, after: draft.label },
             {
-              label: "Friendly name",
+              label: "Outputs menu title",
               before: baselineOutput.friendlyName,
               after: draft.friendlyName,
             },
@@ -495,12 +495,12 @@ export default function OutputsPage({
                 <input value={draft.label} onChange={(event) => setField("label", event.target.value)} />
               </label>
               <label>
-                Friendly name
+                Outputs menu title
                 <input
                   value={draft.friendlyName}
                   placeholder="Shown in /display/outputs"
                   onChange={(event) => setField("friendlyName", event.target.value)}
-                  title="Friendly name used in the /display/outputs selector"
+                  title="Title shown in the /display/outputs menu; leave empty to hide this output there"
                 />
               </label>
               <label>

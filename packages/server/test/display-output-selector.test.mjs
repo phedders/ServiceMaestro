@@ -7,7 +7,7 @@ function entries() {
   return DEFAULT_DISPLAY_OUTPUTS.map((output) => ({ ...output, scope: "shared" }));
 }
 
-test("lists enabled outputs by friendly name and carries the token", () => {
+test("lists enabled outputs by Outputs menu title and carries the token", () => {
   const html = outputSelectorDocument(entries(), "secret-token");
   assert.match(html, />Stage monitor</);
   assert.match(html, />Chord charts</);
@@ -17,7 +17,7 @@ test("lists enabled outputs by friendly name and carries the token", () => {
   assert.match(html, /href="\/display\/chords\?token=secret-token"/);
 });
 
-test("falls back to the label, skips disabled outputs and escapes names", () => {
+test("skips empty titles and disabled outputs, and escapes menu titles", () => {
   const outputs = entries();
   const lower = outputs.find((output) => output.id === "lowerthird");
   assert.ok(lower);
@@ -26,9 +26,13 @@ test("falls back to the label, skips disabled outputs and escapes names", () => 
   const stage = outputs.find((output) => output.id === "stage");
   assert.ok(stage);
   stage.enabled = false;
+  const full = outputs.find((output) => output.id === "full");
+  assert.ok(full);
+  full.friendlyName = 'Main "screen" <big>';
   const html = outputSelectorDocument(outputs);
-  assert.match(html, /Main &quot;overlay&quot; &lt;screen&gt;/);
+  assert.match(html, /Main &quot;screen&quot; &lt;big&gt;/);
   assert.doesNotMatch(html, /Stage monitor/);
+  assert.doesNotMatch(html, /Main &quot;overlay&quot;/);
   assert.doesNotMatch(html, /token=/);
 });
 

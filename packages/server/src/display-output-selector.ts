@@ -10,7 +10,7 @@ function escapeHtml(value: string): string {
 }
 
 function displayName(output: DisplayOutputEntry): string {
-  return output.friendlyName.trim() || output.label;
+  return output.friendlyName.trim();
 }
 
 /**
@@ -22,7 +22,7 @@ export function outputSelectorDocument(
   token?: string | null,
 ): string {
   const enabled = outputs
-    .filter((output) => output.enabled)
+    .filter((output) => output.enabled && displayName(output))
     .sort((a, b) => displayName(a).localeCompare(displayName(b)));
   const buttons = enabled
     .map((output) => {

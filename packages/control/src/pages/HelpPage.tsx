@@ -697,8 +697,9 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
         </p>
         <p className="hint">
           Open <code>/display/outputs</code> on a display to choose from the enabled outputs by
-          friendly name. Add <code>?token=…</code> when the display listener requires the output
-          token. Configure friendly names in <strong>Menu → Outputs</strong>.
+          <strong>Outputs menu title</strong>. Add <code>?token=…</code> when the display listener
+          requires the output token. Configure menu titles in <strong>Menu → Outputs</strong>; an
+          output with an empty title is omitted from the selector.
         </p>
         <p className="hint">
           These are the seeded defaults. Create, remove or customise outputs in{" "}
