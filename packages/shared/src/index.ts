@@ -805,6 +805,9 @@ export interface DisplayOutput {
     textColor: string | null;
     scale: number;
     lineHeight: number;
+    weight: number | null;
+    metaWeight: number | null;
+    footerWeight: number | null;
   };
   content: {
     pages: "current" | "upcoming";
@@ -863,7 +866,15 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
       maxWidthPercent: 100,
       maxHeightPercent: 100,
     },
-    text: { fontFamily: null, textColor: null, scale: 1, lineHeight: 0.8 },
+    text: {
+      fontFamily: null,
+      textColor: null,
+      scale: 1,
+      lineHeight: 0.8,
+      weight: null,
+      metaWeight: null,
+      footerWeight: null,
+    },
     content: {
       pages: "current",
       showMeta: false,
@@ -912,7 +923,15 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
       maxWidthPercent: 100,
       maxHeightPercent: 100,
     },
-    text: { fontFamily: null, textColor: null, scale: 1, lineHeight: 1.2 },
+    text: {
+      fontFamily: null,
+      textColor: null,
+      scale: 1,
+      lineHeight: 1.2,
+      weight: null,
+      metaWeight: null,
+      footerWeight: null,
+    },
     content: {
       pages: "current",
       showMeta: false,
@@ -961,7 +980,15 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
       maxWidthPercent: 100,
       maxHeightPercent: 100,
     },
-    text: { fontFamily: null, textColor: null, scale: 1, lineHeight: 0.92 },
+    text: {
+      fontFamily: null,
+      textColor: null,
+      scale: 1,
+      lineHeight: 0.92,
+      weight: null,
+      metaWeight: null,
+      footerWeight: null,
+    },
     content: {
       pages: "current",
       showMeta: false,
@@ -1010,7 +1037,15 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
       maxWidthPercent: 100,
       maxHeightPercent: 100,
     },
-    text: { fontFamily: null, textColor: null, scale: 1, lineHeight: 0.9 },
+    text: {
+      fontFamily: null,
+      textColor: null,
+      scale: 1,
+      lineHeight: 0.9,
+      weight: null,
+      metaWeight: null,
+      footerWeight: null,
+    },
     content: {
       pages: "upcoming",
       showMeta: true,
@@ -1059,7 +1094,15 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
       maxWidthPercent: 100,
       maxHeightPercent: 100,
     },
-    text: { fontFamily: null, textColor: null, scale: 1, lineHeight: 0.9 },
+    text: {
+      fontFamily: null,
+      textColor: null,
+      scale: 1,
+      lineHeight: 0.9,
+      weight: null,
+      metaWeight: null,
+      footerWeight: null,
+    },
     content: {
       pages: "upcoming",
       showMeta: true,
@@ -2779,6 +2822,9 @@ const displayOutputTextSchema = z.object({
   textColor: displayOutputHexColor.nullable().default(null),
   scale: z.number().min(0.5).max(2.5).default(1),
   lineHeight: z.number().min(0.5).max(2).default(1.1),
+  weight: z.number().int().min(100).max(900).nullable().default(null),
+  metaWeight: z.number().int().min(100).max(900).nullable().default(null),
+  footerWeight: z.number().int().min(100).max(900).nullable().default(null),
 });
 const displayOutputLayoutSchema = z.object({
   align: z.enum(["left", "center"]).default("center"),

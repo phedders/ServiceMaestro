@@ -44,6 +44,17 @@ const SONG_FILE_LABELS: Record<SongFileKind | "none", string> = {
   none: "None — use normal pages",
 };
 
+const FONT_WEIGHTS = [
+  { value: "", label: "Inherit" },
+  { value: "300", label: "300 Light" },
+  { value: "400", label: "400 Normal" },
+  { value: "500", label: "500 Medium" },
+  { value: "600", label: "600 Semibold" },
+  { value: "700", label: "700 Bold" },
+  { value: "800", label: "800 Extra bold" },
+  { value: "900", label: "900 Black" },
+] as const;
+
 function clone<T>(value: T): T {
   return structuredClone(value);
 }
@@ -655,6 +666,184 @@ export default function OutputsPage({
           </section>
 
           <section className="output-form-section">
+            <h3>Content</h3>
+            <div className="output-form-grid">
+              <label>
+                Pages
+                <select
+                  value={draft.content.pages}
+                  onChange={(event) =>
+                    setContent(
+                      "pages",
+                      event.target.value as DisplayOutput["content"]["pages"],
+                    )
+                  }
+                >
+                  <option value="current">Current page only</option>
+                  <option value="upcoming">Current and upcoming pages</option>
+                </select>
+              </label>
+              <div className="output-check-grid output-span-2">
+                {(
+                  [
+                    ["showMeta", "Meta/title"],
+                    ["showFooter", "Footer"],
+                    ["showChords", "Chords"],
+                    ["showSectionLabels", "Section labels"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="checkbox output-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={draft.content[key]}
+                      onChange={(event) => setContent(key, event.target.checked)}
+                    />
+                    {label}
+                  </label>
+                ))}
+                <label
+                  className="checkbox output-checkbox"
+                  title="Hide SongSelect-style syllable and chord split markers on this output"
+                >
+                  {/* Stored as showSplitWords; the editor presents the inverse "Hide" control. */}
+                  <input
+                    type="checkbox"
+                    checked={!draft.content.showSplitWords}
+                    onChange={(event) =>
+                      setContent("showSplitWords", !event.target.checked)
+                    }
+                  />
+                  Hide syllable/chord splits
+                </label>
+                {draft.content.pages === "upcoming" && (
+                  <label
+                    className="checkbox output-checkbox"
+                    title="Show a scrollbar when the upcoming pages overflow this output"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={draft.content.showScrollbars}
+                      onChange={(event) =>
+                        setContent("showScrollbars", event.target.checked)
+                      }
+                    />
+                    Show scrollbar
+                  </label>
+                )}
+                <label
+                  className="checkbox output-checkbox"
+                  title="Show the queued set-list item on this output when Stage preview is pressed"
+                >
+                  <input
+                    type="checkbox"
+                    checked={draft.stagePreviews}
+                    onChange={(event) => setField("stagePreviews", event.target.checked)}
+                  />
+                  Show previews
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section className="output-form-section">
+            <h3>Text</h3>
+            <div className="output-form-grid">
+              <label className="grow">
+                Font family override
+                <input
+                  value={draft.text.fontFamily ?? ""}
+                  onChange={(event) => setText("fontFamily", event.target.value.trim() || null)}
+                  placeholder="Inherit global font"
+                />
+              </label>
+              <label>
+                Text weight
+                <select
+                  value={draft.text.weight?.toString() ?? ""}
+                  onChange={(event) =>
+                    setText("weight", event.target.value ? Number(event.target.value) : null)
+                  }
+                  title="Font weight for the main lyric or text content"
+                >
+                  {FONT_WEIGHTS.map((weight) => (
+                    <option key={weight.value} value={weight.value}>
+                      {weight.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Meta/title weight
+                <select
+                  value={draft.text.metaWeight?.toString() ?? ""}
+                  onChange={(event) =>
+                    setText(
+                      "metaWeight",
+                      event.target.value ? Number(event.target.value) : null,
+                    )
+                  }
+                  title="Font weight for the song title and meta line"
+                >
+                  {FONT_WEIGHTS.map((weight) => (
+                    <option key={weight.value} value={weight.value}>
+                      {weight.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Footer weight
+                <select
+                  value={draft.text.footerWeight?.toString() ?? ""}
+                  onChange={(event) =>
+                    setText(
+                      "footerWeight",
+                      event.target.value ? Number(event.target.value) : null,
+                    )
+                  }
+                  title="Font weight for the footer text"
+                >
+                  {FONT_WEIGHTS.map((weight) => (
+                    <option key={weight.value} value={weight.value}>
+                      {weight.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Text colour override
+                <input
+                  type="text"
+                  value={draft.text.textColor ?? ""}
+                  onChange={(event) => setText("textColor", event.target.value.trim() || null)}
+                  placeholder="#ffffff (inherit)"
+                />
+              </label>
+              <label>
+                Text scale × {draft.text.scale.toFixed(2)}
+                <input
+                  type="range"
+                  min={50}
+                  max={250}
+                  value={draft.text.scale * 100}
+                  onChange={(event) => setText("scale", Number(event.target.value) / 100)}
+                />
+              </label>
+              <label>
+                Line height
+                <input
+                  type="number"
+                  min={0.5}
+                  max={2}
+                  step={0.05}
+                  value={draft.text.lineHeight}
+                  onChange={(event) => setText("lineHeight", numberValue(event.target.value, 1))}
+                />
+              </label>
+            </div>
+          </section>
+
+          <section className="output-form-section">
             <h3>Transition and background</h3>
             <div className="output-form-grid">
               <label>
@@ -908,130 +1097,6 @@ export default function OutputsPage({
                 />
                 Panel border
               </label>
-            </div>
-          </section>
-
-          <section className="output-form-section">
-            <h3>Text</h3>
-            <div className="output-form-grid">
-              <label className="grow">
-                Font family override
-                <input
-                  value={draft.text.fontFamily ?? ""}
-                  onChange={(event) => setText("fontFamily", event.target.value.trim() || null)}
-                  placeholder="Inherit global font"
-                />
-              </label>
-              <label>
-                Text colour override
-                <input
-                  type="text"
-                  value={draft.text.textColor ?? ""}
-                  onChange={(event) => setText("textColor", event.target.value.trim() || null)}
-                  placeholder="#ffffff (inherit)"
-                />
-              </label>
-              <label>
-                Text scale × {draft.text.scale.toFixed(2)}
-                <input
-                  type="range"
-                  min={50}
-                  max={250}
-                  value={draft.text.scale * 100}
-                  onChange={(event) => setText("scale", Number(event.target.value) / 100)}
-                />
-              </label>
-              <label>
-                Line height
-                <input
-                  type="number"
-                  min={0.5}
-                  max={2}
-                  step={0.05}
-                  value={draft.text.lineHeight}
-                  onChange={(event) => setText("lineHeight", numberValue(event.target.value, 1))}
-                />
-              </label>
-            </div>
-          </section>
-
-          <section className="output-form-section">
-            <h3>Content</h3>
-            <div className="output-form-grid">
-              <label>
-                Pages
-                <select
-                  value={draft.content.pages}
-                  onChange={(event) =>
-                    setContent(
-                      "pages",
-                      event.target.value as DisplayOutput["content"]["pages"],
-                    )
-                  }
-                >
-                  <option value="current">Current page only</option>
-                  <option value="upcoming">Current and upcoming pages</option>
-                </select>
-              </label>
-              <div className="output-check-grid output-span-2">
-                {(
-                  [
-                    ["showMeta", "Meta/title"],
-                    ["showFooter", "Footer"],
-                    ["showChords", "Chords"],
-                    ["showSectionLabels", "Section labels"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label key={key} className="checkbox output-checkbox">
-                    <input
-                      type="checkbox"
-                      checked={draft.content[key]}
-                      onChange={(event) => setContent(key, event.target.checked)}
-                    />
-                    {label}
-                  </label>
-                ))}
-                <label
-                  className="checkbox output-checkbox"
-                  title="Hide SongSelect-style syllable and chord split markers on this output"
-                >
-                  {/* Stored as showSplitWords; the editor presents the inverse "Hide" control. */}
-                  <input
-                    type="checkbox"
-                    checked={!draft.content.showSplitWords}
-                    onChange={(event) =>
-                      setContent("showSplitWords", !event.target.checked)
-                    }
-                  />
-                  Hide syllable/chord splits
-                </label>
-                {draft.content.pages === "upcoming" && (
-                  <label
-                    className="checkbox output-checkbox"
-                    title="Show a scrollbar when the upcoming pages overflow this output"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={draft.content.showScrollbars}
-                      onChange={(event) =>
-                        setContent("showScrollbars", event.target.checked)
-                      }
-                    />
-                    Show scrollbar
-                  </label>
-                )}
-                <label
-                  className="checkbox output-checkbox"
-                  title="Show the queued set-list item on this output when Stage preview is pressed"
-                >
-                  <input
-                    type="checkbox"
-                    checked={draft.stagePreviews}
-                    onChange={(event) => setField("stagePreviews", event.target.checked)}
-                  />
-                  Show previews
-                </label>
-              </div>
             </div>
           </section>
 

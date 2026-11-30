@@ -30,7 +30,18 @@ test("seeds, resolves and separates shared and local display outputs", () => {
     const localBase = structuredClone(defaults.find((entry) => entry.id === "full"));
     delete localBase.scope;
     const local = createDisplayOutput(
-      { ...localBase, id: "youth-full", label: "Youth full", aliases: ["youth"] },
+      {
+        ...localBase,
+        id: "youth-full",
+        label: "Youth full",
+        aliases: ["youth"],
+        text: {
+          ...localBase.text,
+          weight: 700,
+          metaWeight: 600,
+          footerWeight: 500,
+        },
+      },
       "local",
     );
     const updated = updateDisplayOutput("youth-full", { ...local, label: "Youth fullscreen" });
@@ -75,6 +86,7 @@ test("seeds, resolves and separates shared and local display outputs", () => {
       ),
       defaultAliases: defaults.map((entry) => entry.aliases),
       local: { id: local.id, scope: local.scope },
+      localText: local.text,
       updatedLabel: updated.label,
       conflict,
       resolvedId: resolved?.id ?? null,
@@ -133,6 +145,9 @@ test("seeds, resolves and separates shared and local display outputs", () => {
   }
   assert.deepEqual(data.defaultAliases, [[], [], [], [], []]);
   assert.deepEqual(data.local, { id: "youth-full", scope: "local" });
+  assert.equal(data.localText.weight, 700);
+  assert.equal(data.localText.metaWeight, 600);
+  assert.equal(data.localText.footerWeight, 500);
   assert.equal(data.updatedLabel, "Youth fullscreen");
   assert.match(data.conflict, /already in use: youth/);
   assert.equal(data.resolvedId, "youth-full");

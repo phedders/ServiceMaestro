@@ -70,6 +70,7 @@ body.sm-output-configured .sm-content {
   font-size: calc(var(--sm-output-base-font-size, 4vw) * var(--sm-output-text-scale, 1));
   color: var(--sm-output-text-color, #ffffff);
   font-family: var(--sm-output-font-family, inherit);
+  font-weight: var(--sm-output-font-weight, inherit);
   line-height: var(--sm-output-line-height, 1.18);
 }
 .sm-content .sm-presentation-frame {
@@ -91,9 +92,11 @@ body.sm-output-configured .sm-meta {
 }
 body.sm-output-configured .sm-meta {
   display: var(--sm-output-meta-display, block);
+  font-weight: var(--sm-output-meta-font-weight, inherit);
 }
 body.sm-output-configured .sm-footer {
   display: var(--sm-output-footer-display, block);
+  font-weight: var(--sm-output-footer-font-weight, inherit);
 }
 body.sm-output-configured .sm-content .chord {
   display: var(--sm-output-chord-display, none);
@@ -271,6 +274,9 @@ body.sm-output-configured.mode-image .sm-footer {
         "--sm-output-text-scale",
         "--sm-output-text-color",
         "--sm-output-font-family",
+        "--sm-output-font-weight",
+        "--sm-output-meta-font-weight",
+        "--sm-output-footer-font-weight",
         "--sm-output-line-height",
         "--sm-output-padding-x",
         "--sm-output-padding-top",
@@ -341,6 +347,18 @@ body.sm-output-configured.mode-image .sm-footer {
     vars.setProperty("--sm-output-text-scale", String(textScale));
     vars.setProperty("--sm-output-text-color", output.text.textColor || config.textColor || "#ffffff");
     vars.setProperty("--sm-output-font-family", fontFamily);
+    vars.setProperty(
+      "--sm-output-font-weight",
+      output.text.weight != null ? String(output.text.weight) : "inherit",
+    );
+    vars.setProperty(
+      "--sm-output-meta-font-weight",
+      output.text.metaWeight != null ? String(output.text.metaWeight) : "inherit",
+    );
+    vars.setProperty(
+      "--sm-output-footer-font-weight",
+      output.text.footerWeight != null ? String(output.text.footerWeight) : "inherit",
+    );
     vars.setProperty("--sm-output-line-height", String(output.text.lineHeight ?? 1.1));
     vars.setProperty("--sm-output-padding-x", `${output.layout.paddingX}vw`);
     vars.setProperty("--sm-output-padding-top", `${output.layout.paddingTop}vh`);
