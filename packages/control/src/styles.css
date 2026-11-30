@@ -320,8 +320,18 @@ img.brand-mark.large {
   padding: 8px 10px;
 }
 
+.app.topbar-mode .nav-more {
+  display: flex;
+}
+
 .app.topbar-mode .nav-more-toggle {
   width: auto;
+  height: 100%;
+}
+
+.app.topbar-mode .nav-more-toggle .nav-icon {
+  font-size: 1.15rem;
+  font-weight: 600;
 }
 
 .sidebar {
