@@ -999,6 +999,11 @@ img.brand-mark.large {
   color: var(--warning);
 }
 
+.badge.preview {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fcd34d;
+}
+
 .badge.preferred {
   background: rgba(74, 222, 128, 0.14);
   color: #86efac;
@@ -1386,6 +1391,17 @@ body.resizing-live-queue {
   animation: stage-preview-pulse 2.2s ease-in-out infinite;
 }
 
+.button.stage-preview-yellow {
+  border-color: rgba(251, 191, 36, 0.7);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fcd34d;
+}
+
+.button.stage-preview-yellow:hover:not(:disabled) {
+  border-color: rgba(251, 191, 36, 0.9);
+  background: rgba(251, 191, 36, 0.24);
+}
+
 @keyframes stage-preview-pulse {
   0%,
   100% {
@@ -1395,8 +1411,8 @@ body.resizing-live-queue {
   50% {
     filter: brightness(1.12);
     box-shadow:
-      0 0 0 4px rgba(76, 194, 255, 0.55),
-      0 0 20px rgba(76, 194, 255, 0.55);
+      0 0 0 4px rgba(251, 191, 36, 0.55),
+      0 0 20px rgba(251, 191, 36, 0.55);
   }
 }
 
@@ -1577,6 +1593,49 @@ body.resizing-live-queue {
 .item-row.current {
   border-color: rgba(76, 194, 255, 0.55);
   background: var(--accent-soft);
+}
+
+.panel.pages-preview-mode {
+  border-color: rgba(251, 191, 36, 0.7);
+  background: rgba(251, 191, 36, 0.075);
+  box-shadow:
+    inset 0 0 0 1px rgba(251, 191, 36, 0.12),
+    0 0 24px rgba(251, 191, 36, 0.1);
+}
+
+.pages-preview-mode .panel-heading h2,
+.pages-preview-mode .panel-heading .muted {
+  color: #fcd34d;
+}
+
+.pages-preview-mode .page-row {
+  border-color: rgba(251, 191, 36, 0.34);
+  background: rgba(251, 191, 36, 0.055);
+}
+
+.pages-preview-mode .page-row:hover {
+  border-color: rgba(251, 191, 36, 0.65);
+}
+
+.pages-preview-mode .page-row.current {
+  border-color: rgba(251, 191, 36, 0.85);
+  background: rgba(251, 191, 36, 0.14);
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.14);
+}
+
+.pages-preview-mode .page-number,
+.pages-preview-mode .page-section {
+  color: #fcd34d;
+}
+
+.pages-preview-mode .page-edit {
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fcd34d;
+}
+
+.pages-preview-mode .page-edit:hover:not(:disabled) {
+  border-color: rgba(251, 191, 36, 0.8);
+  background: rgba(251, 191, 36, 0.14);
 }
 
 .page-row.has-edit,

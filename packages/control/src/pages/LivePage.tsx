@@ -399,6 +399,7 @@ export default function LivePage({
   const previewLink =
     previewOptions.find((view) => view.id === previewView) ?? previewOptions[0];
   const previewLabel = previewLink?.label ?? "Preview";
+  const pagesPreview = live.queuedItemIndex != null;
 
   if (live.status === "idle") {
     return (
@@ -611,9 +612,21 @@ export default function LivePage({
             <ItemList live={live} onCommand={onCommand} />
           </ReadOnlyFieldset>
 
-          <ReadOnlyFieldset className="panel">
+          <ReadOnlyFieldset
+            className={`panel ${pagesPreview ? "pages-preview-mode" : ""}`}
+          >
             <div className="panel-heading">
-              <h2>Pages</h2>
+              <h2>
+                Pages
+                {pagesPreview && (
+                  <span
+                    className="badge preview"
+                    title="The Pages queue is previewing a queued item that is not live yet"
+                  >
+                    Preview
+                  </span>
+                )}
+              </h2>
               <div className="page-heading-actions">
                 <label
                   className="checkbox page-fullscreen-toggle"

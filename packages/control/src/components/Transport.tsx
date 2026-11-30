@@ -75,7 +75,9 @@ export function Transport({
         </button>
         <button
           type="button"
-          className={`button ${previewHighlighted ? "primary stage-preview-ready" : "ghost"}`}
+          className={`button ${
+            previewHighlighted ? "primary stage-preview-ready" : "ghost"
+          } ${previewAvailable || live.stagePreview ? "stage-preview-yellow" : ""}`.trim()}
           disabled={!previewAvailable}
           aria-pressed={live.stagePreview}
           onClick={() => onCommand({ type: "stagePreview" })}
