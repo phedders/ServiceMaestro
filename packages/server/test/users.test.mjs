@@ -17,10 +17,13 @@ test("normalizes module permissions and legacy role defaults", () => {
   const script = `
     const { db } = await import(process.env.SM_MODULE_BASE + "db.js");
     const {
+      applyReadAccess,
       getUserById,
       hasPermission,
+      hasReadPermission,
       mapUser,
       normalizePermissions,
+      normalizeReadPermissions,
     } = await import(process.env.SM_MODULE_BASE + "users.js");
     const now = new Date().toISOString();
     db.prepare(
@@ -36,17 +39,38 @@ test("normalizes module permissions and legacy role defaults", () => {
       JSON.stringify({ songs: true, live: true }),
       now,
     );
+    db.prepare(
+      "INSERT INTO users (id, username, password_hash, role, permissions_json, read_permissions_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    ).run(
+      "restricted-user",
+      "restricted-user",
+      "x",
+      "operator",
+      JSON.stringify({ songs: true, live: true, images: true }),
+      JSON.stringify({ songs: true, live: false, images: true }),
+      now,
+    );
     const editor = mapUser(getUserById("editor-legacy"));
     const custom = mapUser(getUserById("custom-user"));
+    const restricted = mapUser(getUserById("restricted-user"));
     console.log(JSON.stringify({
       editor,
       custom,
+      restricted,
       editorCanSongs: hasPermission(editor, "songs"),
       editorCanSettings: hasPermission(editor, "settings"),
       customCanSongs: hasPermission(custom, "songs"),
       customCanLive: hasPermission(custom, "live"),
       customCanImages: hasPermission(custom, "images"),
       normalized: normalizePermissions({ songs: true, tarp: true }, "viewer"),
+      normalizedRead: normalizeReadPermissions({ songs: true, tarp: true }, "viewer"),
+      restrictedReadLive: hasReadPermission(restricted, "live"),
+      restrictedCanLive: hasPermission(restricted, "live"),
+      restrictedCanImages: hasPermission(restricted, "images"),
+      readWins: applyReadAccess(
+        { songs: false, live: true },
+        { songs: true, live: true },
+      ),
     }));
   `;
 
@@ -66,17 +90,33 @@ test("normalizes module permissions and legacy role defaults", () => {
 
   assert.equal(data.editor.permissions.songs, true);
   assert.equal(data.editor.permissions.settings, false);
+  assert.equal(data.editor.readPermissions.songs, true);
+  assert.equal(data.editor.readPermissions.settings, true);
   assert.equal(data.editorCanSongs, true);
   assert.equal(data.editorCanSettings, false);
 
   assert.equal(data.custom.permissions.songs, true);
   assert.equal(data.custom.permissions.live, true);
   assert.equal(data.custom.permissions.images, false);
+  assert.equal(data.custom.readPermissions.songs, true);
+  assert.equal(data.custom.readPermissions.images, true);
   assert.equal(data.customCanSongs, true);
   assert.equal(data.customCanLive, true);
   assert.equal(data.customCanImages, false);
 
+  // A stored read denial blocks write access, even when the legacy write map allows it.
+  assert.equal(data.restricted.readPermissions.live, false);
+  assert.equal(data.restricted.permissions.live, false);
+  assert.equal(data.restrictedCanLive, false);
+  assert.equal(data.restrictedCanImages, true);
+  assert.equal(data.restrictedReadLive, false);
+
   assert.equal(data.normalized.songs, true);
   assert.equal(data.normalized.tarp, true);
   assert.equal(data.normalized.settings, false);
+  assert.equal(data.normalizedRead.songs, true);
+  assert.equal(data.normalizedRead.tarp, true);
+  assert.equal(data.normalizedRead.settings, false);
+  assert.equal(data.readWins.songs, false);
+  assert.equal(data.readWins.live, true);
 });

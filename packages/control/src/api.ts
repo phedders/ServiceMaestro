@@ -225,6 +225,7 @@ export const api = {
     password: string;
     role: Role;
     permissions: ModulePermissions;
+    readPermissions: ModulePermissions;
   }) =>
     request<{ user: UserManagementEntry }>("/api/users", {
       method: "POST",
@@ -232,7 +233,12 @@ export const api = {
     }),
   updateUser: (
     id: string,
-    payload: { username?: string; role?: Role; permissions?: ModulePermissions },
+    payload: {
+      username?: string;
+      role?: Role;
+      permissions?: ModulePermissions;
+      readPermissions?: ModulePermissions;
+    },
   ) =>
     request<{ user: UserManagementEntry }>(`/api/users/${id}`, {
       method: "PATCH",

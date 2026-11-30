@@ -2836,6 +2836,52 @@ body.resizing-live-queue {
   font-size: 0.72rem;
 }
 
+.permission-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.permission-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.permission-row-label {
+  padding-top: 6px;
+  color: var(--muted);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.permission-check.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.permission-check.disabled input {
+  cursor: not-allowed;
+}
+
+.account-permission-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.account-permission-label {
+  padding-top: 5px;
+  color: var(--muted);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .permission-chip.allowed {
   border-color: rgba(76, 194, 255, 0.5);
   color: #a5e8ff;
@@ -3006,8 +3052,15 @@ body.resizing-live-queue {
   .user-row-heading,
   .user-password-row,
   .activity-row,
-  .role-summary-grid {
+  .role-summary-grid,
+  .permission-row,
+  .account-permission-row {
     grid-template-columns: 1fr;
+  }
+
+  .permission-row-label,
+  .account-permission-label {
+    padding-top: 0;
   }
 }
 

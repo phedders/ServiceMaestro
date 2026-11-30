@@ -5,7 +5,14 @@ import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import multipart from "@fastify/multipart";
 import { Server } from "socket.io";
-import { displayConfigSchema, gitSettingsSchema, liveCommandSchema, quickTextSchema, type PublicUser } from "@sm/shared";
+import {
+  displayConfigSchema,
+  gitSettingsSchema,
+  liveCommandSchema,
+  quickTextSchema,
+  type PermissionModule,
+  type PublicUser,
+} from "@sm/shared";
 import {
   COOKIE_NAME,
   CONTROL_DIST,
@@ -17,7 +24,13 @@ import {
   SSL_ENABLED,
   TRUST_PROXY,
 } from "./config.js";
-import { parseCookies, requireAuth, requirePermission, userForToken } from "./auth.js";
+import {
+  parseCookies,
+  requireAuth,
+  requirePermission,
+  userForRequest,
+  userForToken,
+} from "./auth.js";
 import { createOutputSocket, registerDisplayRoutes } from "./display-app.js";
 import { sendHtmlFile } from "./send-html.js";
 import { live } from "./live.js";
@@ -30,7 +43,7 @@ import {
   originAllowed,
   requestOriginAllowed,
 } from "./security.js";
-import { hasPermission } from "./users.js";
+import { hasPermission, hasReadPermission } from "./users.js";
 import { logActivity, logRequestActivity } from "./activity.js";
 import { archiveRoutes } from "./routes/archives.js";
 import { authRoutes } from "./routes/auth.js";
@@ -69,6 +82,36 @@ import {
   syncGitFromRemotes,
 } from "./git-store.js";
 
+/**
+ * Read access is enforced for module data routes. Shared data such as songs,
+ * images and backgrounds remains readable when the user can read a module that
+ * depends on it (for example, a set-list operator still needs the song list).
+ */
+const READ_RULES: Array<{ prefix: string; modules: PermissionModule[] }> = [
+  { prefix: "/api/songs", modules: ["songs", "setlists", "churchsuite"] },
+  { prefix: "/api/assets", modules: ["songs", "setlists"] },
+  { prefix: "/api/setlists", modules: ["setlists"] },
+  { prefix: "/api/bible", modules: ["bible", "setlists"] },
+  { prefix: "/api/images", modules: ["images", "setlists", "tarp"] },
+  { prefix: "/api/backgrounds", modules: ["backgrounds", "setlists", "tarp"] },
+  { prefix: "/api/stingers", modules: ["stingers", "setlists"] },
+  { prefix: "/api/tarp", modules: ["tarp"] },
+  { prefix: "/api/outputs", modules: ["settings"] },
+  { prefix: "/api/settings", modules: ["settings", "setlists", "bible"] },
+  { prefix: "/api/fonts", modules: ["settings"] },
+  { prefix: "/api/display/config", modules: ["settings", "live"] },
+  { prefix: "/api/git", modules: ["settings"] },
+  { prefix: "/api/archives", modules: ["songs", "setlists", "tarp"] },
+  { prefix: "/api/churchsuite", modules: ["churchsuite", "setlists", "settings"] },
+  { prefix: "/api/transfer", modules: ["setlists"] },
+];
+
+function readRuleForPath(pathname: string) {
+  return READ_RULES.find(
+    (rule) => pathname === rule.prefix || pathname.startsWith(`${rule.prefix}/`),
+  );
+}
+
 export async function buildApp(
   tls: { key: Buffer; cert: Buffer } | null,
 ): Promise<{
@@ -92,6 +135,19 @@ export async function buildApp(
 
   app.addHook("onResponse", async (request, reply) => {
     logRequestActivity(request, reply.statusCode);
+  });
+
+  app.addHook("preHandler", async (request, reply) => {
+    if (request.method !== "GET" && request.method !== "HEAD") return;
+    const pathname = request.url.split("?")[0] ?? request.url;
+    if (!pathname.startsWith("/api/")) return;
+    const rule = readRuleForPath(pathname);
+    if (!rule) return;
+    const user = request.user ?? userForRequest(request);
+    if (!user) return;
+    if (!rule.modules.some((module) => hasReadPermission(user, module))) {
+      return reply.code(403).send({ error: "No read access to this module" });
+    }
   });
 
   await app.register(cookie);

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   MODULE_PERMISSIONS,
   defaultPermissionsForRole,
+  defaultReadPermissionsForRole,
   type ModulePermissions,
   type PublicUser,
   type Role,
@@ -16,6 +17,7 @@ interface UserDraft {
   username: string;
   role: Role;
   permissions: ModulePermissions;
+  readPermissions: ModulePermissions;
 }
 
 const ROLE_OPTIONS: Role[] = ["admin", "editor", "operator", "musician", "viewer"];
@@ -24,42 +26,42 @@ const ROLE_SUMMARIES: Array<{
   role: Role;
   title: string;
   summary: string;
-  writeAccess: string;
+  access: string;
 }> = [
   {
     role: "admin",
     title: "Admin",
     summary: "Full control",
-    writeAccess:
-      "Every module, user management, MQTT, outputs and system settings. Admin write access cannot be restricted.",
+    access:
+      "Read and write access to every module, plus user management, MQTT, outputs and system settings. Admin access cannot be restricted.",
   },
   {
     role: "editor",
     title: "Editor",
     summary: "Content editor",
-    writeAccess:
-      "All content modules except Settings by default. Good for staff who manage songs, set lists and media but not system configuration.",
+    access:
+      "Read access to every module. Write access to all content modules except Settings by default. Good for staff who manage songs, set lists and media but not system configuration.",
   },
   {
     role: "operator",
     title: "Operator",
     summary: "Service operator",
-    writeAccess:
-      "Set lists, Images and Live control by default. Good for running a service without changing the wider library.",
+    access:
+      "Read access to every module. Write access to Set lists, Images and Live control by default. Good for running a service without changing the wider library.",
   },
   {
     role: "musician",
     title: "Musician",
     summary: "Read-only by default",
-    writeAccess:
-      "No write access by default. Intended for the standalone /musicians view; individual modules can still be enabled above.",
+    access:
+      "Read access to every module and no write access by default. Intended for the standalone /musicians view; individual modules can still be enabled above.",
   },
   {
     role: "viewer",
     title: "Viewer",
     summary: "Read-only by default",
-    writeAccess:
-      "No write access by default. Can browse content and displays but cannot change library data or operate live output.",
+    access:
+      "Read access to every module and no write access by default. Can browse content and displays but cannot change library data or operate live output.",
   },
 ];
 
@@ -68,6 +70,7 @@ function draftFromUser(user: UserManagementEntry): UserDraft {
     username: user.username,
     role: user.role,
     permissions: { ...user.permissions },
+    readPermissions: { ...user.readPermissions },
   };
 }
 
@@ -86,6 +89,9 @@ export function UsersPanel({
   const [newRole, setNewRole] = useState<Role>("viewer");
   const [newPermissions, setNewPermissions] = useState<ModulePermissions>(
     defaultPermissionsForRole("viewer"),
+  );
+  const [newReadPermissions, setNewReadPermissions] = useState<ModulePermissions>(
+    defaultReadPermissionsForRole("viewer"),
   );
   const [passwords, setPasswords] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState("");
@@ -120,12 +126,29 @@ export function UsersPanel({
   function changeRole(id: string, role: Role) {
     patchDraft(id, {
       role,
-      permissions:
-        role === "admin" ? defaultPermissionsForRole("admin") : defaultPermissionsForRole(role),
+      permissions: defaultPermissionsForRole(role),
+      readPermissions: defaultReadPermissionsForRole(role),
     });
   }
 
-  function togglePermission(
+  function toggleReadPermission(
+    id: string,
+    module: keyof ModulePermissions,
+    checked: boolean,
+  ) {
+    setDrafts((current) => ({
+      ...current,
+      [id]: {
+        ...current[id],
+        readPermissions: { ...current[id].readPermissions, [module]: checked },
+        permissions: checked
+          ? current[id].permissions
+          : { ...current[id].permissions, [module]: false },
+      },
+    }));
+  }
+
+  function toggleWritePermission(
     id: string,
     module: keyof ModulePermissions,
     checked: boolean,
@@ -151,11 +174,13 @@ export function UsersPanel({
         password: newPassword,
         role: newRole,
         permissions: newPermissions,
+        readPermissions: newReadPermissions,
       });
       setNewUsername("");
       setNewPassword("");
       setNewRole("viewer");
       setNewPermissions(defaultPermissionsForRole("viewer"));
+      setNewReadPermissions(defaultReadPermissionsForRole("viewer"));
       await loadUsers();
       notify("User created");
     } catch (error) {
@@ -174,6 +199,7 @@ export function UsersPanel({
         username: draft.username.trim(),
         role: draft.role,
         permissions: draft.permissions,
+        readPermissions: draft.readPermissions,
       });
       await loadUsers();
       notify(`Updated ${draft.username}`);
@@ -222,10 +248,11 @@ export function UsersPanel({
     <section className="panel users-panel">
       <div className="panel-heading">
         <div>
-          <h2>Users and write access</h2>
+          <h2>Users and access</h2>
           <p className="muted">
-            Admin-only. Read access is available to every signed-in user; these checkboxes control
-            who may change content or operate live output.
+            Admin-only. Read access controls which modules and pages a user can see. Write access
+            controls what they may change or operate, and is only available for modules they can
+            read.
           </p>
         </div>
         <span className="muted">{users.length} users</span>
@@ -256,6 +283,7 @@ export function UsersPanel({
             const role = event.target.value as Role;
             setNewRole(role);
             setNewPermissions(defaultPermissionsForRole(role));
+            setNewReadPermissions(defaultReadPermissionsForRole(role));
           }}>
             {ROLE_OPTIONS.map((role) => (
               <option key={role} value={role}>
@@ -275,8 +303,15 @@ export function UsersPanel({
       </div>
       {newRole !== "admin" && (
         <PermissionChecks
-          permissions={newPermissions}
-          onChange={(module, checked) =>
+          readPermissions={newReadPermissions}
+          writePermissions={newPermissions}
+          onToggleRead={(module, checked) => {
+            setNewReadPermissions((current) => ({ ...current, [module]: checked }));
+            if (!checked) {
+              setNewPermissions((current) => ({ ...current, [module]: false }));
+            }
+          }}
+          onToggleWrite={(module, checked) =>
             setNewPermissions((current) => ({ ...current, [module]: checked }))
           }
         />
@@ -296,11 +331,18 @@ export function UsersPanel({
                 after: draft.username,
               },
               { label: "Role", before: baseline.role, after: draft.role },
-              ...MODULE_PERMISSIONS.map((module) => ({
-                label: `${module.label} access`,
-                before: baseline.permissions[module.id],
-                after: draft.permissions[module.id],
-              })),
+              ...MODULE_PERMISSIONS.flatMap((module) => [
+                {
+                  label: `${module.label} read access`,
+                  before: baseline.readPermissions[module.id],
+                  after: draft.readPermissions[module.id],
+                },
+                {
+                  label: `${module.label} write access`,
+                  before: baseline.permissions[module.id],
+                  after: draft.permissions[module.id],
+                },
+              ]),
             ]);
             const busy = busyId === user.id;
             return (
@@ -354,11 +396,19 @@ export function UsersPanel({
                 </div>
 
                 {draft.role === "admin" ? (
-                  <p className="hint">Administrators always have full write access.</p>
+                  <p className="hint">
+                    Administrators always have full read and write access.
+                  </p>
                 ) : (
                   <PermissionChecks
-                    permissions={draft.permissions}
-                    onChange={(module, checked) => togglePermission(user.id, module, checked)}
+                    readPermissions={draft.readPermissions}
+                    writePermissions={draft.permissions}
+                    onToggleRead={(module, checked) =>
+                      toggleReadPermission(user.id, module, checked)
+                    }
+                    onToggleWrite={(module, checked) =>
+                      toggleWritePermission(user.id, module, checked)
+                    }
                   />
                 )}
 
@@ -397,10 +447,11 @@ export function UsersPanel({
         <div>
           <h3>Role summary</h3>
           <p className="hint">
-            Roles are presets for the module toggles above. Changing a role resets those toggles
-            to that role's defaults; adjust individual modules afterwards and press Save. Read
-            access is available to every signed-in user — these toggles control write actions and
-            live operation only. Administrators always have full access. An affected user should
+            Roles are presets for the module toggles above. Changing a role resets both read and
+            write toggles to that role's defaults; adjust individual modules afterwards and press
+            Save. Read access hides modules and their pages from the user. Write access is only
+            available for modules the user can read; turning read off also turns write off.
+            Administrators always have full read and write access. An affected user should
             refresh their control window after a permission change.
           </p>
         </div>
@@ -411,7 +462,7 @@ export function UsersPanel({
                 <strong>{entry.title}</strong>
                 <span>{entry.summary}</span>
               </div>
-              <p>{entry.writeAccess}</p>
+              <p>{entry.access}</p>
             </article>
           ))}
         </div>
@@ -421,27 +472,68 @@ export function UsersPanel({
 }
 
 function PermissionChecks({
-  permissions,
-  onChange,
+  readPermissions,
+  writePermissions,
+  onToggleRead,
+  onToggleWrite,
 }: {
-  permissions: ModulePermissions;
-  onChange: (module: keyof ModulePermissions, checked: boolean) => void;
+  readPermissions: ModulePermissions;
+  writePermissions: ModulePermissions;
+  onToggleRead: (module: keyof ModulePermissions, checked: boolean) => void;
+  onToggleWrite: (module: keyof ModulePermissions, checked: boolean) => void;
 }) {
   const { churchSuiteEnabled } = useAdapters();
+  const modules = MODULE_PERMISSIONS.filter(
+    (module) => module.id !== "churchsuite" || churchSuiteEnabled,
+  );
   return (
-    <div className="permission-grid">
-      {MODULE_PERMISSIONS.filter(
-        (module) => module.id !== "churchsuite" || churchSuiteEnabled,
-      ).map((module) => (
-        <label key={module.id} className="permission-check" title={module.description}>
-          <input
-            type="checkbox"
-            checked={Boolean(permissions[module.id])}
-            onChange={(event) => onChange(module.id, event.target.checked)}
-          />
-          <span>{module.label}</span>
-        </label>
-      ))}
+    <div className="permission-rows">
+      <div className="permission-row">
+        <span className="permission-row-label">Read access</span>
+        <div className="permission-grid">
+          {modules.map((module) => (
+            <label
+              key={module.id}
+              className="permission-check"
+              title={`Show ${module.label}: ${module.description}`}
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(readPermissions[module.id])}
+                onChange={(event) => onToggleRead(module.id, event.target.checked)}
+              />
+              <span>{module.label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="permission-row">
+        <span className="permission-row-label">Write access</span>
+        <div className="permission-grid">
+          {modules.map((module) => {
+            const readable = Boolean(readPermissions[module.id]);
+            return (
+              <label
+                key={module.id}
+                className={`permission-check ${readable ? "" : "disabled"}`}
+                title={
+                  readable
+                    ? `Allow changes to ${module.label}: ${module.description}`
+                    : `Read access to ${module.label} is required before write access can be enabled`
+                }
+              >
+                <input
+                  type="checkbox"
+                  checked={readable && Boolean(writePermissions[module.id])}
+                  disabled={!readable}
+                  onChange={(event) => onToggleWrite(module.id, event.target.checked)}
+                />
+                <span>{module.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

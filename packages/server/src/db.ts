@@ -19,6 +19,7 @@ db.exec(`
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'operator',
     permissions_json TEXT,
+    read_permissions_json TEXT,
     created_at TEXT NOT NULL
   );
 
@@ -321,6 +322,7 @@ function ensureColumn(table: string, column: string, definition: string): void {
 }
 
 ensureColumn("users", "permissions_json", "TEXT");
+ensureColumn("users", "read_permissions_json", "TEXT");
 ensureColumn("songs", "priority", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("songs", "different_from_ids", "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn("songs", "source_format", "TEXT");

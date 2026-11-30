@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import {
   defaultPermissionsForRole,
+  defaultReadPermissionsForRole,
   userCreateSchema,
   userPasswordResetSchema,
   userUpdateSchema,
@@ -12,10 +13,13 @@ import { db } from "../db.js";
 import { hashPassword } from "../password.js";
 import {
   adminCount,
+  applyReadAccess,
   getUserById,
   listUserManagementEntries,
   normalizePermissions,
+  normalizeReadPermissions,
   parseStoredPermissions,
+  parseStoredReadPermissions,
   serializePermissions,
 } from "../users.js";
 
@@ -43,16 +47,23 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(409).send({ error: "That username is already in use" });
       }
       const id = randomUUID();
-      const permissions = normalizePermissions(data.permissions, data.role as Role);
+      const role = data.role as Role;
+      const readPermissions = normalizeReadPermissions(data.readPermissions, role);
+      const permissions = applyReadAccess(
+        readPermissions,
+        normalizePermissions(data.permissions, role),
+      );
       db.prepare(
-        `INSERT INTO users (id, username, password_hash, role, permissions_json, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users
+           (id, username, password_hash, role, permissions_json, read_permissions_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         data.username,
         hashPassword(data.password),
         data.role,
         serializePermissions(permissions),
+        serializePermissions(readPermissions),
         new Date().toISOString(),
       );
       return reply.code(201).send({ user: userEntry(id) });
@@ -83,18 +94,30 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       ) {
         return reply.code(409).send({ error: "That username is already in use" });
       }
-      const permissions =
+      const roleChanged =
+        data.role !== undefined && data.role !== existing.role;
+      const readPermissions =
+        data.readPermissions !== undefined
+          ? normalizeReadPermissions(data.readPermissions, nextRole)
+          : roleChanged
+            ? defaultReadPermissionsForRole(nextRole)
+            : parseStoredReadPermissions(existing.read_permissions_json, existing.role);
+      const writePermissions =
         data.permissions !== undefined
           ? normalizePermissions(data.permissions, nextRole)
-          : data.role !== undefined && data.role !== existing.role
+          : roleChanged
             ? defaultPermissionsForRole(nextRole)
             : parseStoredPermissions(existing.permissions_json, existing.role);
+      const permissions = applyReadAccess(readPermissions, writePermissions);
       db.prepare(
-        "UPDATE users SET username = ?, role = ?, permissions_json = ? WHERE id = ?",
+        `UPDATE users
+            SET username = ?, role = ?, permissions_json = ?, read_permissions_json = ?
+          WHERE id = ?`,
       ).run(
         data.username ?? existing.username,
         nextRole,
         serializePermissions(permissions),
+        serializePermissions(readPermissions),
         id,
       );
       return { user: userEntry(id) };

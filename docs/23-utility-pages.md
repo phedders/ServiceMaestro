@@ -29,13 +29,20 @@ These pages sit outside the normal service-day flow and are available from the *
 
 **Menu → Users** is visible to administrators.
 
+- Each module has separate **Read access** and **Write access** toggles. Read access shows or hides
+  a module and its navigation entries; write access allows changes and live operation. Write access
+  is only available for modules the user can read, and turning read off also turns write off.
 - Roles provide a starting point:
-  - **Admin** — all modules, user management and settings.
-  - **Editor** — all content modules except settings and user management.
-  - **Operator** — live control, set lists and images.
+  - **Admin** — read and write access to all modules, user management and settings.
+  - **Editor** — read access to all modules; write access to all content modules except settings.
+  - **Operator** — read access to all modules; write access to live control, set lists and images.
+  - **Musician** and **Viewer** — read access to all modules and no write access.
+- Read access defaults to every module, preserving the previous behaviour where every signed-in
+  user could browse every page. Administrators can hide individual modules per user.
 - Per-module permissions can override the role defaults for Songs, Set lists, Images, Tarp, Bible,
   Live, ChurchSuite, Backgrounds, Stingers and Settings.
 - Administrators can create users, reset passwords, rename users and edit roles/permissions.
+- A user should refresh or reconnect their control window after a permission change.
 - Users can register passkeys and manage their own password from the account panel.
 - Personal settings stay per user, including SongSelect credentials, clicker mappings and saved
   external presentations.

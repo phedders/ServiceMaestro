@@ -203,7 +203,10 @@ export default function App() {
     };
   }, []);
 
-  const canWriteLive = !user || user.role === "admin" || user.permissions.live === true;
+  const canWriteLive =
+    !user ||
+    user.role === "admin" ||
+    (user.readPermissions.live === true && user.permissions.live === true);
 
   const notify = (text: string, kind: "info" | "error" = "info") => {
     const id = Date.now() + Math.random();
@@ -280,7 +283,10 @@ export default function App() {
     const churchSuiteAvailable =
       adapters.churchSuite !== "off" &&
       churchSuiteConfigured === true &&
-      Boolean(user && (user.role === "admin" || user.permissions.churchsuite === true));
+      Boolean(
+        user &&
+          (user.role === "admin" || user.readPermissions.churchsuite === true),
+      );
     if (page === "churchsuite" && !churchSuiteAvailable) setPage("live");
     if (page === "mqtt" && adapters.mqtt === "off") setPage("live");
   }, [
@@ -305,7 +311,7 @@ export default function App() {
   const churchSuiteAvailable =
     adapterContext.churchSuiteEnabled &&
     churchSuiteConfigured === true &&
-    (user?.role === "admin" || user?.permissions.churchsuite === true);
+    (user?.role === "admin" || user?.readPermissions.churchsuite === true);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -710,19 +716,57 @@ export default function App() {
   }, [page]);
 
   const pageModule = PAGE_MODULE[page];
+  const canReadModule = (module?: PermissionModule | null) =>
+    !module ||
+    !user ||
+    user.role === "admin" ||
+    user.readPermissions?.[module] === true;
+  const canReadPage = canReadModule(pageModule);
   const canWritePage =
     !pageModule ||
     !user ||
     user.role === "admin" ||
-    user.permissions[pageModule] === true;
+    (canReadPage && user.permissions[pageModule] === true);
   const pageModuleLabel = pageModule
     ? MODULE_PERMISSIONS.find((module) => module.id === pageModule)?.label ?? pageModule
     : null;
   const canUseArchives =
     user?.role === "admin" ||
-    user?.permissions.songs === true ||
-    user?.permissions.setlists === true ||
-    user?.permissions.tarp === true;
+    user?.readPermissions.songs === true ||
+    user?.readPermissions.setlists === true ||
+    user?.readPermissions.tarp === true;
+
+  const readablePageOrder: Page[] = [
+    "live",
+    "setlists",
+    "songs",
+    "images",
+    "bible",
+    "churchsuite",
+    "backgrounds",
+    "stingers",
+    "dedupe",
+    "tarp",
+    "outputs",
+    "settings",
+    "archives",
+    "clicker",
+    "presentations",
+    "help",
+  ];
+  function canOpenPage(candidate: Page): boolean {
+    if (candidate === "help") return true;
+    if (candidate === "archives") return canUseArchives;
+    if (candidate === "churchsuite") return churchSuiteAvailable;
+    return canReadModule(PAGE_MODULE[candidate]);
+  }
+
+  useEffect(() => {
+    if (!user || standaloneMusicians) return;
+    if (canOpenPage(page)) return;
+    const fallback = readablePageOrder.find(canOpenPage) ?? "help";
+    setPage(fallback);
+  }, [user, page, canUseArchives]);
   const menuPageActive = (
     [
       "settings",
@@ -776,6 +820,7 @@ export default function App() {
           "features",
           "Features",
           <>
+            {canReadModule("backgrounds") && (
             <button
               type="button"
               className="nav-dropdown-link"
@@ -791,6 +836,8 @@ export default function App() {
                 ◫
               </span>
             </button>
+            )}
+            {canReadModule("stingers") && (
             <button
               type="button"
               className="nav-dropdown-link"
@@ -806,6 +853,8 @@ export default function App() {
                 ✦
               </span>
             </button>
+            )}
+            {canReadModule("songs") && (
             <button
               type="button"
               className="nav-dropdown-link"
@@ -821,6 +870,7 @@ export default function App() {
                 ⧉
               </span>
             </button>
+            )}
             {canUseArchives && (
               <button
                 type="button"
@@ -893,6 +943,7 @@ export default function App() {
                 ⌨
               </span>
             </button>
+            {canReadModule("tarp") && (
             <button
               type="button"
               className="nav-dropdown-link"
@@ -908,6 +959,7 @@ export default function App() {
                 ▧
               </span>
             </button>
+            )}
             <button
               type="button"
               className="nav-dropdown-link"
@@ -961,6 +1013,7 @@ export default function App() {
             </span>
           </button>
         )}
+        {canReadModule("settings") && (
         <button
           type="button"
           className="nav-dropdown-link"
@@ -976,6 +1029,8 @@ export default function App() {
             ▤
           </span>
         </button>
+        )}
+        {canReadModule("settings") && (
         <button
           type="button"
           className="nav-dropdown-link"
@@ -991,6 +1046,7 @@ export default function App() {
             ⚙
           </span>
         </button>
+        )}
       </>
     );
   }
@@ -1044,6 +1100,7 @@ export default function App() {
       });
     }
     return items
+      .filter((item) => canOpenPage(item.page))
       .filter((item) => !(omitLive && item.page === "live"))
       .map((item) => (
         <button
@@ -1193,6 +1250,7 @@ export default function App() {
         </div>
 
         <nav className="nav">
+          {canReadModule("live") && (
           <div className="nav-quick-controls" role="group" aria-label="Live quick controls">
             <button
               type="button"
@@ -1225,6 +1283,8 @@ export default function App() {
               ▶
             </button>
           </div>
+          )}
+          {canReadModule("live") && (
           <button
             className={`nav-live ${page === "live" ? "active" : ""}`}
             onClick={() => setPage("live")}
@@ -1232,6 +1292,8 @@ export default function App() {
           >
             <span className="nav-icon">▶</span> Live control
           </button>
+          )}
+          {canReadModule("setlists") && (
           <button
             className={`nav-primary nav-setlists ${page === "setlists" ? "active" : ""}`}
             onClick={() => setPage("setlists")}
@@ -1239,6 +1301,8 @@ export default function App() {
           >
             <span className="nav-icon">▤</span> Set lists
           </button>
+          )}
+          {canReadModule("songs") && (
           <button
             className={`nav-primary nav-songs ${page === "songs" ? "active" : ""}`}
             onClick={() => setPage("songs")}
@@ -1246,6 +1310,8 @@ export default function App() {
           >
             <span className="nav-icon">♫</span> Songs
           </button>
+          )}
+          {canReadModule("images") && (
           <button
             className={`nav-primary nav-images ${page === "images" ? "active" : ""}`}
             onClick={() => setPage("images")}
@@ -1253,6 +1319,8 @@ export default function App() {
           >
             <span className="nav-icon">▣</span> Images
           </button>
+          )}
+          {canReadModule("bible") && (
           <button
             className={`nav-primary nav-bible ${page === "bible" ? "active" : ""}`}
             onClick={() => setPage("bible")}
@@ -1260,6 +1328,7 @@ export default function App() {
           >
             <span className="nav-icon">✝</span> Bible
           </button>
+          )}
           {churchSuiteAvailable && (
             <button
               className={`nav-primary nav-churchsuite ${page === "churchsuite" ? "active" : ""}`}
@@ -1418,7 +1487,7 @@ export default function App() {
           </div>
         </header>
 
-        {pageModule && !canWritePage && (
+        {canReadPage && pageModule && !canWritePage && (
           <div className="read-only-banner">
             You have read-only access to {pageModuleLabel}. An administrator can grant write access
             on the Users page.
@@ -1428,6 +1497,15 @@ export default function App() {
         <PageAccessProvider
           value={{ canWrite: canWritePage, moduleLabel: pageModuleLabel }}
         >
+          {!canReadPage ? (
+            <section className="panel">
+              <h2>Module unavailable</h2>
+              <p className="muted">
+                An administrator has not given you read access to {pageModuleLabel ?? "this module"}.
+              </p>
+            </section>
+          ) : (
+          <>
           {page === "live" && (
             <LivePage
               live={live}
@@ -1503,6 +1581,8 @@ export default function App() {
           {page === "backgrounds" && <BackgroundsPage notify={notify} />}
           {page === "stingers" && <StingersPage notify={notify} />}
           {page === "help" && <HelpPage onOpenSettings={() => setPage("settings")} />}
+          </>
+          )}
         </PageAccessProvider>
       </main>
 

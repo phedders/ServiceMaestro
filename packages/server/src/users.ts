@@ -1,6 +1,7 @@
 import {
   ALL_MODULE_PERMISSIONS,
   defaultPermissionsForRole,
+  defaultReadPermissionsForRole,
   emptyModulePermissions,
   type ModulePermissions,
   type PermissionModule,
@@ -16,6 +17,7 @@ export interface UserRow {
   password_hash: string;
   role: Role;
   permissions_json: string | null;
+  read_permissions_json: string | null;
   created_at: string;
 }
 
@@ -29,16 +31,28 @@ export function parseRole(value: unknown): Role {
     : "viewer";
 }
 
-export function normalizePermissions(value: unknown, role: Role): ModulePermissions {
-  if (role === "admin") return defaultPermissionsForRole("admin");
+function normalizePermissionMap(
+  value: unknown,
+  role: Role,
+  fallback: (role: Role) => ModulePermissions,
+): ModulePermissions {
+  if (role === "admin") return fallback("admin");
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return defaultPermissionsForRole(role);
+    return fallback(role);
   }
   const permissions = emptyModulePermissions();
   for (const module of ALL_MODULE_PERMISSIONS) {
     permissions[module] = Boolean((value as Record<string, unknown>)[module]);
   }
   return permissions;
+}
+
+export function normalizePermissions(value: unknown, role: Role): ModulePermissions {
+  return normalizePermissionMap(value, role, defaultPermissionsForRole);
+}
+
+export function normalizeReadPermissions(value: unknown, role: Role): ModulePermissions {
+  return normalizePermissionMap(value, role, defaultReadPermissionsForRole);
 }
 
 export function parseStoredPermissions(raw: string | null, role: Role): ModulePermissions {
@@ -50,17 +64,44 @@ export function parseStoredPermissions(raw: string | null, role: Role): ModulePe
   }
 }
 
+export function parseStoredReadPermissions(raw: string | null, role: Role): ModulePermissions {
+  if (!raw) return defaultReadPermissionsForRole(role);
+  try {
+    return normalizeReadPermissions(JSON.parse(raw) as unknown, role);
+  } catch {
+    return defaultReadPermissionsForRole(role);
+  }
+}
+
+/** Write access only applies to modules the user can read. */
+export function applyReadAccess(
+  readPermissions: ModulePermissions,
+  writePermissions: ModulePermissions,
+): ModulePermissions {
+  const permissions = { ...writePermissions };
+  for (const module of ALL_MODULE_PERMISSIONS) {
+    if (!readPermissions[module]) permissions[module] = false;
+  }
+  return permissions;
+}
+
 export function serializePermissions(permissions: ModulePermissions): string {
   return JSON.stringify(permissions);
 }
 
 export function mapUser(row: UserRow): PublicUser {
   const role = parseRole(row.role);
+  const readPermissions = parseStoredReadPermissions(row.read_permissions_json, role);
+  const permissions = applyReadAccess(
+    readPermissions,
+    parseStoredPermissions(row.permissions_json, role),
+  );
   return {
     id: row.id,
     username: row.username,
     role,
-    permissions: parseStoredPermissions(row.permissions_json, role),
+    permissions,
+    readPermissions,
   };
 }
 
@@ -68,7 +109,7 @@ export function getUserById(id: string): UserRow | null {
   return (
     (db
       .prepare(
-        "SELECT id, username, password_hash, role, permissions_json, created_at FROM users WHERE id = ?",
+        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, created_at FROM users WHERE id = ?",
       )
       .get(id) as UserRow | undefined) ?? null
   );
@@ -78,7 +119,7 @@ export function getUserByUsername(username: string): UserRow | null {
   return (
     (db
       .prepare(
-        "SELECT id, username, password_hash, role, permissions_json, created_at FROM users WHERE username = ?",
+        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, created_at FROM users WHERE username = ?",
       )
       .get(username) as UserRow | undefined) ?? null
   );
@@ -87,7 +128,7 @@ export function getUserByUsername(username: string): UserRow | null {
 export function listUserManagementEntries(): UserManagementEntry[] {
   const rows = db
     .prepare(
-      `SELECT u.id, u.username, u.role, u.permissions_json, u.created_at,
+      `SELECT u.id, u.username, u.role, u.permissions_json, u.read_permissions_json, u.created_at,
               (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id) AS passkey_count
        FROM users u ORDER BY u.username COLLATE NOCASE`,
     )
@@ -99,17 +140,30 @@ export function listUserManagementEntries(): UserManagementEntry[] {
       username: user.username,
       role: user.role,
       permissions: user.permissions,
+      readPermissions: user.readPermissions,
       passkeyCount: row.passkey_count,
       createdAt: row.created_at,
     };
   });
 }
 
-export function hasPermission(
-  user: Pick<PublicUser, "role" | "permissions">,
+export function hasReadPermission(
+  user: Pick<PublicUser, "role" | "readPermissions">,
   module: PermissionModule,
 ): boolean {
-  return user.role === "admin" || user.permissions[module] === true;
+  return (
+    user.role === "admin" ||
+    user.readPermissions?.[module] === true
+  );
+}
+
+export function hasPermission(
+  user: Pick<PublicUser, "role" | "permissions" | "readPermissions">,
+  module: PermissionModule,
+): boolean {
+  return user.role === "admin" || (
+    hasReadPermission(user, module) && user.permissions[module] === true
+  );
 }
 
 export function adminCount(): number {

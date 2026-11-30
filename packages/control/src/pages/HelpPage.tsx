@@ -618,8 +618,10 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
             <h3>Users and permissions</h3>
             <ul className="help-list">
               <li>
-                <strong>Menu → Users</strong> is available to administrators. Set a role and
-                per-module write permissions, reset passwords, and review the activity log.
+                <strong>Menu → Users</strong> is available to administrators. Set a role plus
+                per-module read and write permissions, reset passwords, and review the activity
+                log. Read access hides a module from the user; write access is only available for
+                modules they can read.
               </li>
               <li>
                 Each user can register passkeys and save personal SongSelect, Clicker and

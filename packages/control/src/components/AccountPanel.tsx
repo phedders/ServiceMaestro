@@ -409,21 +409,42 @@ export function AccountPanel({
       )}
 
       <div className="account-section">
-        <h3>Write access</h3>
-        <div className="permission-summary">
-          {MODULE_PERMISSIONS.filter(
-            (module) => module.id !== "churchsuite" || churchSuiteEnabled,
-          ).map((module) => (
-            <span
-              key={module.id}
-              className={`permission-chip ${user.permissions[module.id] ? "allowed" : ""}`}
-            >
-              {module.label}
-            </span>
-          ))}
+        <h3>Module access</h3>
+        <div className="account-permission-row">
+          <span className="account-permission-label">Read</span>
+          <div className="permission-summary">
+            {MODULE_PERMISSIONS.filter(
+              (module) => module.id !== "churchsuite" || churchSuiteEnabled,
+            ).map((module) => (
+              <span
+                key={module.id}
+                className={`permission-chip ${
+                  user.readPermissions[module.id] ? "allowed" : ""
+                }`}
+              >
+                {module.label}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="account-permission-row">
+          <span className="account-permission-label">Write</span>
+          <div className="permission-summary">
+            {MODULE_PERMISSIONS.filter(
+              (module) => module.id !== "churchsuite" || churchSuiteEnabled,
+            ).map((module) => (
+              <span
+                key={module.id}
+                className={`permission-chip ${user.permissions[module.id] ? "allowed" : ""}`}
+              >
+                {module.label}
+              </span>
+            ))}
+          </div>
         </div>
         <p className="hint">
-          An administrator controls these module permissions. Read-only access is always available.
+          An administrator controls these module permissions. Hidden modules are also removed from
+          the navigation.
         </p>
       </div>
     </section>

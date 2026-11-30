@@ -49,11 +49,23 @@ export function defaultPermissionsForRole(role: Role): ModulePermissions {
   return permissions;
 }
 
+/**
+ * Read access was previously available to every signed-in user, so every role
+ * starts with all modules readable. Administrators can still hide individual
+ * modules from a user without changing that user's write access.
+ */
+export function defaultReadPermissionsForRole(_role: Role): ModulePermissions {
+  const permissions = emptyModulePermissions();
+  for (const module of ALL_MODULE_PERMISSIONS) permissions[module] = true;
+  return permissions;
+}
+
 export interface PublicUser {
   id: string;
   username: string;
   role: Role;
   permissions: ModulePermissions;
+  readPermissions: ModulePermissions;
 }
 
 export interface UserManagementEntry {
@@ -61,6 +73,7 @@ export interface UserManagementEntry {
   username: string;
   role: Role;
   permissions: ModulePermissions;
+  readPermissions: ModulePermissions;
   passkeyCount: number;
   createdAt: string;
 }
@@ -2449,12 +2462,14 @@ export const userCreateSchema = z.object({
   password: z.string().min(8).max(200),
   role: z.enum(ROLES),
   permissions: z.record(z.boolean()).optional(),
+  readPermissions: z.record(z.boolean()).optional(),
 });
 
 export const userUpdateSchema = z.object({
   username: z.string().trim().min(2).max(80).optional(),
   role: z.enum(ROLES).optional(),
   permissions: z.record(z.boolean()).optional(),
+  readPermissions: z.record(z.boolean()).optional(),
 });
 
 export const userPasswordResetSchema = z.object({
