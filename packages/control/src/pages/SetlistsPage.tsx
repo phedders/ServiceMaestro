@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   NO_BACKGROUND_ID,
   NO_STINGER_ID,
+  formatBiblePassageContent,
   formatBibleVerses,
   parseImageListContent,
   parseTarpItemContent,
@@ -1535,6 +1536,7 @@ export default function SetlistsPage({
   const [bibleFrom, setBibleFrom] = useState(1);
   const [bibleTo, setBibleTo] = useState(1);
   const [bibleIncludeReference, setBibleIncludeReference] = useState(true);
+  const [bibleSeparateReference, setBibleSeparateReference] = useState(false);
   const [bibleLayout, setBibleLayout] = useState<BibleLayout>("verses");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [songSearch, setSongSearch] = useState("");
@@ -1967,7 +1969,10 @@ export default function SetlistsPage({
       const result = await api.addItem(detail.id, {
         kind: "text",
         title: reference || "Bible passage",
-        content: bibleIncludeReference ? `${reference}\n${body}` : body,
+        content: formatBiblePassageContent(reference, body, {
+          includeReference: bibleIncludeReference,
+          separateReference: bibleSeparateReference,
+        }),
         contentSource: "bible",
         format: "text",
       });
@@ -3195,6 +3200,20 @@ export default function SetlistsPage({
                       onChange={(event) => setBibleIncludeReference(event.target.checked)}
                     />
                     Include reference
+                  </label>
+                  <label className="checkbox">
+                    <input
+                      type="checkbox"
+                      checked={bibleSeparateReference}
+                      disabled={!bibleIncludeReference}
+                      onChange={(event) => setBibleSeparateReference(event.target.checked)}
+                      title={
+                        bibleIncludeReference
+                          ? "Put the Bible reference on its own page before the passage text"
+                          : "Enable Include reference first"
+                      }
+                    />
+                    Separate title/reference page
                   </label>
                   <BibleLayoutButtons value={bibleLayout} onChange={setBibleLayout} />
                   <span className="hint">

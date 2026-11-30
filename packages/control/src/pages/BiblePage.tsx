@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { formatBibleVerses } from "@sm/shared";
+import { formatBiblePassageContent, formatBibleVerses } from "@sm/shared";
 import type {
   BibleBook,
   BibleLayout,
@@ -42,6 +42,10 @@ export default function BiblePage({
   const [includeReference, setIncludeReference] = useSessionState(
     "bible:include-reference",
     true,
+  );
+  const [separateReference, setSeparateReference] = useSessionState(
+    "bible:separate-reference",
+    false,
   );
   const [layout, setLayout] = useSessionState<BibleLayout>("bible:layout", "verses");
   const [setlists, setSetlists] = useState<SetlistSummary[]>([]);
@@ -239,7 +243,10 @@ export default function BiblePage({
   function passageBody(verseNumbers = false) {
     const text = selectedText(verseNumbers);
     if (!text) return "";
-    return includeReference ? `${reference()}\n${text}` : text;
+    return formatBiblePassageContent(reference(), text, {
+      includeReference,
+      separateReference,
+    });
   }
 
   function display() {
@@ -424,6 +431,20 @@ export default function BiblePage({
                 onChange={(event) => setIncludeReference(event.target.checked)}
               />
               Include reference
+            </label>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={separateReference}
+                disabled={!includeReference}
+                onChange={(event) => setSeparateReference(event.target.checked)}
+                title={
+                  includeReference
+                    ? "Put the Bible reference on its own page before the passage text"
+                    : "Enable Include reference first"
+                }
+              />
+              Separate title/reference page
             </label>
             <BibleLayoutButtons value={layout} onChange={setLayout} />
           </div>

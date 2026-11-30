@@ -452,7 +452,9 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 <strong>&lt;More&gt;</strong> in the <strong>To</strong> field to continue into
                 following chapters; <strong>To chapter</strong> and <strong>To verse</strong> set
                 the end of the range. <strong>Include reference</strong> adds the citation to the
-                text. The default translation is selected under <strong>Settings → Bible</strong>.
+                text; <strong>Separate title/reference page</strong> puts the citation on its own
+                page before the passage. The default translation is selected under{" "}
+                <strong>Settings → Bible</strong>.
               </li>
               <li>
                 <strong>Layout</strong> chooses <strong>Paragraph</strong> or{" "}

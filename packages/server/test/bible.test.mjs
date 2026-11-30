@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { formatBibleVerses } from "@sm/shared";
+import { formatBiblePassageContent, formatBibleVerses } from "@sm/shared";
 import {
   cleanVerseText,
   getBooks,
@@ -33,6 +33,30 @@ test("formats Bible verses as a paragraph or one line per verse", () => {
   assert.equal(
     formatBibleVerses(verses, "verses", { verseNumbers: true }),
     "In the beginning\nThe earth was formless",
+  );
+});
+
+test("puts a Bible reference on its own page when requested", () => {
+  assert.equal(
+    formatBiblePassageContent("Isaiah 7:10–17 (NIV)", "Verse text", {
+      includeReference: true,
+      separateReference: false,
+    }),
+    "Isaiah 7:10–17 (NIV)\nVerse text",
+  );
+  assert.equal(
+    formatBiblePassageContent("Isaiah 7:10–17 (NIV)", "Verse text", {
+      includeReference: true,
+      separateReference: true,
+    }),
+    "Isaiah 7:10–17 (NIV)\n\n<!-- page -->\n\nVerse text",
+  );
+  assert.equal(
+    formatBiblePassageContent("Isaiah 7:10–17 (NIV)", "Verse text", {
+      includeReference: false,
+      separateReference: true,
+    }),
+    "Verse text",
   );
 });
 

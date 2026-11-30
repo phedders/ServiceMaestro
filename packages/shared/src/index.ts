@@ -2294,6 +2294,17 @@ export function formatBibleVerses(
   return layout === "paragraph" ? texts.join(" ") : texts.join("\n");
 }
 
+export function formatBiblePassageContent(
+  reference: string,
+  body: string,
+  options: { includeReference?: boolean; separateReference?: boolean } = {},
+): string {
+  if (!options.includeReference || !reference.trim()) return body;
+  return options.separateReference
+    ? `${reference}\n\n<!-- page -->\n\n${body}`
+    : `${reference}\n${body}`;
+}
+
 /**
  * Infer a service start time from a plan title such as "The 10:30 Service".
  * Returns a 24-hour HH:MM string, or null when no credible time is present.
