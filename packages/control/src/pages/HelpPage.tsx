@@ -517,6 +517,8 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 SongSelect performance directions such as
                 <code>(Last time to Chorus 1b)</code> are detected in the song editor. Review them to
                 remove the instruction text and, where possible, apply a suggested verse order.
+                Simple repeats such as <code>(repeat)</code> or <code>(x2)</code> can instead be
+                kept as italic Markdown notes.
               </li>
               <li>
                 Import from folder scans OpenLP XML, ChordPro and plain-text files. Upload an

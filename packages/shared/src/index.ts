@@ -1998,7 +1998,13 @@ export function fixLowercaseChords(lyrics: string): SongLowercaseChordFix {
   };
 }
 
-export type SongInstructionKind = "last-time" | "jump" | "ending" | "repeat" | "other";
+export type SongInstructionKind =
+  | "last-time"
+  | "jump"
+  | "ending"
+  | "repeat"
+  | "count"
+  | "other";
 
 export interface SongInstructionMatch {
   /** Parenthesised instruction, including parentheses. */
@@ -2023,6 +2029,11 @@ export interface SongInstructionAnalysis {
 export interface SongInstructionRemoval {
   lyrics: string;
   removed: SongInstructionMatch[];
+}
+
+export interface SongInstructionItalics {
+  lyrics: string;
+  italicized: SongInstructionMatch[];
 }
 
 const INSTRUCTION_SECTION_WORDS: Record<string, string[]> = {
@@ -2086,8 +2097,20 @@ function songInstructionKind(inner: string): SongInstructionKind | null {
     return "jump";
   }
   if (/^(?:tag|vamp|instrumental|interlude|ending|end)\b/i.test(value)) return "other";
-  if (/^(?:x\s*\d+|\d+\s*x)$/i.test(value)) return "other";
+  if (/^(?:x\s*\d+|\d+\s*x)$/i.test(value)) return "count";
   return null;
+}
+
+/**
+ * True for simple repeat annotations such as (repeat), (x2), (x3) or (2x).
+ * These can safely stay in the lyrics as italic performance notes.
+ */
+export function isRepeatCountInstruction(
+  instruction: SongInstructionMatch | string,
+): boolean {
+  const inner =
+    typeof instruction === "string" ? instruction : instruction.inner;
+  return /^(?:repeat|x\s*\d+|\d+\s*x)$/i.test(inner.trim());
 }
 
 function songInstructionTarget(inner: string): string | null {
@@ -2249,12 +2272,15 @@ export function removeSongInstructions(lyrics: string): SongInstructionRemoval {
     .split("\n")
     .map((line) => {
       let changed = false;
-      const without = line.replace(/\(([^)]+)\)/g, (match, raw: string) => {
-        const inner = raw.trim().replace(/\s+/g, " ");
-        if (!songInstructionKind(inner)) return match;
-        changed = true;
-        return "";
-      });
+      const without = line.replace(
+        /(\*{1,2}|_{1,2})?\(([^)]+)\)(\1)?/g,
+        (match, _opening: string | undefined, raw: string) => {
+          const inner = raw.trim().replace(/\s+/g, " ");
+          if (!songInstructionKind(inner)) return match;
+          changed = true;
+          return "";
+        },
+      );
       if (!changed) return line;
       return without
         .replace(/[ \t]{2,}/g, " ")
@@ -2265,6 +2291,39 @@ export function removeSongInstructions(lyrics: string): SongInstructionRemoval {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return { lyrics: cleaned, removed: analysis.instructions };
+}
+
+/**
+ * Wraps simple repeat/count annotations in Markdown italics and leaves the
+ * rest of the lyrics untouched. Calling this more than once is safe.
+ */
+export function italicizeRepeatInstructions(lyrics: string): SongInstructionItalics {
+  const analysis = songInstructionAnalysis(lyrics);
+  const matches = analysis.instructions.filter((instruction) =>
+    isRepeatCountInstruction(instruction),
+  );
+  if (!matches.length) return { lyrics, italicized: [] };
+  const lines = lyrics.replace(/\r\n?/g, "\n").split("\n").map((line) =>
+    line.replace(
+      /\(([^)]+)\)/g,
+      (match: string, raw: string, offset: number, whole: string) => {
+        const inner = raw.trim().replace(/\s+/g, " ");
+        if (!isRepeatCountInstruction(inner)) return match;
+        const before = whole[offset - 1] ?? "";
+        const after = whole[offset + match.length] ?? "";
+        if (
+          before === "*" ||
+          before === "_" ||
+          after === "*" ||
+          after === "_"
+        ) {
+          return match;
+        }
+        return `*${match}*`;
+      },
+    ),
+  );
+  return { lyrics: lines.join("\n"), italicized: matches };
 }
 
 export function songPageNameCandidates(lyrics: string): string[] {

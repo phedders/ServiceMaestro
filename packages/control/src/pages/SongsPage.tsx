@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   formatVerseOrder,
+  isRepeatCountInstruction,
+  italicizeRepeatInstructions,
   normalizeSearchText,
   parseVerseOrder,
   removeSongInstructions,
@@ -283,6 +285,18 @@ export default function SongsPage({
     );
   }
 
+  function keepRepeatInstructionsItalic() {
+    const result = italicizeRepeatInstructions(form.lyrics);
+    if (!result.italicized.length) return;
+    const changed = result.lyrics !== form.lyrics;
+    setForm({ ...form, lyrics: result.lyrics, lyricsMarkdown: true });
+    notify(
+      changed
+        ? `Kept ${result.italicized.length} repeat instruction${result.italicized.length === 1 ? "" : "s"} in italics and enabled Markdown styling — review and save the song`
+        : "Repeat instructions are already italic; Markdown styling enabled",
+    );
+  }
+
   function applyInstructionVerseOrder() {
     if (!instructionSuggestion) return;
     setForm({ ...form, verseOrder: instructionSuggestion });
@@ -426,6 +440,9 @@ export default function SongsPage({
       ? (savedInstructionAnalysis?.suggestedOrderReason ?? null)
       : null);
   const instructionCount = instructionAnalysis.instructions.length;
+  const repeatInstructionCount = instructionAnalysis.instructions.filter(
+    isRepeatCountInstruction,
+  ).length;
   const showInstructionPanel =
     !instructionPanelDismissed && (instructionCount > 0 || Boolean(instructionSuggestion));
 
@@ -1354,7 +1371,9 @@ export default function SongsPage({
                 <h3>{instructionCount > 0 ? "Song instructions found" : "Suggested verse order"}</h3>
                 <p className="muted">
                   {instructionCount > 0
-                    ? "These parenthetical directions came from the imported lyrics and control the song order."
+                    ? repeatInstructionCount > 0
+                      ? "These parenthetical directions came from the imported lyrics. Simple repeats such as (repeat) or (x2) can be kept as italic notes instead of removed."
+                      : "These parenthetical directions came from the imported lyrics and control the song order."
                     : "Instructions have been removed from the editor. This order was suggested by the saved lyrics."}
                 </p>
               </div>
@@ -1391,6 +1410,18 @@ export default function SongsPage({
               </div>
             )}
             <div className="button-row">
+              {repeatInstructionCount > 0 && (
+                <button
+                  type="button"
+                  className="button small"
+                  onClick={keepRepeatInstructionsItalic}
+                  title="Enable Markdown styling and show (repeat) or (x2) as italic notes instead of removing them"
+                >
+                  {form.lyricsMarkdown
+                    ? "Italicize repeats"
+                    : "Enable Markdown + italicize repeats"}
+                </button>
+              )}
               {instructionCount > 0 && (
                 <button
                   type="button"

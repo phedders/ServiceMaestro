@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { removeSongInstructions, songInstructionAnalysis } from "@sm/shared";
+import {
+  isRepeatCountInstruction,
+  italicizeRepeatInstructions,
+  removeSongInstructions,
+  songInstructionAnalysis,
+} from "@sm/shared";
 
 const LYRICS = `[in]
  [Am] [F] [C] [Dm7]
@@ -61,4 +66,34 @@ test("removes instructions but keeps ordinary lyric parentheses", () => {
   assert.equal(result.lyrics.includes("To Chorus"), false);
   assert.equal(result.lyrics.includes("(Oh oh)"), true);
   assert.match(result.lyrics, /And now we're free\nWe sing \(Oh oh\)/);
+});
+
+test("keeps repeat and count instructions as italic notes", () => {
+  const lyrics = `[v1]
+First line (repeat)
+Second line (x2)
+Third line (x3)
+Fourth line (x4)
+Fifth line (Last time to Chorus 1b)`;
+
+  const analysis = songInstructionAnalysis(lyrics);
+  const repeatInstructions = analysis.instructions.filter(isRepeatCountInstruction);
+  assert.equal(repeatInstructions.length, 4);
+  assert.equal(repeatInstructions[0].kind, "repeat");
+  assert.equal(repeatInstructions[1].kind, "count");
+
+  const result = italicizeRepeatInstructions(lyrics);
+  assert.equal(result.italicized.length, 4);
+  assert.match(result.lyrics, /\*\(repeat\)\*/);
+  assert.match(result.lyrics, /\*\(x2\)\*/);
+  assert.match(result.lyrics, /\*\(x4\)\*/);
+  assert.match(result.lyrics, /\(Last time to Chorus 1b\)/);
+  assert.doesNotMatch(result.lyrics, /\*\(Last time/);
+
+  const again = italicizeRepeatInstructions(result.lyrics);
+  assert.equal(again.lyrics, result.lyrics);
+
+  const removed = removeSongInstructions(result.lyrics);
+  assert.doesNotMatch(removed.lyrics, /repeat|x2|x3|x4|Last time/);
+  assert.doesNotMatch(removed.lyrics, /\*\*/);
 });
