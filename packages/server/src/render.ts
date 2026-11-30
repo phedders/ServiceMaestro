@@ -411,10 +411,12 @@ function sectionAliases(label: string): string[] {
     aliases.add(`pre${suffix}`);
     aliases.add(`prechorus${suffix}`);
   }
-  if (key === "i" || key === "intro" || key === "in") {
-    aliases.add("i");
-    aliases.add("in");
-    aliases.add("intro");
+  const intro = key.match(/^(?:intro|in|i)(\d*)([a-z]?)$/);
+  if (intro) {
+    const suffix = `${intro[1] ?? ""}${intro[2] ?? ""}`;
+    aliases.add(`i${suffix}`);
+    aliases.add(`in${suffix}`);
+    aliases.add(`intro${suffix}`);
   }
   if (key === "t" || key === "tr" || key === "turnaround" || key === "turn") {
     aliases.add("turnaround");

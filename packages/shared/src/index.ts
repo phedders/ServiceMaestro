@@ -1891,6 +1891,7 @@ function sectionPageId(value: string): { canonical: string; id: string } | null 
     [/^bridge(?:\s*(\d+[a-z]?))?$/i, "b", "bridge"],
     [/^b(\d+[a-z]?)$/i, "b", "bridge"],
     [/^intro(?:\s*(\d+[a-z]?))?$/i, "i", "intro"],
+    [/^i(\d+[a-z]?)$/i, "i", "intro"],
     [/^outro(?:\s*(\d+[a-z]?))?$/i, "o", "outro"],
     [/^o(\d+[a-z]?)$/i, "o", "outro"],
     [/^ending(?:\s*(\d+[a-z]?))?$/i, "e", "ending"],

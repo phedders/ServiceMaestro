@@ -6,7 +6,7 @@ const NAMED_SECTION = new RegExp(
 );
 
 const SHORT_SECTION =
-  /^(?:[vcbpoe]\s*\d+[a-z]?|(?:pc|tr|turn|il|ins|inst|instr|int)(?:\s*\d+[a-z]?)?)$/i;
+  /^(?:[vcbpoei]\s*\d+[a-z]?|(?:pc|tr|turn|il|ins|inst|instr|int)(?:\s*\d+[a-z]?)?)$/i;
 
 function cleanLabel(value: string): string {
   return value

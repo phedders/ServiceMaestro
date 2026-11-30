@@ -57,16 +57,19 @@ test("normalises uppercase compact page IDs such as V1 and V2", () => {
   assert.equal(simplifySongPageIds("[V1]\nline", "V1").verseOrder, "v1");
 });
 
-test("recognises OpenLP outro and ending page IDs such as o1 and e1", () => {
-  for (const page of ["o1", "e1"]) {
+test("recognises OpenLP intro, outro and ending page IDs", () => {
+  for (const page of ["i1", "o1", "e1"]) {
     assert.equal(suggestSongPageId(page), page);
   }
   assert.deepEqual(
-    songPageNameCandidates("[o1]\nline\n\n[e1]\nline"),
-    ["o1", "e1"],
+    songPageNameCandidates("[i1]\nline\n\n[o1]\nline\n\n[e1]\nline"),
+    ["i1", "o1", "e1"],
   );
-  assert.equal(songPageOrder("[o1]\nline\n\n[e1]\nline"), "o1; e1");
-  assert.equal(simplifySongPageIds("[o1]\nline", "o1").verseOrder, "o1");
+  assert.equal(
+    songPageOrder("[i1]\nline\n\n[o1]\nline\n\n[e1]\nline"),
+    "i1; o1; e1",
+  );
+  assert.equal(simplifySongPageIds("[i1]\nline", "i1").verseOrder, "i1");
 });
 
 test("uses configured shortcuts and keeps per-song IDs unique", () => {

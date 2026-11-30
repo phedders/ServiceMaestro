@@ -208,6 +208,20 @@ test("honours OpenLP outro and ending page IDs such as o1 and e1", () => {
   assert.match(pages[2].html, /section-label">e1</);
 });
 
+test("honours OpenLP intro page IDs such as i1", () => {
+  const pages = buildPages({
+    kind: "song",
+    title: "OpenLP intro",
+    lyrics: "[i1]\nintro line\n\n[v1]\nverse one",
+    verseOrder: "i1; v1",
+    transpose: 0,
+    maxLines: 4,
+  });
+  assert.equal(pages.length, 2);
+  assert.match(pages[0].html, /section-label">i1</);
+  assert.match(pages[1].html, /section-label">v1</);
+});
+
 test("honours semicolon-separated full page names", () => {
   const pages = buildPages({
     kind: "song",
