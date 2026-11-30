@@ -181,6 +181,24 @@ export function matchAlternative(match: SongMatch): SongAlternative {
     ...matchSummary(match),
     lyrics: match.song.lyrics,
     lyricsMarkdown: Boolean(match.song.lyrics_markdown),
+    known: false,
+  };
+}
+
+export function duplicateCandidate(song: MatchingSongRow): SongDuplicateCandidate {
+  return {
+    id: song.id,
+    title: song.title,
+    alternateTitles: song.alternate_titles,
+    author: song.author,
+    copyright: song.copyright,
+    ccli: song.ccli,
+    key: song.key,
+    lyrics: song.lyrics,
+    lyricsMarkdown: Boolean(song.lyrics_markdown),
+    priority: song.priority ?? 0,
+    createdAt: song.created_at,
+    updatedAt: song.updated_at,
   };
 }
 
@@ -189,7 +207,26 @@ export function findSongAlternatives(
   songs: MatchingSongRow[],
   itemTitle?: string | null,
   limit = 12,
+  knownIds: string[] = [],
 ): SongAlternative[] {
+  const knownSet = new Set(knownIds.filter((id) => Boolean(id)));
+  const currentDifferent = differentSongIds(current);
+  const known = songs
+    .filter((song) => song.id !== current.id && knownSet.has(song.id))
+    .sort(
+      (a, b) =>
+        (b.priority ?? 0) - (a.priority ?? 0) ||
+        a.title.localeCompare(b.title),
+    )
+    .map((song) => ({
+      ...matchAlternative({
+        song,
+        score: 2000,
+        reasons: ["Known alternative version"],
+      }),
+      known: true,
+    }));
+
   const queries = [
     itemTitle?.trim(),
     current.title,
@@ -202,6 +239,9 @@ export function findSongAlternatives(
   for (const query of queries) {
     for (const match of findSongMatches(query, songs, limit)) {
       if (match.song.id === current.id) continue;
+      if (knownSet.has(match.song.id)) continue;
+      if (currentDifferent.has(match.song.id)) continue;
+      if (differentSongIds(match.song).has(current.id)) continue;
       const existing = byId.get(match.song.id);
       if (!existing) {
         byId.set(match.song.id, match);
@@ -211,15 +251,16 @@ export function findSongAlternatives(
       }
     }
   }
-  return [...byId.values()]
+  const automatic = [...byId.values()]
     .sort(
       (a, b) =>
         b.score - a.score ||
         (b.song.priority ?? 0) - (a.song.priority ?? 0) ||
         a.song.title.localeCompare(b.song.title),
     )
-    .slice(0, limit)
+    .slice(0, Math.max(0, limit - known.length))
     .map(matchAlternative);
+  return [...known, ...automatic];
 }
 
 function lyricsKey(lyrics: string): string {
@@ -243,15 +284,30 @@ function differentSongIds(song: MatchingSongRow | undefined): Set<string> {
   }
 }
 
-export function findDuplicateGroups(songs: MatchingSongRow[]): SongDuplicateGroup[] {
+export function findDuplicateGroups(
+  songs: MatchingSongRow[],
+  alternativePairs: ReadonlyArray<readonly [string, string]> = [],
+): SongDuplicateGroup[] {
   const parent = new Map(songs.map((song) => [song.id, song.id]));
   const different = new Map(
     songs.map((song) => [song.id, differentSongIds(song)]),
   );
+  const alternativeById = new Map<string, Set<string>>();
+  for (const [a, b] of alternativePairs) {
+    if (!a || !b || a === b) continue;
+    alternativeById.set(a, new Set([...(alternativeById.get(a) ?? []), b]));
+    alternativeById.set(b, new Set([...(alternativeById.get(b) ?? []), a]));
+  }
   const edges: Array<{ a: string; b: string; reason: string }> = [];
 
   function markedDifferent(a: string, b: string): boolean {
     return Boolean(different.get(a)?.has(b) || different.get(b)?.has(a));
+  }
+
+  function markedAlternative(a: string, b: string): boolean {
+    return Boolean(
+      alternativeById.get(a)?.has(b) || alternativeById.get(b)?.has(a),
+    );
   }
 
   function root(id: string): string {
@@ -291,7 +347,10 @@ export function findDuplicateGroups(songs: MatchingSongRow[]): SongDuplicateGrou
   for (const ids of byCcli.values()) {
     for (let i = 0; i < ids.length; i += 1) {
       for (let j = i + 1; j < ids.length; j += 1) {
-        if (!markedDifferent(ids[i], ids[j])) {
+        if (
+          !markedDifferent(ids[i], ids[j]) &&
+          !markedAlternative(ids[i], ids[j])
+        ) {
           union(ids[i], ids[j], "Same CCLI number");
         }
       }
@@ -300,7 +359,10 @@ export function findDuplicateGroups(songs: MatchingSongRow[]): SongDuplicateGrou
   for (const ids of byLyrics.values()) {
     for (let i = 0; i < ids.length; i += 1) {
       for (let j = i + 1; j < ids.length; j += 1) {
-        if (!markedDifferent(ids[i], ids[j])) {
+        if (
+          !markedDifferent(ids[i], ids[j]) &&
+          !markedAlternative(ids[i], ids[j])
+        ) {
           union(ids[i], ids[j], "Identical lyrics");
         }
       }
@@ -308,10 +370,11 @@ export function findDuplicateGroups(songs: MatchingSongRow[]): SongDuplicateGrou
   }
 
   for (const song of songs) {
-    for (const alternative of findSongAlternatives(song, songs, null, songs.length)) {
-      if (alternative.score < 300) continue;
-      if (markedDifferent(song.id, alternative.id)) continue;
-      union(song.id, alternative.id, alternative.reasons[0] ?? "Similar title");
+    for (const candidate of findSongAlternatives(song, songs, null, songs.length)) {
+      if (candidate.score < 300) continue;
+      if (markedDifferent(song.id, candidate.id)) continue;
+      if (markedAlternative(song.id, candidate.id)) continue;
+      union(song.id, candidate.id, candidate.reasons[0] ?? "Similar title");
     }
   }
 
@@ -334,20 +397,7 @@ export function findDuplicateGroups(songs: MatchingSongRow[]): SongDuplicateGrou
           (b.priority ?? 0) - (a.priority ?? 0) ||
           a.title.localeCompare(b.title),
       );
-      const candidates: SongDuplicateCandidate[] = sorted.map((song) => ({
-        id: song.id,
-        title: song.title,
-        alternateTitles: song.alternate_titles,
-        author: song.author,
-        copyright: song.copyright,
-        ccli: song.ccli,
-        key: song.key,
-        lyrics: song.lyrics,
-        lyricsMarkdown: Boolean(song.lyrics_markdown),
-        priority: song.priority ?? 0,
-        createdAt: song.created_at,
-        updatedAt: song.updated_at,
-      }));
+      const candidates: SongDuplicateCandidate[] = sorted.map(duplicateCandidate);
       return {
         id: `duplicate-${candidates[0].id}`,
         reasons: [...(reasonMap.get(key) ?? new Set(["Possible duplicate"]))],

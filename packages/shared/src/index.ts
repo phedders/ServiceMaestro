@@ -1573,6 +1573,7 @@ export interface SongMatchSummary {
 export interface SongAlternative extends SongMatchSummary {
   lyrics: string;
   lyricsMarkdown: boolean;
+  known: boolean;
 }
 
 export interface ChurchSuiteBibleReading {
@@ -2760,6 +2761,8 @@ export const songPrioritySchema = z.object({
 export const songDifferentSchema = z.object({
   songIds: z.array(z.string().trim().min(1).max(100)).length(2),
 });
+
+export const songAlternativeSchema = songDifferentSchema;
 
 export const songPageIdFixApplySchema = z.object({
   songIds: z.array(z.string().trim().min(1).max(100)).max(1000).optional(),

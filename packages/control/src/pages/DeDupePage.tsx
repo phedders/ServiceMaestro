@@ -139,6 +139,7 @@ function DuplicateDiffDialog({
   busy,
   onPrefer,
   onMarkDifferent,
+  onMarkAlternative,
   onEditReference,
   onEditCandidate,
   onClose,
@@ -149,6 +150,7 @@ function DuplicateDiffDialog({
   busy: boolean;
   onPrefer: () => void;
   onMarkDifferent: () => void;
+  onMarkAlternative: () => void;
   onEditReference: () => void;
   onEditCandidate: () => void;
   onClose: () => void;
@@ -210,6 +212,19 @@ function DuplicateDiffDialog({
               }
             >
               {candidatePreferred ? "Preferred" : "Higher priority"}
+            </button>
+            <button
+              type="button"
+              className="button ghost small"
+              onClick={onMarkAlternative}
+              disabled={!canWrite || busy}
+              title={
+                canWrite
+                  ? "Mark these as known alternative versions; they will be listed first in ALT and stop appearing as duplicates"
+                  : "Read-only access to songs"
+              }
+            >
+              Mark as Alternative
             </button>
             <button
               type="button"
@@ -338,10 +353,11 @@ export default function DeDupePage({
 }) {
   const { canWrite } = usePageAccess();
   const [groups, setGroups] = useState<SongDuplicateGroup[]>([]);
+  const [alternativeGroups, setAlternativeGroups] = useState<SongDuplicateGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState<{
     id: string;
-    action: "prefer" | "delete" | "different";
+    action: "prefer" | "delete" | "different" | "alternative" | "unlink";
   } | null>(null);
   const [lyricsSong, setLyricsSong] = useState<SongDuplicateCandidate | null>(null);
   const [editingSongId, setEditingSongId] = useState<string | null>(null);
@@ -354,8 +370,12 @@ export default function DeDupePage({
   async function loadDuplicates() {
     setLoading(true);
     try {
-      const result = await api.songDuplicates();
-      setGroups(result.groups);
+      const [duplicates, alternatives] = await Promise.all([
+        api.songDuplicates(),
+        api.songAlternativeGroups(),
+      ]);
+      setGroups(duplicates.groups);
+      setAlternativeGroups(alternatives.groups);
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not scan for duplicates", "error");
     } finally {
@@ -414,6 +434,64 @@ export default function DeDupePage({
     }
   }
 
+  async function markAlternative(
+    first: SongDuplicateCandidate,
+    second: SongDuplicateCandidate,
+  ): Promise<boolean> {
+    if (
+      !canWrite ||
+      !window.confirm(
+        `Mark “${first.title}” and “${second.title}” as alternative versions? They will be listed first in ALT and stop appearing as duplicates.`,
+      )
+    ) {
+      return false;
+    }
+    setWorking({ id: second.id, action: "alternative" });
+    try {
+      await api.markSongsAlternative(first.id, second.id);
+      notify(`Marked “${first.title}” and “${second.title}” as alternative versions`);
+      await loadDuplicates();
+      return true;
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not mark the songs as alternatives",
+        "error",
+      );
+      return false;
+    } finally {
+      setWorking(null);
+    }
+  }
+
+  async function unmarkAlternative(
+    first: SongDuplicateCandidate,
+    second: SongDuplicateCandidate,
+  ): Promise<boolean> {
+    if (
+      !canWrite ||
+      !window.confirm(
+        `Remove the alternative link between “${first.title}” and “${second.title}”?`,
+      )
+    ) {
+      return false;
+    }
+    setWorking({ id: second.id, action: "unlink" });
+    try {
+      await api.unmarkSongsAlternative(first.id, second.id);
+      notify(`Removed the alternative link between “${first.title}” and “${second.title}”`);
+      await loadDuplicates();
+      return true;
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not remove the alternative link",
+        "error",
+      );
+      return false;
+    } finally {
+      setWorking(null);
+    }
+  }
+
   async function remove(song: SongDuplicateCandidate) {
     if (
       !canWrite ||
@@ -441,6 +519,11 @@ export default function DeDupePage({
   async function markDifferentFromDialog() {
     if (!comparison) return;
     if (await markDifferent(comparison.reference, comparison.candidate)) setComparison(null);
+  }
+
+  async function markAlternativeFromDialog() {
+    if (!comparison) return;
+    if (await markAlternative(comparison.reference, comparison.candidate)) setComparison(null);
   }
 
   return (
@@ -494,6 +577,8 @@ export default function DeDupePage({
                     const deleting = working?.id === song.id && working.action === "delete";
                     const markingDifferent =
                       working?.id === song.id && working.action === "different";
+                    const markingAlternative =
+                      working?.id === song.id && working.action === "alternative";
                     const comparison =
                       song.id === reference.id ? null : compareSongs(reference, song);
                     return (
@@ -595,6 +680,21 @@ export default function DeDupePage({
                             <button
                               type="button"
                               className="button ghost small"
+                              onClick={() => void markAlternative(reference, song)}
+                              disabled={!canWrite || working !== null}
+                              title={
+                                canWrite
+                                  ? "Mark these as known alternative versions; they will be listed first in ALT and stop appearing as duplicates"
+                                  : "Read-only access to songs"
+                              }
+                            >
+                              {markingAlternative ? "Saving…" : "Mark as Alternative"}
+                            </button>
+                          )}
+                          {song.id !== reference.id && (
+                            <button
+                              type="button"
+                              className="button ghost small"
                               onClick={() => void markDifferent(reference, song)}
                               disabled={!canWrite || working !== null}
                               title={
@@ -630,6 +730,118 @@ export default function DeDupePage({
         </div>
       </section>
 
+      <section className="panel dedupe-panel alt-versions-panel">
+        <div className="dedupe-heading">
+          <div>
+            <h2>Alternative song versions</h2>
+            <p className="muted">
+              Known valid variations of the same song. These are listed first in ALT and are
+              excluded from duplicate suggestions.
+            </p>
+          </div>
+        </div>
+        {!alternativeGroups.length && (
+          <div className="dedupe-empty">
+            <strong>No alternative versions marked</strong>
+            <p className="muted">
+              Use <strong>Mark as Alternative</strong> when comparing duplicate songs to add a
+              valid variation.
+            </p>
+          </div>
+        )}
+        <div className="dedupe-groups">
+          {alternativeGroups.map((group) => {
+            const reference = group.songs[0];
+            return (
+              <article className="dedupe-group alt-version-group" key={group.id}>
+                <header className="dedupe-group-heading">
+                  <div>
+                    <h3>
+                      {group.songs.length} known alternative version
+                      {group.songs.length === 1 ? "" : "s"}
+                    </h3>
+                    <p className="dedupe-reasons">{group.reasons.join(" · ")}</p>
+                  </div>
+                </header>
+                <div className="dedupe-songs">
+                  {group.songs.map((song) => {
+                    const preferred = song.priority > 0;
+                    const unlinking = working?.id === song.id && working.action === "unlink";
+                    const markingDifferent =
+                      working?.id === song.id && working.action === "different";
+                    return (
+                      <div
+                        className={`dedupe-song ${preferred ? "is-preferred" : ""}`}
+                        key={song.id}
+                      >
+                        <div className="dedupe-song-main">
+                          <div className="dedupe-song-title">
+                            <strong>{song.title}</strong>
+                            {preferred && <span className="badge preferred">Preferred</span>}
+                            <span className="badge known">Alternative</span>
+                          </div>
+                          <span className="muted">{songMeta(song) || "No song details"}</span>
+                          {song.alternateTitles && (
+                            <span className="alt-alias">
+                              Also known as: {song.alternateTitles}
+                            </span>
+                          )}
+                        </div>
+                        <div className="dedupe-song-actions">
+                          <button
+                            type="button"
+                            className="button ghost small"
+                            onClick={() => setEditingSongId(song.id)}
+                            disabled={!canWrite || working !== null}
+                            title={
+                              canWrite
+                                ? `Edit “${song.title}” metadata and lyrics`
+                                : "Read-only access to songs"
+                            }
+                          >
+                            Edit
+                          </button>
+                          {song.id !== reference.id && (
+                            <button
+                              type="button"
+                              className="button ghost small"
+                              onClick={() => void unmarkAlternative(reference, song)}
+                              disabled={!canWrite || working !== null}
+                              title={
+                                canWrite
+                                  ? "Remove this known alternative link"
+                                  : "Read-only access to songs"
+                              }
+                            >
+                              {unlinking ? "Removing…" : "Unlink"}
+                            </button>
+                          )}
+                          {song.id !== reference.id && (
+                            <button
+                              type="button"
+                              className="button ghost small"
+                              onClick={() => void markDifferent(reference, song)}
+                              disabled={!canWrite || working !== null}
+                              title={
+                                canWrite
+                                  ? "Mark these as different songs instead of alternatives"
+                                  : "Read-only access to songs"
+                              }
+                            >
+                              {markingDifferent ? "Saving…" : "Mark as Different"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
       <SongLyricsDialog song={lyricsSong} onClose={() => setLyricsSong(null)} />
       {comparison && (
         <DuplicateDiffDialog
@@ -639,6 +851,7 @@ export default function DeDupePage({
           busy={working !== null}
           onPrefer={() => void preferFromDialog()}
           onMarkDifferent={() => void markDifferentFromDialog()}
+          onMarkAlternative={() => void markAlternativeFromDialog()}
           onEditReference={() => {
             setComparison(null);
             setEditingSongId(comparison.reference.id);

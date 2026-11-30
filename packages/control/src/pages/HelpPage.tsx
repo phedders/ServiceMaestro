@@ -436,8 +436,9 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 <code>&lt;CHORUS&gt;</code> placeholder.
               </li>
               <li>
-                Song items have an <strong>ALT</strong> button for locally stored versions with similar
-                titles. Compare metadata and lyric differences before switching versions.
+                Song items have an <strong>ALT</strong> button for locally stored versions with
+                similar titles. Known alternatives are listed first, followed by automatic title
+                matches. Compare metadata and lyric differences before switching versions.
               </li>
             </ul>
           </article>
@@ -759,6 +760,8 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
               <li>
                 <strong>Menu → DeDupe</strong> groups likely duplicate songs, compares metadata and
                 lyric differences, and lets you keep the preferred version before removing others.
+                Use <strong>Mark as Alternative</strong> for valid variations; they are listed first
+                in ALT and excluded from duplicate suggestions.
               </li>
             </ul>
           </article>

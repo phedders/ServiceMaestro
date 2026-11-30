@@ -94,6 +94,16 @@ db.exec(`
     updated_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS song_alternative_links (
+    song_id TEXT NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+    alternative_id TEXT NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (song_id, alternative_id),
+    CHECK (song_id <> alternative_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_song_alternative_links_alt
+    ON song_alternative_links(alternative_id);
+
   CREATE TABLE IF NOT EXISTS setlists (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,

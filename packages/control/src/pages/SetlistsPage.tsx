@@ -1341,6 +1341,14 @@ function ItemRow({
                       <div className="alt-card-heading">
                         <div>
                           <strong>{alternative.title}</strong>
+                          {alternative.known && (
+                            <span
+                              className="badge known"
+                              title="Marked as a known valid alternative version"
+                            >
+                              Known alternative
+                            </span>
+                          )}
                           <span className="muted">
                             {alternative.author || "Unknown author"}
                             {alternative.ccli ? ` · CCLI ${alternative.ccli}` : ""}

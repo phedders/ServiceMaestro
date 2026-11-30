@@ -343,6 +343,8 @@ export const api = {
       `/api/songs/${id}/alternatives${q ? `?q=${encodeURIComponent(q)}` : ""}`,
     ),
   songDuplicates: () => request<{ groups: SongDuplicateGroup[] }>("/api/songs/duplicates"),
+  songAlternativeGroups: () =>
+    request<{ groups: SongDuplicateGroup[] }>("/api/songs/alternative-groups"),
   setSongPriority: (id: string, priority: number) =>
     request<{ song: Song }>(`/api/songs/${id}/priority`, {
       method: "PATCH",
@@ -350,6 +352,16 @@ export const api = {
     }),
   markSongsDifferent: (firstId: string, secondId: string) =>
     request<{ songs: Song[] }>("/api/songs/different", {
+      method: "POST",
+      body: JSON.stringify({ songIds: [firstId, secondId] }),
+    }),
+  markSongsAlternative: (firstId: string, secondId: string) =>
+    request<{ songs: Song[] }>("/api/songs/alternative", {
+      method: "POST",
+      body: JSON.stringify({ songIds: [firstId, secondId] }),
+    }),
+  unmarkSongsAlternative: (firstId: string, secondId: string) =>
+    request<{ songs: Song[] }>("/api/songs/alternative/remove", {
       method: "POST",
       body: JSON.stringify({ songIds: [firstId, secondId] }),
     }),

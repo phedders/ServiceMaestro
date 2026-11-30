@@ -71,6 +71,7 @@ const songFileSchema = z.object({
   approvedAt: z.string().nullable().optional(),
   priority: z.number().int().min(0).max(10).optional(),
   differentFromIds: z.array(z.string()).optional(),
+  alternativeIds: z.array(z.string()).optional(),
   verseOrders: z.array(z.object({ name: z.string(), order: z.string() })).optional(),
   archivedAt: z.string().nullable().optional(),
   createdAt: z.string().optional(),
@@ -221,6 +222,13 @@ function songJson(id: string): string | null {
       .prepare("SELECT name, order_text FROM song_verse_orders WHERE song_id = ? ORDER BY name COLLATE NOCASE")
       .all(id) as Array<{ name: string; order_text: string }>
   ).map((entry) => ({ name: entry.name, order: entry.order_text }));
+  const alternativeIds = (
+    db
+      .prepare(
+        "SELECT alternative_id FROM song_alternative_links WHERE song_id = ? ORDER BY created_at, alternative_id",
+      )
+      .all(id) as Array<{ alternative_id: string }>
+  ).map((entry) => entry.alternative_id);
   return JSON.stringify(
     {
       schemaVersion: 2,
@@ -250,6 +258,7 @@ function songJson(id: string): string | null {
           return [];
         }
       })(),
+      alternativeIds,
       verseOrders,
       archivedAt: row.archived_at ?? null,
       createdAt: row.created_at,
@@ -487,6 +496,24 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
           song.updatedAt ?? new Date().toISOString(),
         );
       }
+      const linkNow = song.updatedAt ?? new Date().toISOString();
+      db.transaction(() => {
+        db.prepare(
+          "DELETE FROM song_alternative_links WHERE song_id = ? OR alternative_id = ?",
+        ).run(song.id, song.id);
+        const insert = db.prepare(
+          `INSERT OR IGNORE INTO song_alternative_links
+             (song_id, alternative_id, created_at)
+           VALUES (?, ?, ?)`,
+        );
+        const exists = db.prepare("SELECT 1 FROM songs WHERE id = ?");
+        for (const alternativeId of song.alternativeIds ?? []) {
+          if (!alternativeId || alternativeId === song.id) continue;
+          if (!exists.get(alternativeId)) continue;
+          insert.run(song.id, alternativeId, linkNow);
+          insert.run(alternativeId, song.id, linkNow);
+        }
+      })();
       for (const verseOrder of song.verseOrders ?? []) {
         db.prepare(
           `INSERT INTO song_verse_orders (id, song_id, name, order_text, created_at, updated_at)

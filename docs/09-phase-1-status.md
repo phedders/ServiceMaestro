@@ -22,7 +22,7 @@ SM_ADMIN_PASSWORD='change-me' npm start
 | Auth | Local users, scrypt hashes, DB-backed sessions, HTTP-only cookie, roles (`admin`, `editor`, `operator`, `musician`, `viewer`) |
 | Audit log | Persistent SQLite activity log for logins, content changes, live commands, exports and account actions; admin filters, CSV export and local configurable retention (default keep forever) |
 | Permissions | Admin-controlled per-module read and write permissions plus a separate song-approval permission; read access hides modules and pages, write access enables changes and live operation only where read access exists, and only approvers can tick a song's Approved field; Reports is a read-only module; the server enforces both read, write and song approval |
-| Songs | Create/edit/list/delete; title, alternative titles, author, key, CCLI, copyright, Approved/Approved by metadata, lyrics with inline `[C]` chords and `[Verse 1]` labels; optional inline Markdown styling; multiple saved verse orders; add to current setlist or live session; expandable set-list history including archived lists |
+| Songs | Create/edit/list/delete; title, alternative titles, author, key, CCLI, copyright, Approved/Approved by metadata, lyrics with inline `[C]` chords and `[Verse 1]` labels; optional inline Markdown styling; multiple saved verse orders; add to current setlist or live session; expandable set-list history including archived lists; known alternative versions are stored as song links, listed first in ALT and excluded from duplicate suggestions |
 | Library import | Folder scan for OpenLP XML, ChordPro and plain text; preview + warnings; duplicate CCLI/title review with skip/replace/duplicate (editable title and alternative titles); OpenLP `verseOrder` and ChordPro comment sections honoured; legal footers/bar markers removed. OpenLP `songs.sqlite` upload or remote-URL download with source-based matching, new/changed review and duplicate-free re-sync; songs keep a visible **source** and source reference, with an optional fixed **Approved by** string for applied songs |
 | Bible | Schema detection for MyBible `book`/`verse`, BibleDb `books`/`verses` and JSON; sanitised verses; translation/book/chapter/from-to UI; **Add to current setlist** and **Add to live page queue** |
 | Scores/tabs | Per-song asset upload (PDF, ChordPro, lyrics, image); authenticated file route; standalone `/musicians` page with Live views buttons, service list or song search/dropdown, lyrics, notes and PDF.js viewer (page nav, zoom, fit-to-width) |
@@ -51,6 +51,8 @@ SM_ADMIN_PASSWORD='change-me' npm start
 ```
 POST /api/auth/login | logout          GET  /api/auth/me
 GET/POST/PATCH/DELETE /api/songs…
+POST /api/songs/alternative | /alternative/remove
+GET  /api/songs/alternative-groups    GET /api/songs/:id/alternatives
 GET/POST/PATCH/DELETE /api/setlists…  POST /api/setlists/:id/items
 POST /api/setlists/:id/items/:itemId/save-to-inventory
 POST /api/setlists/:id/reorder       GET /api/setlists/:id/revisions

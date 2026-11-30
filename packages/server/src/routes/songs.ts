@@ -7,6 +7,7 @@ import {
   simplifySongPageIds,
   songBulkDeleteSchema,
   songDifferentSchema,
+  songAlternativeSchema,
   songFullscreenPreviewSchema,
   songApprovalSchema,
   songInputSchema,
@@ -31,6 +32,14 @@ import { parseChordPro } from "../importers/index.js";
 import { getAppSettings } from "../settings.js";
 import { parsePageOverrides } from "../page-overrides.js";
 import { findDuplicateGroups, findSongAlternatives } from "../song-matching.js";
+import {
+  findAlternativeGroups,
+  listAlternativeIds,
+  listAlternativePairs,
+  markSongsAlternative,
+  removeAlternativePair,
+  unmarkSongsAlternative,
+} from "../song-alternatives.js";
 import { createSongPreview } from "../song-preview.js";
 import { songHistory } from "../reports.js";
 
@@ -237,7 +246,15 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
     const songs = db
       .prepare("SELECT * FROM songs WHERE archived_at IS NULL")
       .all() as SongRow[];
-    return { alternatives: findSongAlternatives(current, songs, query) };
+    return {
+      alternatives: findSongAlternatives(
+        current,
+        songs,
+        query,
+        12,
+        listAlternativeIds(id),
+      ),
+    };
   });
 
   app.get("/api/songs/page-names", { preHandler: requireAuth }, async () => {
@@ -303,7 +320,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
     const rows = db
       .prepare("SELECT * FROM songs WHERE archived_at IS NULL")
       .all() as SongRow[];
-    return { groups: findDuplicateGroups(rows) };
+    return { groups: findDuplicateGroups(rows, listAlternativePairs()) };
   });
 
   app.patch(
@@ -355,6 +372,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         "UPDATE songs SET different_from_ids = ?, updated_at = ? WHERE id = ?",
       );
       db.transaction(() => {
+        removeAlternativePair(firstId, secondId);
         update.run(JSON.stringify([...firstDifferent]), now, firstId);
         update.run(JSON.stringify([...secondDifferent]), now, secondId);
       })();
@@ -364,6 +382,90 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         ),
         saveSongToGit(secondId).catch((error) =>
           request.log.warn({ err: error }, "git song difference save failed"),
+        ),
+      ]);
+      return {
+        songs: [
+          mapSong(db.prepare("SELECT * FROM songs WHERE id = ?").get(firstId) as SongRow),
+          mapSong(db.prepare("SELECT * FROM songs WHERE id = ?").get(secondId) as SongRow),
+        ],
+      };
+    },
+  );
+
+  app.get(
+    "/api/songs/alternative-groups",
+    { preHandler: requireAuth },
+    async () => ({ groups: findAlternativeGroups() }),
+  );
+
+  app.post(
+    "/api/songs/alternative",
+    { preHandler: [requireAuth, requirePermission("songs")] },
+    async (request, reply) => {
+      const parsed = songAlternativeSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send({ error: "Invalid song pair", issues: parsed.error.issues });
+      }
+      const [firstId, secondId] = parsed.data.songIds;
+      if (firstId === secondId) {
+        return reply.code(400).send({ error: "Choose two different songs" });
+      }
+      const first = db.prepare("SELECT * FROM songs WHERE id = ?").get(firstId) as
+        | SongRow
+        | undefined;
+      const second = db.prepare("SELECT * FROM songs WHERE id = ?").get(secondId) as
+        | SongRow
+        | undefined;
+      if (!first || !second) return reply.code(404).send({ error: "Song not found" });
+      markSongsAlternative(firstId, secondId);
+      await Promise.all([
+        saveSongToGit(firstId).catch((error) =>
+          request.log.warn({ err: error }, "git song alternative save failed"),
+        ),
+        saveSongToGit(secondId).catch((error) =>
+          request.log.warn({ err: error }, "git song alternative save failed"),
+        ),
+      ]);
+      return {
+        songs: [
+          mapSong(db.prepare("SELECT * FROM songs WHERE id = ?").get(firstId) as SongRow),
+          mapSong(db.prepare("SELECT * FROM songs WHERE id = ?").get(secondId) as SongRow),
+        ],
+      };
+    },
+  );
+
+  app.post(
+    "/api/songs/alternative/remove",
+    { preHandler: [requireAuth, requirePermission("songs")] },
+    async (request, reply) => {
+      const parsed = songAlternativeSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send({ error: "Invalid song pair", issues: parsed.error.issues });
+      }
+      const [firstId, secondId] = parsed.data.songIds;
+      if (firstId === secondId) {
+        return reply.code(400).send({ error: "Choose two different songs" });
+      }
+      const first = db.prepare("SELECT * FROM songs WHERE id = ?").get(firstId) as
+        | SongRow
+        | undefined;
+      const second = db.prepare("SELECT * FROM songs WHERE id = ?").get(secondId) as
+        | SongRow
+        | undefined;
+      if (!first || !second) return reply.code(404).send({ error: "Song not found" });
+      unmarkSongsAlternative(firstId, secondId);
+      await Promise.all([
+        saveSongToGit(firstId).catch((error) =>
+          request.log.warn({ err: error }, "git song alternative save failed"),
+        ),
+        saveSongToGit(secondId).catch((error) =>
+          request.log.warn({ err: error }, "git song alternative save failed"),
         ),
       ]);
       return {

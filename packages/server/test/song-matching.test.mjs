@@ -61,6 +61,37 @@ test("alternatives exclude the current song and include full lyrics", () => {
   assert.match(alternatives[0].lyrics, /Other lyric/);
 });
 
+test("known alternatives are listed first and marked as known", () => {
+  const current = song("current", "Amazing Grace");
+  const songs = [
+    current,
+    song("known", "Completely Different Name", null, "[Verse 1]\nKnown variation"),
+    song("automatic", "Amazing Grace (My Chains Are Gone)"),
+  ];
+  const alternatives = findSongAlternatives(current, songs, null, 12, ["known"]);
+  assert.equal(alternatives[0].id, "known");
+  assert.equal(alternatives[0].known, true);
+  assert.equal(alternatives[1].id, "automatic");
+  assert.equal(alternatives[1].known, false);
+});
+
+test("alternatives exclude songs marked as different", () => {
+  const current = {
+    ...song("current", "Amazing Grace"),
+    different_from_ids: JSON.stringify(["different"]),
+  };
+  const songs = [
+    current,
+    song("different", "Amazing Grace (My Chains Are Gone)"),
+    song("available", "Amazing Grace (Extended)"),
+  ];
+  const alternatives = findSongAlternatives(current, songs);
+  assert.deepEqual(
+    alternatives.map((alternative) => alternative.id),
+    ["available"],
+  );
+});
+
 test("groups duplicate songs by similar titles, CCLI and identical lyrics", () => {
   const songs = [
     song("plain", "Amazing Grace"),
@@ -110,6 +141,18 @@ test("does not group songs marked as different", () => {
     },
   ];
   assert.equal(findDuplicateGroups(songs).length, 0);
+});
+
+test("does not group known alternative versions as duplicates", () => {
+  const songs = [
+    { ...song("first", "Amazing Grace"), ccli: "12345" },
+    { ...song("second", "Amazing Grace"), ccli: "12345" },
+  ];
+  assert.equal(findDuplicateGroups(songs).length, 1);
+  assert.equal(
+    findDuplicateGroups(songs, [["first", "second"]]).length,
+    0,
+  );
 });
 
 test("preferred songs rank ahead of otherwise identical matches", () => {

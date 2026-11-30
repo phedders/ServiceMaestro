@@ -1009,6 +1009,11 @@ img.brand-mark.large {
   color: #c4b5fd;
 }
 
+.badge.known {
+  background: rgba(45, 212, 191, 0.16);
+  color: #5eead4;
+}
+
 input,
 select,
 textarea {
@@ -7490,6 +7495,15 @@ body.resizing-live-queue {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: rgba(2, 6, 12, 0.22);
+}
+
+.alt-version-group {
+  border-color: rgba(45, 212, 191, 0.28);
+  background: rgba(45, 212, 191, 0.04);
+}
+
+.alt-versions-panel .dedupe-reasons {
+  color: #5eead4;
 }
 
 .dedupe-group-heading {
