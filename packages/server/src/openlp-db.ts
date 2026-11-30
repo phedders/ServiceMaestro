@@ -63,32 +63,6 @@ interface Section {
   text: string;
 }
 
-const SECTION_NAMES: Record<string, string> = {
-  v: "Verse",
-  c: "Chorus",
-  b: "Bridge",
-  o: "Outro",
-  e: "Ending",
-  p: "Pre-Chorus",
-  i: "Intro",
-  m: "Musical",
-  t: "Tag",
-  r: "Refrain",
-};
-
-const TOKEN_PREFIX: Record<string, string> = {
-  v: "V",
-  c: "C",
-  b: "B",
-  o: "O",
-  e: "E",
-  p: "PC",
-  i: "I",
-  m: "M",
-  t: "T",
-  r: "R",
-};
-
 function decodeXml(value: string): string {
   return value
     .replace(/&lt;/g, "<")
@@ -119,11 +93,6 @@ function attribute(attributes: string, name: string): string {
   return match?.[1] ?? "";
 }
 
-function sectionLabel(type: string, label: string): string {
-  const base = SECTION_NAMES[type] ?? (type ? type.toUpperCase() : "Section");
-  return label.trim() ? `${base} ${label.trim()}` : base;
-}
-
 function parseLyrics(xml: string): Section[] {
   const sections: Section[] = [];
   const pattern = /<verse\b([^>]*)>([\s\S]*?)<\/verse>/gi;
@@ -142,9 +111,13 @@ function parseLyrics(xml: string): Section[] {
         );
     const text = normaliseLines(raw);
     if (!text) continue;
+    const key = `${type}${label}`;
     sections.push({
-      key: `${type}${label}`,
-      label: sectionLabel(type, label),
+      key,
+      // OpenLP stores the type and label separately. Keep the page name as the
+      // concatenated key (for example v1, c1, b) so the lyrics and verse_order
+      // use exactly the same tokens.
+      label: key,
       text,
     });
   }
@@ -153,17 +126,14 @@ function parseLyrics(xml: string): Section[] {
 
 function mapVerseOrder(order: string | null, sections: Section[]): string | null {
   if (!order?.trim()) return null;
-  const available = new Set(sections.map((section) => section.key));
+  const byKey = new Map(
+    sections.map((section) => [section.key.toLowerCase(), section.key]),
+  );
   const tokens = order
     .trim()
     .split(/\s+/)
-    .filter((token) => available.has(token.toLowerCase()))
-    .map((token) => {
-      const match = token.match(/^([a-z]+)(\d*)$/i);
-      if (!match) return token.toUpperCase();
-      const prefix = TOKEN_PREFIX[match[1].toLowerCase()] ?? match[1].toUpperCase();
-      return `${prefix}${match[2] ?? ""}`;
-    });
+    .map((token) => byKey.get(token.toLowerCase()))
+    .filter((token): token is string => Boolean(token));
   return formatVerseOrder(tokens);
 }
 

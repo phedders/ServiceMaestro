@@ -526,7 +526,9 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 there instead; <strong>Download &amp; sync now</strong> applies changes immediately,
                 while <strong>Download from URL</strong> in Songs opens the review first. Add a
                 username/password, or paste a URL containing them, in Settings; credentials are
-                stored locally and removed from the shared URL. An optional
+                stored locally and removed from the shared URL. OpenLP verse labels are kept as the
+                combined type and label (for example <code>v1</code>, <code>c1</code>) so the lyrics
+                and imported verse order match. An optional
                 <strong> Set approved by</strong> value marks every applied song with that approver
                 string and the current time.
               </li>
