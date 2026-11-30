@@ -42,6 +42,7 @@ import PresentationsPage from "./pages/PresentationsPage";
 import OutputsPage from "./pages/OutputsPage";
 import MqttPage from "./pages/MqttPage";
 import ArchivesPage from "./pages/ArchivesPage";
+import ReportsPage from "./pages/ReportsPage";
 
 const TarpPage = lazy(() => import("./pages/TarpPage"));
 import {
@@ -61,6 +62,7 @@ type Page =
   | "images"
   | "tarp"
   | "bible"
+  | "reports"
   | "churchsuite"
   | "settings"
   | "outputs"
@@ -90,6 +92,7 @@ const PAGE_MODULE: Partial<Record<Page, PermissionModule>> = {
   images: "images",
   tarp: "tarp",
   bible: "bible",
+  reports: "reports",
   churchsuite: "churchsuite",
   settings: "settings",
   outputs: "settings",
@@ -690,6 +693,8 @@ export default function App() {
         return "Tarp";
       case "bible":
         return "Bible";
+      case "reports":
+        return "Reports";
       case "churchsuite":
         return "ChurchSuite";
       case "settings":
@@ -726,7 +731,9 @@ export default function App() {
     user.role === "admin" ||
     user.readPermissions?.[module] === true;
   const canReadPage = canReadModule(pageModule);
+  const pageIsReadOnly = page === "reports";
   const canWritePage =
+    pageIsReadOnly ||
     !pageModule ||
     !user ||
     user.role === "admin" ||
@@ -746,6 +753,7 @@ export default function App() {
     "songs",
     "images",
     "bible",
+    "reports",
     "churchsuite",
     "backgrounds",
     "stingers",
@@ -1051,6 +1059,12 @@ export default function App() {
         title: "Look up a Bible passage to display or add to a set list",
       },
       {
+        page: "reports",
+        icon: "▦",
+        label: "Reports",
+        title: "Analyse song usage across set lists, including archived lists",
+      },
+      {
         page: "help",
         icon: "?",
         label: "Help",
@@ -1294,6 +1308,15 @@ export default function App() {
             title="Look up a Bible passage to display or add to a set list"
           >
             <span className="nav-icon">✝</span> Bible
+          </button>
+          )}
+          {canReadModule("reports") && (
+          <button
+            className={`nav-primary nav-reports ${page === "reports" ? "active" : ""}`}
+            onClick={() => setPage("reports")}
+            title="Analyse song usage across set lists, including archived lists"
+          >
+            <span className="nav-icon">▦</span> Reports
           </button>
           )}
           {churchSuiteAvailable && (
@@ -1600,6 +1623,7 @@ export default function App() {
               notify={notify}
             />
           )}
+          {page === "reports" && <ReportsPage />}
           {page === "churchsuite" && churchSuiteAvailable && (
             <ChurchsuitePage notify={notify} onOpenSetlists={() => setPage("setlists")} />
           )}

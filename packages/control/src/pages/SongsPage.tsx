@@ -13,6 +13,7 @@ import type {
   Song,
   SongAsset,
   OpenLpScan,
+  SongHistory,
   SongImportDecision,
   SongImportReport,
   SongImportScan,
@@ -20,6 +21,7 @@ import type {
 } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
+import { ArchiveDeleteDialog } from "../components/ArchiveDeleteDialog";
 import { ChordProUpdateDialog } from "../components/ChordProUpdateDialog";
 import { PageContentEditor } from "../components/PageContentEditor";
 import { SaveButton } from "../components/SaveButton";
@@ -117,6 +119,10 @@ export default function SongsPage({
   const [form, setForm] = useState({ ...EMPTY });
   const [saving, setSaving] = useState(false);
   const [approvalSaving, setApprovalSaving] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [history, setHistory] = useState<SongHistory | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [siteProvider, setSiteProvider] = useState<SiteScraperProviderSummary | null>(null);
   const [siteUpdatingId, setSiteUpdatingId] = useState<string | null>(null);
   const [fixingPageNameId, setFixingPageNameId] = useState<string | null>(null);
@@ -695,6 +701,33 @@ export default function SongsPage({
     }
   }
 
+  useEffect(() => {
+    setHistoryOpen(false);
+    setHistory(null);
+  }, [selectedId]);
+
+  async function toggleSetlistHistory() {
+    if (!selectedId) return;
+    if (historyOpen) {
+      setHistoryOpen(false);
+      return;
+    }
+    setHistoryOpen(true);
+    if (history) return;
+    setHistoryLoading(true);
+    try {
+      const result = await api.songHistory(selectedId);
+      setHistory(result.history);
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not load set-list history",
+        "error",
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
   async function toggleApproval(approved: boolean) {
     if (!selectedSong || !canApproveSongs) return;
     setApprovalSaving(true);
@@ -719,23 +752,27 @@ export default function SongsPage({
   }
 
   async function remove() {
-    if (!selectedId || !confirm("Delete this song?")) return;
+    if (!selectedId) return;
+    setSaving(true);
     try {
       await api.deleteSong(selectedId);
+      setDeleteDialogOpen(false);
       newSong();
       await load();
       notify("Song deleted");
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not delete song", "error");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function archiveSong() {
     if (!selectedId || !selectedSong) return;
-    if (!confirm(`Archive “${selectedSong.title}”? You can restore it from Archives.`)) return;
     setSaving(true);
     try {
       await api.archiveSong(selectedId);
+      setDeleteDialogOpen(false);
       newSong();
       await load();
       notify("Song archived");
@@ -1080,6 +1117,63 @@ export default function SongsPage({
             </label>
           </section>
         )}
+        {selectedSong && (
+          <section className="panel song-history-panel">
+            <div className="panel-heading">
+              <div>
+                <strong>Set list history</strong>
+                <span className="muted">
+                  Dates where this song was used, including archived set lists.
+                </span>
+              </div>
+              <button
+                className="button ghost small"
+                onClick={() => void toggleSetlistHistory()}
+                disabled={historyLoading}
+                title="Show or hide the set lists that contain this song"
+              >
+                {historyLoading
+                  ? "Loading…"
+                  : historyOpen
+                    ? "Hide setlist history"
+                    : "Show setlist history"}
+              </button>
+            </div>
+            {historyOpen &&
+              (historyLoading ? (
+                <p className="muted">Loading set-list history…</p>
+              ) : history?.entries.length ? (
+                <div className="song-history-table-wrap">
+                  <table className="song-history-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Set list</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.entries.map((entry) => (
+                        <tr key={entry.setlistId}>
+                          <td>{entry.serviceDate}</td>
+                          <td>{entry.setlistName}</td>
+                          <td>
+                            {entry.archived ? (
+                              <span className="badge archived">Archived</span>
+                            ) : (
+                              <span className="badge">Current</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="muted">This song has not been used in any set list yet.</p>
+              ))}
+          </section>
+        )}
       <ReadOnlyFieldset className="panel editor-panel">
         <div className="panel-heading">
           <h2>{selectedId ? "Edit song" : "New song"}</h2>
@@ -1115,8 +1209,8 @@ export default function SongsPage({
             {selectedId && (
               <button
                 className="button ghost danger-text"
-                onClick={remove}
-                title="Delete this song from the shared song library"
+                onClick={() => setDeleteDialogOpen(true)}
+                title="Delete or archive this song"
               >
                 Delete
               </button>
@@ -1969,6 +2063,16 @@ export default function SongsPage({
       {songSelectEnabled && (
         <SiteSongDownloadPanel notify={notify} onImported={(song) => void handleImportedSong(song)} />
       )}
+
+      <ArchiveDeleteDialog
+        open={deleteDialogOpen}
+        name={selectedSong?.title ?? form.title}
+        kind="song"
+        busy={saving}
+        onArchive={archiveSong}
+        onDelete={remove}
+        onClose={() => setDeleteDialogOpen(false)}
+      />
 
       {fullscreenPreview && (
         <SongFullscreenPreview

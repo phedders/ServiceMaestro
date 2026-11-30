@@ -50,6 +50,7 @@ import type {
   PresentationsConfig,
   PresentationsConfigInput,
   PublicUser,
+  ReportExportFormat,
   Role,
   SetlistDetail,
   SetlistImportPreview,
@@ -65,6 +66,7 @@ import type {
   SongAlternative,
   SongDuplicateGroup,
   SongAsset,
+  SongHistory,
   SongImportReport,
   SongImportScan,
   SongFullscreenPreviewInput,
@@ -73,6 +75,7 @@ import type {
   SongPageIdFixScan,
   SongSelectWatchReport,
   SongSelectWatchStatus,
+  SongUsageReport,
   SongVerseOrder,
   SystemInfo,
   TarpPage,
@@ -331,6 +334,8 @@ export const api = {
     return request<{ songs: Song[] }>(`/api/songs${params.size ? `?${params}` : ""}`);
   },
   song: (id: string) => request<{ song: Song }>(`/api/songs/${id}`),
+  songHistory: (id: string) =>
+    request<{ history: SongHistory }>(`/api/songs/${id}/history`),
   songAlternatives: (id: string, q = "") =>
     request<{ alternatives: SongAlternative[] }>(
       `/api/songs/${id}/alternatives${q ? `?q=${encodeURIComponent(q)}` : ""}`,
@@ -1052,6 +1057,14 @@ export const api = {
       body: JSON.stringify({ pageIds }),
     }),
   displayViews: () => request<{ views: DisplayViewLink[] }>("/api/display/views"),
+  songUsageReport: (from: string, to: string) =>
+    request<SongUsageReport>(
+      `/api/reports/song-usage?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    ),
+  reportExportUrl: (from: string, to: string, format: ReportExportFormat) =>
+    `/api/reports/song-usage/export?from=${encodeURIComponent(from)}&to=${encodeURIComponent(
+      to,
+    )}&format=${format}`,
   outputs: () => request<{ outputs: DisplayOutputEntry[] }>("/api/outputs"),
   createOutput: (output: DisplayOutput, scope: DisplayOutputScope) =>
     request<{ output: DisplayOutputEntry; outputs: DisplayOutputEntry[] }>("/api/outputs", {

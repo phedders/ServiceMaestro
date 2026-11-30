@@ -37,6 +37,7 @@ import {
 import { useAdapters } from "../adapters";
 import { api, ApiError, type SetlistSheetFormat } from "../api";
 import { BibleLayoutButtons } from "../components/BibleLayoutButtons";
+import { ArchiveDeleteDialog } from "../components/ArchiveDeleteDialog";
 import { ChurchSuiteSyncDialog } from "../components/ChurchSuiteSyncDialog";
 import { IsoDateInput } from "../components/IsoDateInput";
 import { LowercaseChordFixDialog } from "../components/LowercaseChordFixDialog";
@@ -1555,6 +1556,8 @@ export default function SetlistsPage({
   const [textContent, setTextContent] = useState("");
   const [textFormat, setTextFormat] = useState<TextFormat>("markdown");
   const [textAlign, setTextAlign] = useState<"left" | "center">("left");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   async function loadList(select?: string) {
     const result = await api.setlists();
@@ -1572,15 +1575,40 @@ export default function SetlistsPage({
 
   async function archiveCurrentSetlist() {
     if (!detail) return;
-    if (!confirm(`Archive “${detail.name}”? You can restore it from Archives.`)) return;
+    setDeleteBusy(true);
     try {
       await api.archiveSetlist(detail.id);
+      setDeleteDialogOpen(false);
       setDetail(null);
       setSelectedId(null);
       await loadList();
       notify("Set list archived");
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not archive set list", "error");
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
+  async function deleteCurrentSetlist() {
+    if (!detail) return;
+    setDeleteBusy(true);
+    try {
+      await api.deleteSetlist(detail.id);
+      setDeleteDialogOpen(false);
+      setDetail(null);
+      setSelectedId(null);
+      const result = await api.setlists();
+      setSetlists(result.setlists);
+      if (result.setlists[0]) {
+        setSelectedId(result.setlists[0].id);
+        await loadDetail(result.setlists[0].id);
+      }
+      notify("Set list deleted");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not delete set list", "error");
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -3464,25 +3492,16 @@ export default function SetlistsPage({
             <button
               className="button ghost"
               onClick={() => void archiveCurrentSetlist()}
+              disabled={deleteBusy}
               title="Archive this set list and remove it from the list; restore it later from Archives"
             >
               Archive set list
             </button>
             <button
               className="button danger-text"
-              onClick={async () => {
-                if (!confirm(`Delete “${detail.name}”?`)) return;
-                await api.deleteSetlist(detail.id);
-                setDetail(null);
-                setSelectedId(null);
-                const result = await api.setlists();
-                setSetlists(result.setlists);
-                if (result.setlists[0]) {
-                  setSelectedId(result.setlists[0].id);
-                  await loadDetail(result.setlists[0].id);
-                }
-              }}
-              title="Delete this set list permanently"
+              onClick={() => setDeleteDialogOpen(true)}
+              disabled={deleteBusy}
+              title="Delete or archive this set list"
             >
               Delete set list
             </button>
@@ -3491,6 +3510,16 @@ export default function SetlistsPage({
       ) : (
         <section className="panel empty-state">Create a set list to get started.</section>
       )}
+
+      <ArchiveDeleteDialog
+        open={deleteDialogOpen}
+        name={detail?.name}
+        kind="set list"
+        busy={deleteBusy}
+        onArchive={archiveCurrentSetlist}
+        onDelete={deleteCurrentSetlist}
+        onClose={() => setDeleteDialogOpen(false)}
+      />
 
       {churchsuiteSyncPreview && (
         <ChurchSuiteSyncDialog

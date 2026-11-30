@@ -32,6 +32,7 @@ import { getAppSettings } from "../settings.js";
 import { parsePageOverrides } from "../page-overrides.js";
 import { findDuplicateGroups, findSongAlternatives } from "../song-matching.js";
 import { createSongPreview } from "../song-preview.js";
+import { songHistory } from "../reports.js";
 
 interface SongRow {
   id: string;
@@ -478,6 +479,16 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
     if (!row) return reply.code(404).send({ error: "Song not found" });
     return { song: mapSong(row) };
   });
+
+  app.get(
+    "/api/songs/:id/history",
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const history = songHistory((request.params as { id: string }).id);
+      if (!history) return reply.code(404).send({ error: "Song not found" });
+      return { history };
+    },
+  );
 
   app.post(
     "/api/songs",

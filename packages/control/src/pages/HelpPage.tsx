@@ -15,6 +15,7 @@ const QUICK_LINKS = [
   { id: "quick-start", label: "Quick start" },
   { id: "live", label: "Live control" },
   { id: "setlists", label: "Set lists" },
+  { id: "reports", label: "Reports" },
   { id: "items", label: "Songs, text & images" },
   { id: "outputs", label: "Outputs / OBS" },
   { id: "tools", label: "More tools" },
@@ -776,6 +777,50 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
               <li>
                 Each user can register passkeys and save personal SongSelect, Clicker and
                 Presentation settings without changing another operator’s setup.
+              </li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section id="reports" className="panel help-section">
+        <div className="panel-heading">
+          <div>
+            <h2>Reports and history</h2>
+            <p className="muted">
+              Analyse song usage across active and archived set lists.
+            </p>
+          </div>
+        </div>
+        <div className="help-grid">
+          <article className="help-card">
+            <h3>Song usage</h3>
+            <ul className="help-list">
+              <li>
+                Open <strong>Reports</strong> and choose a from/to date range. Archived set lists are
+                included in the counts.
+              </li>
+              <li>
+                The table shows uses, distinct services, archived-service counts, first/last used
+                dates and the set-list dates for every song.
+              </li>
+              <li>
+                Export the current report as CSV, ODS, PDF, DOC or ODT. Reports is a read-only
+                module with its own permission.
+              </li>
+            </ul>
+          </article>
+          <article className="help-card">
+            <h3>Song history and deleting</h3>
+            <ul className="help-list">
+              <li>
+                In <strong>Songs</strong>, select a song and press
+                <strong> Show setlist history</strong> to expand its dates and set lists, including
+                archived lists.
+              </li>
+              <li>
+                <strong>Delete</strong> on a song or set list opens an archive-or-delete dialog.
+                <strong> Archive</strong> is highlighted as the recommended choice.
               </li>
             </ul>
           </article>

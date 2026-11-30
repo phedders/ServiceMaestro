@@ -12,6 +12,7 @@ export const MODULE_PERMISSIONS = [
   { id: "stingers", label: "Stingers", description: "Transition stinger library" },
   { id: "live", label: "Live control", description: "Control outputs, live sessions and quick text" },
   { id: "churchsuite", label: "ChurchSuite", description: "Import ChurchSuite plans as set lists" },
+  { id: "reports", label: "Reports", description: "Set-list song usage reports and exports", readOnly: true },
   { id: "settings", label: "Settings", description: "Display, fonts, Git and shared team settings" },
 ] as const;
 
@@ -36,7 +37,7 @@ export function defaultPermissionsForRole(role: Role): ModulePermissions {
   }
   if (role === "editor") {
     for (const module of ALL_MODULE_PERMISSIONS) {
-      if (module !== "settings") permissions[module] = true;
+      if (module !== "settings" && module !== "reports") permissions[module] = true;
     }
     return permissions;
   }
@@ -2423,6 +2424,54 @@ export interface OpenLpApplyReport {
   skipped: number;
   songs: Array<{ id: string; title: string; sourceRef: string }>;
   errors: string[];
+}
+
+export const REPORT_EXPORT_FORMATS = ["csv", "ods", "pdf", "doc", "odt"] as const;
+export type ReportExportFormat = (typeof REPORT_EXPORT_FORMATS)[number];
+
+export interface SongUsageDate {
+  date: string;
+  setlistId: string;
+  setlistName: string;
+  archived: boolean;
+}
+
+export interface SongUsageRow {
+  songId: string;
+  title: string;
+  author: string | null;
+  ccli: string | null;
+  uses: number;
+  services: number;
+  archivedServices: number;
+  firstUsed: string;
+  lastUsed: string;
+  dates: SongUsageDate[];
+}
+
+export interface SongUsageReport {
+  from: string;
+  to: string;
+  generatedAt: string;
+  services: number;
+  archivedServices: number;
+  songs: number;
+  totalUses: number;
+  rows: SongUsageRow[];
+}
+
+export interface SongHistoryEntry {
+  setlistId: string;
+  setlistName: string;
+  serviceDate: string;
+  archived: boolean;
+  position: number;
+}
+
+export interface SongHistory {
+  songId: string;
+  title: string;
+  entries: SongHistoryEntry[];
 }
 
 export interface BibleTranslationInfo {

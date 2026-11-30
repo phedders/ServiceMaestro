@@ -72,6 +72,7 @@ import { siteScrapingRoutes } from "./routes/site-scraping.js";
 import { outputRoutes } from "./routes/outputs.js";
 import { clickerRoutes } from "./routes/clicker.js";
 import { presentationRoutes } from "./routes/presentations.js";
+import { reportRoutes } from "./routes/reports.js";
 import { systemRoutes } from "./routes/system.js";
 import {
   configureGitAutoSync,
@@ -105,6 +106,7 @@ const READ_RULES: Array<{ prefix: string; modules: PermissionModule[] }> = [
   { prefix: "/api/archives", modules: ["songs", "setlists", "tarp"] },
   { prefix: "/api/churchsuite", modules: ["churchsuite", "setlists", "settings"] },
   { prefix: "/api/transfer", modules: ["setlists"] },
+  { prefix: "/api/reports", modules: ["reports"] },
 ];
 
 function readRuleForPath(pathname: string) {
@@ -192,6 +194,7 @@ export async function buildApp(
   await app.register(outputRoutes);
   await app.register(clickerRoutes);
   await app.register(presentationRoutes);
+  await app.register(reportRoutes);
   await app.register(systemRoutes);
 
   app.get("/", async (_request, reply) => sendHtmlFile(reply, path.join(CONTROL_DIST, "index.html")));

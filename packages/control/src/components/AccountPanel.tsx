@@ -431,7 +431,9 @@ export function AccountPanel({
           <span className="account-permission-label">Write</span>
           <div className="permission-summary">
             {MODULE_PERMISSIONS.filter(
-              (module) => module.id !== "churchsuite" || churchSuiteEnabled,
+              (module) =>
+                (module.id !== "churchsuite" || churchSuiteEnabled) &&
+                !("readOnly" in module && module.readOnly),
             ).map((module) => (
               <span
                 key={module.id}

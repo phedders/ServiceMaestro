@@ -555,15 +555,18 @@ function PermissionChecks({
         <span className="permission-row-label">Write access</span>
         <div className="permission-grid">
           {modules.map((module) => {
-            const readable = Boolean(readPermissions[module.id]);
+            const readOnly = "readOnly" in module && module.readOnly === true;
+            const readable = Boolean(readPermissions[module.id]) && !readOnly;
             return (
               <label
                 key={module.id}
                 className={`permission-check ${readable ? "" : "disabled"}`}
                 title={
-                  readable
-                    ? `Allow changes to ${module.label}: ${module.description}`
-                    : `Read access to ${module.label} is required before write access can be enabled`
+                  readOnly
+                    ? `${module.label} is a read-only module`
+                    : readable
+                      ? `Allow changes to ${module.label}: ${module.description}`
+                      : `Read access to ${module.label} is required before write access can be enabled`
                 }
               >
                 <input

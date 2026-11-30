@@ -35,13 +35,14 @@ from the display and cog icons at the far right of the menu bar.
   is only available for modules the user can read, and turning read off also turns write off.
 - Roles provide a starting point:
   - **Admin** — read and write access to all modules, user management and settings.
-  - **Editor** — read access to all modules; write access to all content modules except settings.
+  - **Editor** — read access to all modules; write access to all content modules except settings
+    and the read-only Reports module.
   - **Operator** — read access to all modules; write access to live control, set lists and images.
   - **Musician** and **Viewer** — read access to all modules and no write access.
 - Read access defaults to every module, preserving the previous behaviour where every signed-in
   user could browse every page. Administrators can hide individual modules per user.
 - Per-module permissions can override the role defaults for Songs, Set lists, Images, Tarp, Bible,
-  Live, ChurchSuite, Backgrounds, Stingers and Settings.
+  Live, ChurchSuite, Backgrounds, Stingers, Reports and Settings. Reports is read-only.
 - **Can approve songs** is a separate permission, off by default. Approvers can tick
   **Approved** on a song; the username and approval time are recorded. Administrators can always
   approve songs.
@@ -58,7 +59,27 @@ from the display and cog icons at the far right of the menu bar.
 - The activity log records sign-ins and live commands for troubleshooting. Its retention period is
   configurable.
 
-## 4. Related pages
+## 4. Reports
+
+**Reports** is a read-only module with its own permission. Choose a from/to date range and run the
+song-usage report. It includes active and archived set lists and shows:
+
+- song, author and CCLI
+- uses (every song-item occurrence)
+- distinct services
+- archived-service count
+- first and last used dates
+- the set-list dates
+
+Export the current report as **CSV**, **ODS**, **PDF**, **DOC** or **ODT**.
+
+In **Songs**, select a song and press **Show setlist history** to expand the dates and set lists
+where it appears, including archived lists.
+
+The **Delete** action on songs and set lists opens an archive-or-delete dialog. **Archive** is
+highlighted as the recommended option; permanent delete is still available.
+
+## 5. Related pages
 
 - [Tarp presentations](14-tarp.md)
 - [USB clicker remotes](17-clicker.md)
