@@ -26,12 +26,16 @@ test("skips empty titles and disabled outputs, and escapes menu titles", () => {
   const stage = outputs.find((output) => output.id === "stage");
   assert.ok(stage);
   stage.enabled = false;
+  const chords = outputs.find((output) => output.id === "chords");
+  assert.ok(chords);
+  chords.showIn.outputsMenu = false;
   const full = outputs.find((output) => output.id === "full");
   assert.ok(full);
   full.friendlyName = 'Main "screen" <big>';
   const html = outputSelectorDocument(outputs);
   assert.match(html, /Main &quot;screen&quot; &lt;big&gt;/);
   assert.doesNotMatch(html, /Stage monitor/);
+  assert.doesNotMatch(html, /Chord charts/);
   assert.doesNotMatch(html, /Main &quot;overlay&quot;/);
   assert.doesNotMatch(html, /token=/);
 });

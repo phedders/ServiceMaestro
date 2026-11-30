@@ -220,6 +220,15 @@ export default function OutputsPage({
     );
   }
 
+  function setShowIn<K extends keyof DisplayOutput["showIn"]>(
+    key: K,
+    value: DisplayOutput["showIn"][K],
+  ) {
+    setDraft((current) =>
+      current ? { ...current, showIn: { ...current.showIn, [key]: value } } : current,
+    );
+  }
+
   function setFiles<K extends keyof DisplayOutput["files"]>(
     key: K,
     value: DisplayOutput["files"][K],
@@ -340,6 +349,11 @@ export default function OutputsPage({
               label: "Song files",
               before: baselineOutput.files,
               after: draft.files,
+            },
+            {
+              label: "Show in",
+              before: baselineOutput.showIn,
+              after: draft.showIn,
             },
             {
               label: "Meta/title",
@@ -542,14 +556,50 @@ export default function OutputsPage({
                   placeholder="old names, comma separated"
                 />
               </label>
-              <label className="checkbox output-checkbox">
-                <input
-                  type="checkbox"
-                  checked={draft.enabled}
-                  onChange={(event) => setField("enabled", event.target.checked)}
-                />
-                Enabled
-              </label>
+              <div className="output-check-grid output-span-2">
+                <label className="checkbox output-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={draft.enabled}
+                    onChange={(event) => setField("enabled", event.target.checked)}
+                  />
+                  Enabled
+                </label>
+                <span className="field-label">Show in…</span>
+                <label
+                  className="checkbox output-checkbox"
+                  title="Show this output in the Live control preview switcher"
+                >
+                  <input
+                    type="checkbox"
+                    checked={draft.showIn.livePreviews}
+                    onChange={(event) => setShowIn("livePreviews", event.target.checked)}
+                  />
+                  Live Previews
+                </label>
+                <label
+                  className="checkbox output-checkbox"
+                  title="Show in /display/outputs when an Outputs menu title is set"
+                >
+                  <input
+                    type="checkbox"
+                    checked={draft.showIn.outputsMenu}
+                    onChange={(event) => setShowIn("outputsMenu", event.target.checked)}
+                  />
+                  Outputs Menu
+                </label>
+                <label
+                  className="checkbox output-checkbox"
+                  title="Show in the /musicians Live views row when an Outputs menu title is set"
+                >
+                  <input
+                    type="checkbox"
+                    checked={draft.showIn.musicians}
+                    onChange={(event) => setShowIn("musicians", event.target.checked)}
+                  />
+                  Musicians Page
+                </label>
+              </div>
             </div>
             <p className="hint">
               Template controls the underlying page structure. Changing it requires reloading an

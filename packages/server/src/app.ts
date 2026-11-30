@@ -181,12 +181,16 @@ export async function buildApp(
     return {
       views: [
         ...listDisplayOutputs()
-          .filter((output) => output.enabled && output.friendlyName.trim())
+          .filter((output) => output.enabled)
           .map((output) => ({
             id: output.id,
-            label: output.friendlyName.trim(),
+            label: output.label,
+            menuTitle: output.friendlyName.trim() || null,
             url: `/display/${encodeURIComponent(output.id)}?token=${token}`,
             kind: "display" as const,
+            showInLivePreviews: output.showIn.livePreviews,
+            showInOutputsMenu: output.showIn.outputsMenu,
+            showInMusicians: output.showIn.musicians,
           })),
         { id: "musicians", label: "Musicians view", url: "/musicians", kind: "app" as const },
       ],

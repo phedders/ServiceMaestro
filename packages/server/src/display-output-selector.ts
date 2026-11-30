@@ -22,7 +22,9 @@ export function outputSelectorDocument(
   token?: string | null,
 ): string {
   const enabled = outputs
-    .filter((output) => output.enabled && displayName(output))
+    .filter(
+      (output) => output.enabled && output.showIn.outputsMenu && displayName(output),
+    )
     .sort((a, b) => displayName(a).localeCompare(displayName(b)));
   const buttons = enabled
     .map((output) => {

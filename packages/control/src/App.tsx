@@ -765,6 +765,11 @@ export default function App() {
   }
 
   function renderMoreMenu(close: () => void) {
+    const externalViews = displayViews.filter(
+      (view) =>
+        view.kind !== "display" ||
+        (view.showInOutputsMenu !== false && Boolean(view.menuTitle)),
+    );
     return (
       <>
         {menuSection(
@@ -840,24 +845,27 @@ export default function App() {
           "external",
           "External links",
           <>
-            {displayViews.map((view) => (
-              <a
-                key={view.id}
-                className="nav-dropdown-link"
-                href={view.url}
-                target="_blank"
-                rel="noreferrer"
-                role="menuitem"
-                onClick={close}
-                title={`Open ${view.label} in a new tab`}
-              >
-                <span>{view.label}</span>
-                <span className="nav-dropdown-external" aria-hidden="true">
-                  ↗
-                </span>
-              </a>
-            ))}
-            {!displayViews.length && (
+            {externalViews.map((view) => {
+              const label = view.menuTitle || view.label;
+              return (
+                <a
+                  key={view.id}
+                  className="nav-dropdown-link"
+                  href={view.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  role="menuitem"
+                  onClick={close}
+                  title={`Open ${label} in a new tab`}
+                >
+                  <span>{label}</span>
+                  <span className="nav-dropdown-external" aria-hidden="true">
+                    ↗
+                  </span>
+                </a>
+              );
+            })}
+            {!externalViews.length && (
               <span className="nav-dropdown-empty">No views available</span>
             )}
             {adapterContext.mqttEnabled && (

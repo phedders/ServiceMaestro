@@ -698,8 +698,10 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
         <p className="hint">
           Open <code>/display/outputs</code> on a display to choose from the enabled outputs by
           <strong>Outputs menu title</strong>. Add <code>?token=…</code> when the display listener
-          requires the output token. Configure menu titles in <strong>Menu → Outputs</strong>; an
-          output with an empty title is omitted from the selector. The standalone{" "}
+          requires the output token. Each output has <strong>Show in…</strong> toggles for{" "}
+          <strong>Live Previews</strong>, <strong>Outputs Menu</strong> and{" "}
+          <strong>Musicians Page</strong>; the menu and musicians page also require a non-empty
+          output title. The standalone{" "}
           <code>/musicians</code> page also shows these outputs as <strong>Live views</strong> and
           provides a song search/dropdown for opening a song without choosing a set list.
         </p>

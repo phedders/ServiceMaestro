@@ -280,7 +280,14 @@ export default function MusiciansPage({
     api
       .displayViews()
       .then((result) =>
-        setLiveViews(result.views.filter((view) => view.kind === "display")),
+        setLiveViews(
+          result.views.filter(
+            (view) =>
+              view.kind === "display" &&
+              view.showInMusicians !== false &&
+              Boolean(view.menuTitle),
+          ),
+        ),
       )
       .catch(() => setLiveViews([]));
   }, []);
@@ -466,9 +473,9 @@ export default function MusiciansPage({
                   href={view.url}
                   target="_blank"
                   rel="noreferrer"
-                  title={`Open live view “${view.label}”`}
+                  title={`Open live view “${view.menuTitle || view.label}”`}
                 >
-                  {view.label}
+                  {view.menuTitle || view.label}
                 </a>
               ))}
             </div>

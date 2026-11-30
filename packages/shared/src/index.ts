@@ -657,8 +657,12 @@ export interface DisplayConfig {
 export interface DisplayViewLink {
   id: string;
   label: string;
+  menuTitle?: string | null;
   url: string;
   kind?: "display" | "app";
+  showInLivePreviews?: boolean;
+  showInOutputsMenu?: boolean;
+  showInMusicians?: boolean;
 }
 
 export const DISPLAY_OUTPUT_TEMPLATES = [
@@ -720,6 +724,7 @@ export interface DisplayOutput {
   fadeDurationMs: number;
   stagePreviews: boolean;
   files: DisplayOutputFiles;
+  showIn: DisplayOutputShowIn;
   background: string;
   backgroundAlpha: number;
   layout: {
@@ -782,6 +787,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     fadeDurationMs: 240,
     stagePreviews: false,
     files: { enabled: false, primary: "lead_sheet", fallback: "chords" },
+    showIn: { livePreviews: true, outputsMenu: true, musicians: true },
     background: "#000000",
     backgroundAlpha: 0,
     layout: {
@@ -830,6 +836,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     fadeDurationMs: 240,
     stagePreviews: false,
     files: { enabled: false, primary: "lead_sheet", fallback: "chords" },
+    showIn: { livePreviews: true, outputsMenu: true, musicians: true },
     background: "#000000",
     backgroundAlpha: 1,
     layout: {
@@ -878,6 +885,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     fadeDurationMs: 240,
     stagePreviews: false,
     files: { enabled: false, primary: "lead_sheet", fallback: "chords" },
+    showIn: { livePreviews: true, outputsMenu: true, musicians: true },
     background: "#000000",
     backgroundAlpha: 1,
     layout: {
@@ -926,6 +934,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     fadeDurationMs: 240,
     stagePreviews: true,
     files: { enabled: false, primary: "lead_sheet", fallback: "chords" },
+    showIn: { livePreviews: true, outputsMenu: true, musicians: true },
     background: "#000000",
     backgroundAlpha: 1,
     layout: {
@@ -974,6 +983,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     fadeDurationMs: 240,
     stagePreviews: true,
     files: { enabled: false, primary: "lead_sheet", fallback: "chords" },
+    showIn: { livePreviews: true, outputsMenu: true, musicians: true },
     background: "#000000",
     backgroundAlpha: 1,
     layout: {
@@ -2386,6 +2396,12 @@ export interface DisplayOutputFiles {
   fallback: SongFileFallback;
 }
 
+export interface DisplayOutputShowIn {
+  livePreviews: boolean;
+  outputsMenu: boolean;
+  musicians: boolean;
+}
+
 export interface SongAsset {
   id: string;
   songId: string;
@@ -2787,6 +2803,13 @@ export const displayOutputSchema = z.object({
       fallback: z.enum([...SONG_FILE_KINDS, "none"]).default("chords"),
     })
     .default({ enabled: false, primary: "lead_sheet", fallback: "chords" }),
+  showIn: z
+    .object({
+      livePreviews: z.boolean().default(true),
+      outputsMenu: z.boolean().default(true),
+      musicians: z.boolean().default(true),
+    })
+    .default({ livePreviews: true, outputsMenu: true, musicians: true }),
   background: displayOutputHexColor.default("#000000"),
   backgroundAlpha: z.number().min(0).max(1).default(1),
   layout: displayOutputLayoutSchema.default({}),

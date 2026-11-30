@@ -70,6 +70,9 @@ test("seeds, resolves and separates shared and local display outputs", () => {
       songFiles: Object.fromEntries(
         defaults.map((entry) => [entry.id, entry.files]),
       ),
+      showIn: Object.fromEntries(
+        defaults.map((entry) => [entry.id, entry.showIn]),
+      ),
       local: { id: local.id, scope: local.scope },
       updatedLabel: updated.label,
       conflict,
@@ -118,6 +121,13 @@ test("seeds, resolves and separates shared and local display outputs", () => {
       enabled: false,
       primary: "lead_sheet",
       fallback: "chords",
+    });
+  }
+  for (const showIn of Object.values(data.showIn)) {
+    assert.deepEqual(showIn, {
+      livePreviews: true,
+      outputsMenu: true,
+      musicians: true,
     });
   }
   assert.deepEqual(data.local, { id: "youth-full", scope: "local" });
