@@ -2541,6 +2541,7 @@ export interface OpenLpSongPreview {
   previousTitle: string | null;
   matchedBy: "source" | "ccli" | "title" | null;
   changes: string[];
+  localChanges?: string[];
   warnings: string[];
 }
 
@@ -2567,6 +2568,12 @@ export interface OpenLpApplyReport {
   skipped: number;
   songs: Array<{ id: string; title: string; sourceRef: string }>;
   errors: string[];
+  conflicts?: Array<{
+    id: string;
+    title: string;
+    sourceRef: string;
+    fields: string[];
+  }>;
 }
 
 export interface OpenLpRemoteInfo {

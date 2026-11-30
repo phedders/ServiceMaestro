@@ -19,6 +19,18 @@ const SCAN_DIR = path.join(DATA_DIR, "imports", "openlp");
 const MAX_SCAN_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024;
 
+// Last remote content applied to each local song. Three-way merges use this so
+// local edits survive while changes made in OpenLP since the previous sync are
+// still applied.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS openlp_sync_baselines (
+    song_id TEXT PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE,
+    source_ref TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    synced_at TEXT NOT NULL
+  );
+`);
+
 interface OpenLpRow {
   id: number;
   title: string;
@@ -28,6 +40,7 @@ interface OpenLpRow {
   copyright: string | null;
   ccli_number: string | null;
   temporary: number | null;
+  last_modified: string | null;
 }
 
 interface ParsedSong {
@@ -40,7 +53,19 @@ interface ParsedSong {
   ccli: string | null;
   lyrics: string;
   verseOrder: string | null;
+  remoteModified: string | null;
   warnings: string[];
+}
+
+interface SongSnapshot {
+  title: string;
+  alternateTitles: string | null;
+  author: string | null;
+  copyright: string | null;
+  ccli: string | null;
+  lyrics: string;
+  verseOrder: string | null;
+  remoteModified?: string | null;
 }
 
 interface LocalSong {
@@ -166,10 +191,14 @@ function parseOpenLpDatabase(filePath: string): {
       authors.set(row.songId, list);
     }
 
+    const columns = database.prepare("PRAGMA table_info(songs)").all() as Array<{
+      name: string;
+    }>;
+    const hasModified = columns.some((column) => column.name === "last_modified");
     const rows = database
       .prepare(
         `SELECT id, title, alternate_title, lyrics, verse_order, copyright,
-                ccli_number, temporary
+                ccli_number, temporary${hasModified ? ", last_modified" : ", NULL AS last_modified"}
            FROM songs ORDER BY id`,
       )
       .all() as OpenLpRow[];
@@ -195,6 +224,7 @@ function parseOpenLpDatabase(filePath: string): {
         ccli: cleanText(row.ccli_number),
         lyrics: sections.map((section) => `[${section.label}]\n${section.text}`).join("\n\n"),
         verseOrder,
+        remoteModified: cleanText(row.last_modified),
         warnings: row.temporary ? ["Marked temporary in OpenLP"] : [],
       });
     }
@@ -221,36 +251,502 @@ function verseOrderKey(value: string | null | undefined): string {
     .join(";");
 }
 
-function contentChanges(local: LocalSong, remote: ParsedSong): string[] {
+function snapshotFromLocal(song: LocalSong): SongSnapshot {
+  return {
+    title: song.title,
+    alternateTitles: song.alternate_titles,
+    author: song.author,
+    copyright: song.copyright,
+    ccli: song.ccli,
+    lyrics: song.lyrics,
+    verseOrder: song.verse_order,
+  };
+}
+
+function snapshotFromRemote(remote: ParsedSong): SongSnapshot {
+  return {
+    title: remote.title,
+    alternateTitles: remote.alternateTitles,
+    author: remote.author,
+    copyright: remote.copyright,
+    ccli: remote.ccli,
+    lyrics: remote.lyrics,
+    verseOrder: remote.verseOrder,
+    remoteModified: remote.remoteModified,
+  };
+}
+
+function compareSnapshots(a: SongSnapshot, b: SongSnapshot): string[] {
   const changes: string[] = [];
-  if (normaliseForCompare(local.title) !== normaliseForCompare(remote.title)) {
+  if (normaliseForCompare(a.title) !== normaliseForCompare(b.title)) {
     changes.push("Title");
   }
-  if (
-    normaliseForCompare(local.alternate_titles) !==
-    normaliseForCompare(remote.alternateTitles)
-  ) {
+  if (normaliseForCompare(a.alternateTitles) !== normaliseForCompare(b.alternateTitles)) {
     changes.push("Alternative titles");
   }
-  if (normaliseForCompare(local.author) !== normaliseForCompare(remote.author)) {
+  if (normaliseForCompare(a.author) !== normaliseForCompare(b.author)) {
     changes.push("Author");
   }
-  if (normaliseForCompare(local.copyright) !== normaliseForCompare(remote.copyright)) {
+  if (normaliseForCompare(a.copyright) !== normaliseForCompare(b.copyright)) {
     changes.push("Copyright");
   }
-  if (normaliseForCompare(local.ccli) !== normaliseForCompare(remote.ccli)) {
+  if (normaliseForCompare(a.ccli) !== normaliseForCompare(b.ccli)) {
     changes.push("CCLI");
   }
-  if (normaliseForCompare(local.lyrics) !== normaliseForCompare(remote.lyrics)) {
+  if (normaliseForCompare(a.lyrics) !== normaliseForCompare(b.lyrics)) {
     changes.push("Lyrics");
   }
-  if (verseOrderKey(local.verse_order) !== verseOrderKey(remote.verseOrder)) {
+  if (verseOrderKey(a.verseOrder) !== verseOrderKey(b.verseOrder)) {
     changes.push("Verse order");
   }
-  if (local.source_ref !== remote.sourceRef) {
-    changes.push("Source link");
-  }
   return changes;
+}
+
+function contentChanges(local: LocalSong, remote: ParsedSong): string[] {
+  const changes = compareSnapshots(snapshotFromLocal(local), snapshotFromRemote(remote));
+  if (local.source_ref !== remote.sourceRef) changes.push("Source link");
+  return changes;
+}
+
+interface BaselineRow {
+  song_id: string;
+  source_ref: string;
+  snapshot_json: string;
+  synced_at: string;
+}
+
+function getBaseline(songId: string): SongSnapshot | null {
+  const row = db
+    .prepare("SELECT snapshot_json FROM openlp_sync_baselines WHERE song_id = ?")
+    .get(songId) as { snapshot_json: string } | undefined;
+  if (!row) return null;
+  try {
+    return JSON.parse(row.snapshot_json) as SongSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+function saveBaseline(songId: string, sourceRef: string, snapshot: SongSnapshot): void {
+  db.prepare(
+    `INSERT INTO openlp_sync_baselines (song_id, source_ref, snapshot_json, synced_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(song_id) DO UPDATE SET
+       source_ref = excluded.source_ref,
+       snapshot_json = excluded.snapshot_json,
+       synced_at = excluded.synced_at`,
+  ).run(songId, sourceRef, JSON.stringify(snapshot), new Date().toISOString());
+}
+
+function mergeScalar(
+  baseline: string | null,
+  local: string | null,
+  remote: string | null,
+  normalise: (value: string | null | undefined) => string = normaliseForCompare,
+): { value: string | null; conflict: boolean } {
+  if (normalise(local) === normalise(remote)) return { value: local, conflict: false };
+  if (normalise(local) === normalise(baseline)) return { value: remote, conflict: false };
+  if (normalise(remote) === normalise(baseline)) return { value: local, conflict: false };
+  return { value: local, conflict: true };
+}
+
+interface LyricSection {
+  label: string;
+  lines: string[];
+}
+
+interface ParsedLyrics {
+  preamble: string[];
+  sections: LyricSection[];
+}
+
+function parseLyricSections(value: string): ParsedLyrics {
+  const lines = (value ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const preamble: string[] = [];
+  const sections: LyricSection[] = [];
+  let current: LyricSection | null = null;
+  for (const line of lines) {
+    const match = line.match(/^\[([^\]]+)\]\s*$/);
+    if (match) {
+      current = { label: match[1], lines: [] };
+      sections.push(current);
+    } else if (current) {
+      current.lines.push(line);
+    } else {
+      preamble.push(line);
+    }
+  }
+  for (const section of sections) {
+    while (section.lines.length && !section.lines[0].trim()) section.lines.shift();
+    while (section.lines.length && !section.lines[section.lines.length - 1].trim()) {
+      section.lines.pop();
+    }
+  }
+  while (preamble.length && !preamble[0].trim()) preamble.shift();
+  while (preamble.length && !preamble[preamble.length - 1].trim()) preamble.pop();
+  return { preamble, sections };
+}
+
+function serialiseLyrics(parsed: ParsedLyrics): string {
+  const parts: string[] = [];
+  if (parsed.preamble.length) parts.push(parsed.preamble.join("\n"));
+  for (const section of parsed.sections) {
+    parts.push(`[${section.label}]\n${section.lines.join("\n")}`);
+  }
+  return parts.join("\n\n");
+}
+
+interface DiffHunk {
+  start: number;
+  end: number;
+  lines: string[];
+  side: "local" | "remote";
+}
+
+function diffHunks(base: string[], other: string[], side: "local" | "remote"): DiffHunk[] {
+  const n = base.length;
+  const m = other.length;
+  const table = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i -= 1) {
+    for (let j = m - 1; j >= 0; j -= 1) {
+      table[i][j] =
+        base[i] === other[j]
+          ? table[i + 1][j + 1] + 1
+          : Math.max(table[i + 1][j], table[i][j + 1]);
+    }
+  }
+  const matches: Array<[number, number]> = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (base[i] === other[j]) {
+      matches.push([i, j]);
+      i += 1;
+      j += 1;
+    } else if (table[i + 1][j] >= table[i][j + 1]) {
+      i += 1;
+    } else {
+      j += 1;
+    }
+  }
+  const hunks: DiffHunk[] = [];
+  let baseIndex = 0;
+  let otherIndex = 0;
+  for (const [matchBase, matchOther] of matches) {
+    if (matchBase > baseIndex || matchOther > otherIndex) {
+      hunks.push({
+        start: baseIndex,
+        end: matchBase,
+        lines: other.slice(otherIndex, matchOther),
+        side,
+      });
+    }
+    baseIndex = matchBase + 1;
+    otherIndex = matchOther + 1;
+  }
+  if (baseIndex < n || otherIndex < m) {
+    hunks.push({
+      start: baseIndex,
+      end: n,
+      lines: other.slice(otherIndex, m),
+      side,
+    });
+  }
+  return hunks;
+}
+
+function hunksOverlap(a: DiffHunk, b: DiffHunk): boolean {
+  const aInsertion = a.start === a.end;
+  const bInsertion = b.start === b.end;
+  if (aInsertion && bInsertion) return false;
+  if (aInsertion) return a.start > b.start && a.start < b.end;
+  if (bInsertion) return b.start > a.start && b.start < a.end;
+  return a.start < b.end && b.start < a.end;
+}
+
+function sameHunk(a: DiffHunk, b: DiffHunk): boolean {
+  return (
+    a.start === b.start &&
+    a.end === b.end &&
+    a.lines.length === b.lines.length &&
+    a.lines.every((line, index) => line === b.lines[index])
+  );
+}
+
+function mergeLineVersions(
+  baseline: string[],
+  local: string[],
+  remote: string[],
+): string[] | null {
+  if (local.join("\n") === remote.join("\n")) return local;
+  if (local.join("\n") === baseline.join("\n")) return remote;
+  if (remote.join("\n") === baseline.join("\n")) return local;
+
+  const localHunks = diffHunks(baseline, local, "local");
+  const remoteHunks = diffHunks(baseline, remote, "remote");
+  const hunks: DiffHunk[] = [];
+  const usedRemote = new Set<number>();
+  for (const localHunk of localHunks) {
+    const matchingIndex = remoteHunks.findIndex(
+      (remoteHunk, index) => !usedRemote.has(index) && sameHunk(localHunk, remoteHunk),
+    );
+    if (matchingIndex >= 0) {
+      usedRemote.add(matchingIndex);
+      hunks.push(localHunk);
+      continue;
+    }
+    if (remoteHunks.some((remoteHunk) => hunksOverlap(localHunk, remoteHunk))) {
+      return null;
+    }
+    hunks.push(localHunk);
+  }
+  for (let index = 0; index < remoteHunks.length; index += 1) {
+    if (usedRemote.has(index)) continue;
+    const remoteHunk = remoteHunks[index];
+    if (localHunks.some((localHunk) => hunksOverlap(localHunk, remoteHunk))) return null;
+    hunks.push(remoteHunk);
+  }
+  hunks.sort((a, b) => a.start - b.start || a.end - b.end || (a.side === "local" ? -1 : 1));
+  const merged: string[] = [];
+  let cursor = 0;
+  for (const hunk of hunks) {
+    if (hunk.start < cursor) return null;
+    merged.push(...baseline.slice(cursor, hunk.start));
+    merged.push(...hunk.lines);
+    cursor = hunk.end;
+  }
+  merged.push(...baseline.slice(cursor));
+  return merged;
+}
+
+function mergeSectionBody(
+  baseline: string[] | null,
+  local: string[] | null,
+  remote: string[] | null,
+): { lines: string[] | null; conflict: boolean } {
+  if (baseline === null) {
+    if (local === null) return { lines: remote, conflict: false };
+    if (remote === null) return { lines: local, conflict: false };
+    if (local.join("\n") === remote.join("\n")) return { lines: local, conflict: false };
+    return { lines: local, conflict: true };
+  }
+  if (local === null) {
+    if (remote === null) return { lines: null, conflict: false };
+    if (remote.join("\n") === baseline.join("\n")) return { lines: null, conflict: false };
+    return { lines: null, conflict: true };
+  }
+  if (remote === null) {
+    if (local.join("\n") === baseline.join("\n")) return { lines: null, conflict: false };
+    return { lines: local, conflict: true };
+  }
+  if (local.join("\n") === remote.join("\n")) return { lines: local, conflict: false };
+  if (local.join("\n") === baseline.join("\n")) return { lines: remote, conflict: false };
+  if (remote.join("\n") === baseline.join("\n")) return { lines: local, conflict: false };
+  const merged = mergeLineVersions(baseline, local, remote);
+  return merged ? { lines: merged, conflict: false } : { lines: local, conflict: true };
+}
+
+function mergeLyrics(
+  baseline: string,
+  local: string,
+  remote: string,
+): { lyrics: string; conflict: boolean } {
+  if (normaliseForCompare(local) === normaliseForCompare(remote)) {
+    return { lyrics: local, conflict: false };
+  }
+  if (normaliseForCompare(local) === normaliseForCompare(baseline)) {
+    return { lyrics: remote, conflict: false };
+  }
+  if (normaliseForCompare(remote) === normaliseForCompare(baseline)) {
+    return { lyrics: local, conflict: false };
+  }
+
+  const base = parseLyricSections(baseline);
+  const mine = parseLyricSections(local);
+  const theirs = parseLyricSections(remote);
+  const hasDuplicateLabels = (sections: LyricSection[]) =>
+    new Set(sections.map((section) => section.label.toLowerCase())).size !== sections.length;
+  // Repeated page labels are ambiguous for section matching; preserving the
+  // local copy is safer than silently dropping one of the repeated sections.
+  if (
+    hasDuplicateLabels(base.sections) ||
+    hasDuplicateLabels(mine.sections) ||
+    hasDuplicateLabels(theirs.sections)
+  ) {
+    return { lyrics: local, conflict: true };
+  }
+  const baseMap = new Map(base.sections.map((section) => [section.label.toLowerCase(), section]));
+  const localMap = new Map(mine.sections.map((section) => [section.label.toLowerCase(), section]));
+  const remoteMap = new Map(theirs.sections.map((section) => [section.label.toLowerCase(), section]));
+  const key = (section: LyricSection) => section.label.toLowerCase();
+  const localOrder = mine.sections.map(key);
+  const remoteOrder = theirs.sections.map(key);
+  const baseOrder = base.sections.map(key);
+  const sameOrder = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((value, index) => value === b[index]);
+
+  let order: string[];
+  if (sameOrder(localOrder, baseOrder)) {
+    order = [...remoteOrder, ...localOrder.filter((label) => !remoteOrder.includes(label))];
+  } else if (sameOrder(remoteOrder, baseOrder)) {
+    order = [...localOrder, ...remoteOrder.filter((label) => !localOrder.includes(label))];
+  } else {
+    order = [...localOrder, ...remoteOrder.filter((label) => !localOrder.includes(label))];
+  }
+
+  const sections: LyricSection[] = [];
+  let conflict = false;
+  for (const label of order) {
+    const baseSection = baseMap.get(label) ?? null;
+    const localSection = localMap.get(label) ?? null;
+    const remoteSection = remoteMap.get(label) ?? null;
+    const result = mergeSectionBody(
+      baseSection?.lines ?? null,
+      localSection?.lines ?? null,
+      remoteSection?.lines ?? null,
+    );
+    if (result.conflict) conflict = true;
+    if (result.lines === null) continue;
+    sections.push({
+      label: localSection?.label ?? remoteSection?.label ?? baseSection?.label ?? label,
+      lines: result.lines,
+    });
+  }
+
+  const preamble = mergeLineVersions(base.preamble, mine.preamble, theirs.preamble);
+  if (!preamble) conflict = true;
+  return {
+    lyrics: serialiseLyrics({ preamble: preamble ?? mine.preamble, sections }),
+    conflict,
+  };
+}
+
+function mergeSnapshots(
+  baseline: SongSnapshot,
+  local: SongSnapshot,
+  remote: SongSnapshot,
+): { snapshot: SongSnapshot; conflicts: string[] } {
+  const conflicts: string[] = [];
+  const title = mergeScalar(baseline.title, local.title, remote.title);
+  const alternateTitles = mergeScalar(
+    baseline.alternateTitles,
+    local.alternateTitles,
+    remote.alternateTitles,
+  );
+  const author = mergeScalar(baseline.author, local.author, remote.author);
+  const copyright = mergeScalar(baseline.copyright, local.copyright, remote.copyright);
+  const ccli = mergeScalar(baseline.ccli, local.ccli, remote.ccli);
+  const verseOrder = mergeScalar(
+    baseline.verseOrder,
+    local.verseOrder,
+    remote.verseOrder,
+    verseOrderKey,
+  );
+  const lyrics = mergeLyrics(baseline.lyrics, local.lyrics, remote.lyrics);
+  for (const [name, result] of [
+    ["Title", title],
+    ["Alternative titles", alternateTitles],
+    ["Author", author],
+    ["Copyright", copyright],
+    ["CCLI", ccli],
+    ["Verse order", verseOrder],
+  ] as const) {
+    if (result.conflict) conflicts.push(name);
+  }
+  if (lyrics.conflict) conflicts.push("Lyrics");
+  return {
+    snapshot: {
+      title: title.value ?? "",
+      alternateTitles: alternateTitles.value,
+      author: author.value,
+      copyright: copyright.value,
+      ccli: ccli.value,
+      lyrics: lyrics.lyrics,
+      verseOrder: verseOrder.value,
+      remoteModified: remote.remoteModified,
+    },
+    conflicts,
+  };
+}
+
+function mergeLegacyLinked(
+  local: SongSnapshot,
+  remote: SongSnapshot,
+): { snapshot: SongSnapshot; conflicts: string[] } {
+  const conflicts: string[] = [];
+  const takeRemoteIfLocalEmpty = (
+    localValue: string | null,
+    remoteValue: string | null,
+    normalise: (value: string | null | undefined) => string = normaliseForCompare,
+  ): { value: string | null; conflict: boolean } => {
+    if (!normalise(localValue)) return { value: remoteValue, conflict: false };
+    if (normalise(localValue) === normalise(remoteValue)) {
+      return { value: localValue, conflict: false };
+    }
+    return { value: localValue, conflict: true };
+  };
+  const title = takeRemoteIfLocalEmpty(local.title, remote.title);
+  const alternateTitles = takeRemoteIfLocalEmpty(
+    local.alternateTitles,
+    remote.alternateTitles,
+  );
+  const author = takeRemoteIfLocalEmpty(local.author, remote.author);
+  const copyright = takeRemoteIfLocalEmpty(local.copyright, remote.copyright);
+  const ccli = takeRemoteIfLocalEmpty(local.ccli, remote.ccli);
+  const verseOrder = takeRemoteIfLocalEmpty(local.verseOrder, remote.verseOrder, verseOrderKey);
+  for (const [name, result] of [
+    ["Title", title],
+    ["Alternative titles", alternateTitles],
+    ["Author", author],
+    ["Copyright", copyright],
+    ["CCLI", ccli],
+    ["Verse order", verseOrder],
+  ] as const) {
+    if (result.conflict) conflicts.push(name);
+  }
+
+  let lyrics = local.lyrics;
+  if (!normaliseForCompare(local.lyrics)) {
+    lyrics = remote.lyrics;
+  } else if (normaliseForCompare(local.lyrics) !== normaliseForCompare(remote.lyrics)) {
+    const mine = parseLyricSections(local.lyrics);
+    const theirs = parseLyricSections(remote.lyrics);
+    const known = new Set(mine.sections.map((section) => section.label.toLowerCase()));
+    const additions = theirs.sections.filter(
+      (section) => !known.has(section.label.toLowerCase()),
+    );
+    if (additions.length) {
+      lyrics = serialiseLyrics({
+        preamble: mine.preamble,
+        sections: [...mine.sections, ...additions],
+      });
+    }
+    if (
+      theirs.sections.some((section) =>
+        mine.sections.some(
+          (mineSection) =>
+            mineSection.label.toLowerCase() === section.label.toLowerCase() &&
+            mineSection.lines.join("\n") !== section.lines.join("\n"),
+        ),
+      ) ||
+      (!mine.sections.length && theirs.sections.length)
+    ) {
+      conflicts.push("Lyrics");
+    }
+  }
+  return {
+    snapshot: {
+      title: title.value ?? local.title,
+      alternateTitles: alternateTitles.value,
+      author: author.value,
+      copyright: copyright.value,
+      ccli: ccli.value,
+      lyrics,
+      verseOrder: verseOrder.value,
+      remoteModified: remote.remoteModified,
+    },
+    conflicts,
+  };
 }
 
 interface LocalIndex {
@@ -311,7 +807,22 @@ function previewSongs(
 ): OpenLpSongPreview[] {
   return parsed.map((remote) => {
     const local = findLocal(remote, index);
-    const changes = local ? contentChanges(local.song, remote) : [];
+    const remoteSnapshot = snapshotFromRemote(remote);
+    const baseline = local ? getBaseline(local.song.id) : null;
+    let changes: string[] = [];
+    let localChanges: string[] = [];
+    if (local) {
+      if (baseline) {
+        changes = compareSnapshots(baseline, remoteSnapshot);
+        localChanges = compareSnapshots(baseline, snapshotFromLocal(local.song));
+      } else {
+        changes = contentChanges(local.song, remote);
+        localChanges = changes.filter((change) => change !== "Source link");
+        // A song that already matches this OpenLP snapshot has no local
+        // divergence to preserve, so capture the baseline immediately.
+        if (!changes.length) saveBaseline(local.song.id, remote.sourceRef, remoteSnapshot);
+      }
+    }
     const status: OpenLpSongStatus = local
       ? changes.length
         ? "changed"
@@ -332,6 +843,7 @@ function previewSongs(
       previousTitle: local?.song.title ?? null,
       matchedBy: local?.matchedBy ?? null,
       changes,
+      localChanges,
       warnings: remote.warnings,
     };
   });
@@ -459,6 +971,7 @@ export function applyOpenLpScan(
     skipped: 0,
     songs: [],
     errors: [...parsed.errors],
+    conflicts: [],
   };
   const now = new Date().toISOString();
   const insert = db.prepare(
@@ -482,19 +995,37 @@ export function applyOpenLpScan(
       continue;
     }
     const local = findLocal(remote, index);
+    const remoteSnapshot = snapshotFromRemote(remote);
     if (local) {
-      const changes = contentChanges(local.song, remote);
-      const contentChanged = changes.some((change) => change !== "Source link");
+      const baseline = getBaseline(local.song.id);
+      const localSnapshot = snapshotFromLocal(local.song);
+      const remoteChanges = baseline
+        ? compareSnapshots(baseline, remoteSnapshot)
+        : contentChanges(local.song, remote);
+      if (baseline && !remoteChanges.length) {
+        // OpenLP has not changed since the last sync; leave local edits alone.
+        saveBaseline(local.song.id, remote.sourceRef, remoteSnapshot);
+        report.skipped += 1;
+        continue;
+      }
+
+      const merged = baseline
+        ? mergeSnapshots(baseline, localSnapshot, remoteSnapshot)
+        : local.song.source_ref === remote.sourceRef
+          ? mergeLegacyLinked(localSnapshot, remoteSnapshot)
+          : { snapshot: remoteSnapshot, conflicts: [] };
+      const nextTitle = merged.snapshot.title || local.song.title;
+      const contentChanged = remoteChanges.some((change) => change !== "Source link");
       const nextApprovedBy = approvedBy ?? (contentChanged ? null : local.song.approved_by);
       const nextApprovedAt = approvedBy ? now : contentChanged ? null : local.song.approved_at;
       update.run(
-        remote.title,
-        remote.alternateTitles,
-        remote.author,
-        remote.copyright,
-        remote.ccli,
-        remote.lyrics,
-        remote.verseOrder,
+        nextTitle,
+        merged.snapshot.alternateTitles,
+        merged.snapshot.author,
+        merged.snapshot.copyright,
+        merged.snapshot.ccli,
+        merged.snapshot.lyrics,
+        merged.snapshot.verseOrder,
         remote.sourceRef,
         `openlp-db/${remote.openlpId}`,
         nextApprovedBy,
@@ -505,18 +1036,27 @@ export function applyOpenLpScan(
       report.updated += 1;
       report.songs.push({
         id: local.song.id,
-        title: remote.title,
+        title: nextTitle,
         sourceRef: remote.sourceRef,
       });
+      if (merged.conflicts.length) {
+        report.conflicts!.push({
+          id: local.song.id,
+          title: nextTitle,
+          sourceRef: remote.sourceRef,
+          fields: merged.conflicts,
+        });
+      }
+      saveBaseline(local.song.id, remote.sourceRef, remoteSnapshot);
       index.bySourceRef.set(remote.sourceRef, {
         ...local.song,
-        title: remote.title,
-        alternate_titles: remote.alternateTitles,
-        author: remote.author,
-        copyright: remote.copyright,
-        ccli: remote.ccli,
-        lyrics: remote.lyrics,
-        verse_order: remote.verseOrder,
+        title: nextTitle,
+        alternate_titles: merged.snapshot.alternateTitles,
+        author: merged.snapshot.author,
+        copyright: merged.snapshot.copyright,
+        ccli: merged.snapshot.ccli,
+        lyrics: merged.snapshot.lyrics,
+        verse_order: merged.snapshot.verseOrder,
         source_ref: remote.sourceRef,
         approved_by: nextApprovedBy,
         approved_at: nextApprovedAt,
@@ -544,6 +1084,7 @@ export function applyOpenLpScan(
           id,
         );
       }
+      saveBaseline(id, remote.sourceRef, remoteSnapshot);
       report.imported += 1;
       report.songs.push({ id, title: remote.title, sourceRef: remote.sourceRef });
       index.bySourceRef.set(remote.sourceRef, {
@@ -561,6 +1102,19 @@ export function applyOpenLpScan(
       });
     }
   }
+
+  // Capture baselines for matching songs that were not selected but already
+  // match this snapshot exactly. This makes the next sync three-way even when
+  // the first sync only reviewed changed songs.
+  for (const remote of parsed.songs) {
+    if (selected.has(remote.sourceRef)) continue;
+    const local = findLocal(remote, index);
+    if (!local || getBaseline(local.song.id)) continue;
+    if (!contentChanges(local.song, remote).length) {
+      saveBaseline(local.song.id, remote.sourceRef, snapshotFromRemote(remote));
+    }
+  }
+
   try {
     fs.unlinkSync(file);
   } catch {

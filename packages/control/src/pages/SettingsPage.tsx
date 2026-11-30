@@ -619,11 +619,12 @@ export default function SettingsPage({
       });
       applyOpenLpRemoteInfo(saved);
       const result = await api.syncOpenLpDatabase();
+      const conflicts = result.report.conflicts?.length ?? 0;
       setOpenLpSyncResult(
-        `${result.preview.newCount} new, ${result.preview.changedCount} changed, ${result.preview.unchangedCount} unchanged · imported ${result.report.imported}, updated ${result.report.updated}, skipped ${result.report.skipped}`,
+        `${result.preview.newCount} new, ${result.preview.changedCount} changed, ${result.preview.unchangedCount} unchanged · imported ${result.report.imported}, updated ${result.report.updated}, skipped ${result.report.skipped}${conflicts ? `, ${conflicts} merge conflicts kept local` : ""}`,
       );
       notify(
-        `OpenLP sync complete: ${result.report.imported} imported, ${result.report.updated} updated`,
+        `OpenLP sync complete: ${result.report.imported} imported, ${result.report.updated} updated${conflicts ? `, ${conflicts} conflicts kept local` : ""}`,
       );
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not sync OpenLP database", "error");
@@ -1030,8 +1031,8 @@ export default function SettingsPage({
               <h2>OpenLP database sync</h2>
               <p className="muted">
                 Download an OpenLP <code>songs.sqlite</code> from a remote URL. “Download &amp; sync
-                now” applies all new and changed songs automatically; use Songs → Import from
-                OpenLP database to review changes first.
+                now” applies new and changed songs automatically and merges them with local edits;
+                use Songs → Import from OpenLP database to review changes first.
               </p>
             </div>
             {(savingSettings || openLpSyncing) && (

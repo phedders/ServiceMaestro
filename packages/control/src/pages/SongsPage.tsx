@@ -956,8 +956,9 @@ export default function SongsPage({
       setOpenlpScan(null);
       setOpenlpFile(null);
       setOpenlpSelected(new Set());
+      const conflicts = result.conflicts?.length ?? 0;
       notify(
-        `OpenLP import: ${result.imported} new, ${result.updated} updated, ${result.skipped} skipped`,
+        `OpenLP import: ${result.imported} new, ${result.updated} updated, ${result.skipped} skipped${conflicts ? `, ${conflicts} merge conflicts kept local` : ""}`,
       );
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "OpenLP import failed", "error");
@@ -1779,8 +1780,9 @@ export default function SongsPage({
             <h2>Import from OpenLP database</h2>
             <p className="muted">
               Upload an OpenLP <code>songs.sqlite</code> file. Existing songs are matched by the
-              stored OpenLP source, CCLI or title, so reimporting an updated database updates
-              songs instead of duplicating them. Choose which new and changed songs to apply.
+              stored OpenLP source, CCLI or title. Re-syncing applies changes made in OpenLP since
+              the previous sync, keeps local edits and reports fields that both sides changed
+              without creating duplicates.
             </p>
           </div>
           {openlpScanning && <span className="muted">Scanning…</span>}
@@ -1940,6 +1942,11 @@ export default function SongsPage({
                     </span>
                     {song.changes.length > 0 && (
                       <span className="openlp-changes">{song.changes.join(" · ")}</span>
+                    )}
+                    {song.localChanges && song.localChanges.length > 0 && (
+                      <span className="hint">
+                        Local edits kept: {song.localChanges.join(" · ")}
+                      </span>
                     )}
                   </span>
                 </label>
