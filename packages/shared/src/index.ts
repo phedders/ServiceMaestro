@@ -1576,6 +1576,8 @@ export interface SongAlternative extends SongMatchSummary {
   known: boolean;
 }
 
+export type VerseOrderSource = "setlist" | "song" | "generated" | "none";
+
 export interface ChurchSuiteBibleReading {
   reference: string;
   translation: string;
@@ -1747,7 +1749,9 @@ export interface LiveState {
   maxLines: number;
   transpose: number;
   verseOrder: string | null;
+  verseOrderSource: VerseOrderSource;
   pageNames: string[];
+  savedVerseOrders: SongVerseOrder[];
   footer: string;
   bibleVerseNumbers: boolean;
   pages: LivePage[];
@@ -1763,7 +1767,9 @@ export interface LiveState {
   queuedPages?: LivePage[];
   queuedMaxLines: number | null;
   queuedVerseOrder?: string | null;
+  queuedVerseOrderSource?: VerseOrderSource;
   queuedPageNames?: string[];
+  queuedSavedVerseOrders?: SongVerseOrder[];
   appendedItems?: number[];
   autoplay?: LiveAutoplayState | null;
   autoplayOverrides?: Record<string, LiveAutoplaySettings>;

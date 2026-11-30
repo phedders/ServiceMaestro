@@ -10,6 +10,7 @@ import {
   parseTarpItemContent,
   parseVerseOrder,
   songPageNameCandidates,
+  songPageOrder,
   type PlaybackMode,
 } from "@sm/shared";
 import type {
@@ -21,7 +22,9 @@ import type {
   PageOverride,
   SetlistRevisionInfo,
   Song,
+  SongVerseOrder,
   TextFormat,
+  VerseOrderSource,
 } from "@sm/shared";
 import { db } from "./db.js";
 import { buildPages, renderPageSource, type RenderItem } from "./render.js";
@@ -40,6 +43,7 @@ import { listAssets } from "./assets.js";
 interface SnapshotItem extends RenderItem {
   itemId: string | null;
   songId: string | null;
+  verseOrderSource?: VerseOrderSource;
   maxLinesOverride?: number | null;
   backgroundId?: string | null;
   stingerId?: string | null;
@@ -107,14 +111,18 @@ export function idleState(): LiveState {
     maxLines: 4,
     transpose: 0,
     verseOrder: null,
+    verseOrderSource: "none",
     pageNames: [],
+    savedVerseOrders: [],
     footer: "",
     bibleVerseNumbers: true,
     pages: [],
     items: [],
     queuedMaxLines: null,
     queuedVerseOrder: null,
+    queuedVerseOrderSource: "none",
     queuedPageNames: [],
+    queuedSavedVerseOrders: [],
     version: 0,
     updatedAt: now(),
     pendingUpdate: false,
@@ -129,6 +137,63 @@ function summaries(items: SnapshotItem[]): LiveState["items"] {
     title: item.title,
     notes: item.notes,
   }));
+}
+
+function itemText(item: SnapshotItem | undefined): string {
+  if (!item) return "";
+  if (item.kind === "song") return item.lyrics ?? "";
+  if (item.kind === "text") return item.content ?? "";
+  return "";
+}
+
+function pageNamesFor(item: SnapshotItem | undefined): string[] {
+  return item ? songPageNameCandidates(itemText(item)) : [];
+}
+
+function resolveVerseOrder(
+  override: string | null | undefined,
+  songOrder: string | null | undefined,
+  text: string,
+): { value: string | null; source: VerseOrderSource } {
+  const explicit = formatVerseOrder(parseVerseOrder(override));
+  if (explicit) return { value: explicit, source: "setlist" };
+  const inherited = formatVerseOrder(parseVerseOrder(songOrder));
+  if (inherited) return { value: inherited, source: "song" };
+  const generated = songPageOrder(text);
+  if (generated) return { value: generated, source: "generated" };
+  return { value: null, source: "none" };
+}
+
+function savedVerseOrders(songId: string): SongVerseOrder[] {
+  return (
+    db
+      .prepare(
+        "SELECT * FROM song_verse_orders WHERE song_id = ? ORDER BY name COLLATE NOCASE",
+      )
+      .all(songId) as Array<{
+      id: string;
+      song_id: string;
+      name: string;
+      order_text: string;
+      created_at: string;
+      updated_at: string;
+    }>
+  ).map((row) => ({
+    id: row.id,
+    songId: row.song_id,
+    name: row.name,
+    order: row.order_text,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+}
+
+function itemSongVerseOrder(item: SnapshotItem | undefined): string | null {
+  if (!item || item.kind !== "song" || !item.songId) return null;
+  const row = db
+    .prepare("SELECT verse_order FROM songs WHERE id = ?")
+    .get(item.songId) as { verse_order: string | null } | undefined;
+  return row?.verse_order ?? null;
 }
 
 function parseStingerOverrides(value: string | null): Record<string, string> {
@@ -187,20 +252,27 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
             page_overrides_json?: string | null;
           })
         | undefined;
+      const text = row.content ?? song?.lyrics ?? "";
+      const resolved = resolveVerseOrder(
+        row.verse_order,
+        song?.verse_order ?? null,
+        text,
+      );
       return {
         kind: "song",
         itemId: row.id,
         songId: row.song_id,
         title: row.title || song?.title || "Untitled song",
         // A song item may carry a local lyric override for this set list only.
-        lyrics: row.content ?? song?.lyrics ?? "",
+        lyrics: text,
         lyricsMarkdown: Boolean(song?.lyrics_markdown),
         key: song?.key ?? null,
         keyOverride: row.key_override,
         transpose: row.transpose,
         maxLines: row.max_lines,
         maxLinesOverride: row.max_lines_override ?? null,
-        verseOrder: row.verse_order ?? song?.verse_order ?? null,
+        verseOrder: resolved.value,
+        verseOrderSource: resolved.source,
         pageOverrides: parsePageOverrides(row.page_overrides_json),
         sourcePageOverrides: parsePageOverrides(song?.page_overrides_json),
         notes: row.notes,
@@ -240,18 +312,21 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
         notes: row.notes,
       };
     }
+    const text = row.content ?? "";
+    const resolved = resolveVerseOrder(row.verse_order, null, text);
     return {
       kind: "text",
       itemId: row.id,
       songId: null,
       title: row.title || "Text",
-      content: row.content ?? "",
+      content: text,
       format: (row.text_format as TextFormat | null) ?? null,
       textAlign: row.text_align === "center" ? "center" : "left",
       transpose: 0,
       maxLines: row.max_lines,
       maxLinesOverride: row.max_lines_override ?? null,
-      verseOrder: null,
+      verseOrder: resolved.value,
+      verseOrderSource: resolved.source,
       pageOverrides: parsePageOverrides(row.page_overrides_json),
       notes: row.notes,
     };
@@ -429,15 +504,15 @@ class LiveService {
       ...state,
       pages: state.pages,
       verseOrder: item?.verseOrder ?? null,
-      pageNames:
-        item?.kind === "song"
-          ? songPageNameCandidates(item.lyrics ?? "")
-          : [],
+      verseOrderSource: item?.verseOrderSource ?? "none",
+      pageNames: pageNamesFor(item),
+      savedVerseOrders: item?.songId ? savedVerseOrders(item.songId) : [],
       queuedVerseOrder: queuedItem?.verseOrder ?? null,
-      queuedPageNames:
-        queuedItem?.kind === "song"
-          ? songPageNameCandidates(queuedItem.lyrics ?? "")
-          : [],
+      queuedVerseOrderSource: queuedItem?.verseOrderSource ?? "none",
+      queuedPageNames: pageNamesFor(queuedItem),
+      queuedSavedVerseOrders: queuedItem?.songId
+        ? savedVerseOrders(queuedItem.songId)
+        : [],
       songAssets: item?.songId ? listAssets(item.songId) : [],
       queuedSongAssets: queuedItem?.songId ? listAssets(queuedItem.songId) : [],
       background: itemBackground ?? (configuredBackground ? { render: configuredBackground } : null),
@@ -573,10 +648,9 @@ class LiveService {
       maxLines: resolveItemMaxLines(first, displayConfig),
       transpose: 0,
       verseOrder: first.verseOrder ?? null,
-      pageNames:
-        first.kind === "song"
-          ? songPageNameCandidates(first.lyrics ?? "")
-          : [],
+      verseOrderSource: first.verseOrderSource ?? "none",
+      pageNames: pageNamesFor(first),
+      savedVerseOrders: first.songId ? savedVerseOrders(first.songId) : [],
       footer: "",
       bibleVerseNumbers: true,
       pages: [],
@@ -590,7 +664,9 @@ class LiveService {
       queuedPages: [],
       queuedMaxLines: null,
       queuedVerseOrder: null,
+      queuedVerseOrderSource: "none",
       queuedPageNames: [],
+      queuedSavedVerseOrders: [],
       appendedItems: [],
       displayConfig,
     };
@@ -952,11 +1028,20 @@ class LiveService {
           state.queuedItemIndex !== state.itemIndex
         ) {
           const queued = record.items[state.queuedItemIndex];
-          if (queued && queued.kind === "song") {
-            queued.verseOrder = value;
+          if (queued && (queued.kind === "song" || queued.kind === "text")) {
+            const resolved = value
+              ? { value, source: "setlist" as const }
+              : resolveVerseOrder(
+                  null,
+                  itemSongVerseOrder(queued),
+                  itemText(queued),
+                );
+            queued.verseOrder = resolved.value;
+            queued.verseOrderSource = resolved.source;
             this.persistItemVerseOrder(queued, value);
-            state.queuedVerseOrder = value;
-            state.queuedPageNames = songPageNameCandidates(queued.lyrics ?? "");
+            state.queuedVerseOrder = resolved.value;
+            state.queuedVerseOrderSource = resolved.source;
+            state.queuedPageNames = pageNamesFor(queued);
             const maxLines =
               state.queuedMaxLines ??
               resolveItemMaxLines(
@@ -976,15 +1061,24 @@ class LiveService {
         const item = record
           ? record.transient ?? record.items[state.itemIndex]
           : undefined;
-        if (item && item.kind === "song") {
-          item.verseOrder = value;
+        if (item && (item.kind === "song" || item.kind === "text")) {
+          const resolved = value
+            ? { value, source: "setlist" as const }
+            : resolveVerseOrder(
+                null,
+                itemSongVerseOrder(item),
+                itemText(item),
+              );
+          item.verseOrder = resolved.value;
+          item.verseOrderSource = resolved.source;
           this.persistItemVerseOrder(item, value);
+          state.verseOrder = resolved.value;
+          state.verseOrderSource = resolved.source;
+        } else {
+          state.verseOrder = value;
+          state.verseOrderSource = value ? "setlist" : "none";
         }
-        state.verseOrder = value;
-        state.pageNames =
-          item?.kind === "song"
-            ? songPageNameCandidates(item.lyrics ?? "")
-            : [];
+        state.pageNames = pageNamesFor(item);
         state.pagesOutOfDate = true;
         break;
       }
@@ -1075,6 +1169,7 @@ class LiveService {
   quickText(text: string): LiveState {
     if (!this.active) return idleState();
     const record = this.active;
+    const resolved = resolveVerseOrder(null, null, text);
     const item: SnapshotItem = {
       kind: "text",
       itemId: null,
@@ -1085,7 +1180,8 @@ class LiveService {
       textAlign: "left",
       transpose: 0,
       maxLines: record.state.maxLines,
-      verseOrder: null,
+      verseOrder: resolved.value,
+      verseOrderSource: resolved.source,
       notes: null,
     };
     return this.appendQuickItem(item);
@@ -1098,6 +1194,7 @@ class LiveService {
   quickTextNow(text: string): LiveState {
     if (!this.active) return idleState();
     const record = this.active;
+    const resolved = resolveVerseOrder(null, null, text);
     const item: SnapshotItem = {
       kind: "text",
       itemId: null,
@@ -1108,7 +1205,8 @@ class LiveService {
       textAlign: "left",
       transpose: 0,
       maxLines: record.state.maxLines,
-      verseOrder: null,
+      verseOrder: resolved.value,
+      verseOrderSource: resolved.source,
       notes: null,
     };
     if (!record.transient) {
@@ -1153,6 +1251,11 @@ class LiveService {
       | undefined;
     if (!song) throw new Error("Song not found");
     const record = this.active;
+    const resolved = resolveVerseOrder(
+      options.verseOrder,
+      song.verse_order,
+      song.lyrics,
+    );
     const item: SnapshotItem = {
       kind: "song",
       itemId: null,
@@ -1164,7 +1267,8 @@ class LiveService {
       keyOverride: options.keyOverride ?? null,
       transpose: options.transpose ?? 0,
       maxLines: record.state.maxLines,
-      verseOrder: options.verseOrder ?? song.verse_order,
+      verseOrder: resolved.value,
+      verseOrderSource: resolved.source,
       sourcePageOverrides: parsePageOverrides(song.page_overrides_json),
       notes: null,
     };

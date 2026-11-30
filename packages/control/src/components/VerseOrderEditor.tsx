@@ -3,6 +3,7 @@ import {
   formatVerseOrder,
   parseVerseOrder,
   songPageNameCandidates,
+  type VerseOrderSource,
 } from "@sm/shared";
 import { GripIcon, TrashIcon } from "./Icons";
 
@@ -40,6 +41,9 @@ export function VerseOrderEditor({
   disabled = false,
   compact = false,
   showTextInput = true,
+  source,
+  savedOrders,
+  onUseSavedOrder,
   className = "",
 }: {
   value: string | null;
@@ -51,6 +55,9 @@ export function VerseOrderEditor({
   disabled?: boolean;
   compact?: boolean;
   showTextInput?: boolean;
+  source?: VerseOrderSource;
+  savedOrders?: Array<{ id: string; name: string; order: string }>;
+  onUseSavedOrder?: (order: string, name: string) => void;
   className?: string;
 }) {
   const [dragging, setDragging] = useState<DragPayload | null>(null);
@@ -62,6 +69,16 @@ export function VerseOrderEditor({
       songPageNameCandidates(lyrics),
     [lyrics, suppliedPageNames],
   );
+  const generated = source === "generated";
+  const sourceLabel =
+    source === "setlist"
+      ? "Set-list override"
+      : source === "song"
+        ? "Song default"
+        : source === "generated"
+          ? "Generated from pages"
+          : null;
+  const currentKey = tokens.map((token) => token.toLowerCase()).join("\u0000");
 
   useEffect(() => {
     setDraft(parseVerseOrder(value));
@@ -137,8 +154,15 @@ export function VerseOrderEditor({
       className={`verse-order-editor ${compact ? "compact" : ""} ${className}`.trim()}
     >
       <div className="verse-order-editor-heading">
-        <span className="field-label">{label}</span>
-        {tokens.length > 0 && (
+        <span className="verse-order-heading-label">
+          <span className="field-label">{label}</span>
+          {sourceLabel && (
+            <span className={`badge verse-source ${source ?? "none"}`}>
+              {sourceLabel}
+            </span>
+          )}
+        </span>
+        {(!source || source === "setlist") && tokens.length > 0 && (
           <button
             type="button"
             className="verse-order-clear"
@@ -154,7 +178,7 @@ export function VerseOrderEditor({
       <div
         className={`verse-order-dropzone ${tokens.length ? "" : "is-empty"} ${
           dragging ? "is-dragging" : ""
-        }`.trim()}
+        } ${generated ? "is-generated" : ""}`.trim()}
         onDragOver={(event) => {
           event.preventDefault();
           event.dataTransfer.dropEffect =
@@ -237,6 +261,33 @@ export function VerseOrderEditor({
           </span>
         )}
       </div>
+
+      {savedOrders && savedOrders.length > 0 && (
+        <div className="verse-order-saved">
+          <span className="field-label">Named verse orders</span>
+          <div className="verse-order-saved-list">
+            {savedOrders.map((order) => {
+              const key = parseVerseOrder(order.order)
+                .map((token) => token.toLowerCase())
+                .join("\u0000");
+              const active = Boolean(currentKey) && key === currentKey;
+              return (
+                <button
+                  key={order.id}
+                  type="button"
+                  className={`verse-order-saved-item ${active ? "active" : ""}`.trim()}
+                  onClick={() => onUseSavedOrder?.(order.order, order.name)}
+                  disabled={disabled || !onUseSavedOrder}
+                  title={`Use “${order.name}” for this set-list item`}
+                >
+                  <strong>{order.name}</strong>
+                  <span>{order.order}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {showTextInput && (
         <details className="verse-order-text">

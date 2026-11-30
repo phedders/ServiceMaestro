@@ -30,13 +30,22 @@ export function Transport({
   const queuedKind =
     live.queuedItemIndex != null ? live.items[live.queuedItemIndex]?.kind : null;
   const showVerseOrder =
-    active && (queuedSelection ? queuedKind === "song" : live.mode === "song");
+    active &&
+    (queuedSelection
+      ? queuedKind === "song" || queuedKind === "text"
+      : live.mode === "song" || live.mode === "text");
   const verseOrder = queuedSelection
     ? live.queuedVerseOrder ?? live.verseOrder ?? null
     : live.verseOrder ?? null;
+  const verseOrderSource = queuedSelection
+    ? live.queuedVerseOrderSource ?? "none"
+    : live.verseOrderSource ?? "none";
   const verseOrderPageNames = queuedSelection
     ? live.queuedPageNames ?? []
     : live.pageNames ?? [];
+  const verseOrderSaved = queuedSelection
+    ? live.queuedSavedVerseOrders ?? []
+    : live.savedVerseOrders ?? [];
   return (
     <div className={`transport ${compact ? "compact" : ""}`}>
       <div className="transport-row">
@@ -179,6 +188,11 @@ export function Transport({
             showTextInput={false}
             value={verseOrder}
             pageNames={verseOrderPageNames}
+            source={verseOrderSource}
+            savedOrders={verseOrderSaved}
+            onUseSavedOrder={(order) =>
+              onCommand({ type: "verseOrder", value: order })
+            }
             label={`Verse order — ${queuedSelection ? "selected item" : "current item"}`}
             onChange={(value) => onCommand({ type: "verseOrder", value })}
             disabled={!active}
