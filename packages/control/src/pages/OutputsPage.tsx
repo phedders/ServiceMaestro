@@ -63,6 +63,27 @@ function blankOutput(): DisplayOutput {
   };
 }
 
+const TEMPLATE_DEFAULTS = new Map(
+  DEFAULT_DISPLAY_OUTPUTS.map((output) => [output.template, output]),
+);
+
+function designSettings(output: DisplayOutput) {
+  return {
+    layout: output.layout,
+    panel: output.panel,
+    text: output.text,
+    content: output.content,
+    image: output.image,
+  };
+}
+
+function matchesBuiltInDesign(output: DisplayOutput): boolean {
+  const current = JSON.stringify(designSettings(output));
+  return DEFAULT_DISPLAY_OUTPUTS.some(
+    (entry) => JSON.stringify(designSettings(entry)) === current,
+  );
+}
+
 function numberValue(value: string, fallback: number): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -182,6 +203,29 @@ export default function OutputsPage({
 
   function setField<K extends keyof DisplayOutput>(key: K, value: DisplayOutput[K]) {
     setDraft((current) => (current ? { ...current, [key]: value } : current));
+  }
+
+  function changeTemplate(template: DisplayOutputTemplate) {
+    setDraft((current) => {
+      if (!current) return current;
+      const defaults = TEMPLATE_DEFAULTS.get(template);
+      // A newly created output starts from the full-screen design. When the
+      // design is still one of the built-in templates, adopt the chosen
+      // template's layout and page defaults instead of keeping the old
+      // single-page/centred settings.
+      if (!defaults || !matchesBuiltInDesign(current)) {
+        return { ...current, template };
+      }
+      return {
+        ...current,
+        template,
+        layout: structuredClone(defaults.layout),
+        panel: structuredClone(defaults.panel),
+        text: structuredClone(defaults.text),
+        content: structuredClone(defaults.content),
+        image: structuredClone(defaults.image),
+      };
+    });
   }
 
   function setLayout<K extends keyof DisplayOutput["layout"]>(
@@ -522,8 +566,9 @@ export default function OutputsPage({
                 <select
                   value={draft.template}
                   onChange={(event) =>
-                    setField("template", event.target.value as DisplayOutputTemplate)
+                    changeTemplate(event.target.value as DisplayOutputTemplate)
                   }
+                  title="The template defines the page structure and default layout"
                 >
                   {DISPLAY_OUTPUT_TEMPLATES.map((template) => (
                     <option key={template} value={template}>
@@ -602,8 +647,10 @@ export default function OutputsPage({
               </div>
             </div>
             <p className="hint">
-              Template controls the underlying page structure. Changing it requires reloading an
-              already-open output.
+              Template controls the underlying page structure. If the layout and page settings
+              still match a built-in template, choosing a different template also applies that
+              template's defaults, such as current-plus-upcoming pages for Stage and Chords. Reload
+              an already-open output after changing its template.
             </p>
           </section>
 

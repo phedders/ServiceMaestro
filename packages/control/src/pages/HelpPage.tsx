@@ -696,8 +696,9 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
           An output can optionally <strong>Show song files</strong>. Choose a primary file type and
           a fallback type, such as Lead sheet then Chords. While a matching file is shown, that
           output displays a scrollable copy and ignores page changes; if neither file exists it uses
-          its normal page view. During Stage preview it follows the queued song when Show previews
-          is enabled.
+          its normal page view. Choosing a Stage or Chords template applies that template's layout
+          and current-plus-upcoming page defaults when the output still has a built-in design.
+          During Stage preview it follows the queued song when Show previews is enabled.
         </p>
         <p className="hint">
           Open <code>/display/outputs</code> on a display to choose from the enabled outputs by

@@ -143,6 +143,115 @@ test("seeds, resolves and separates shared and local display outputs", () => {
   assert.deepEqual(data.mapKeys, ["main"]);
 });
 
+test("applies Stage and Chords template defaults to file outputs created from Full", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-outputs-template-defaults-"));
+  const emptyEnv = path.join(dir, "empty.env");
+  const emptyConfig = path.join(dir, "config.yaml");
+  fs.writeFileSync(emptyEnv, "");
+  fs.writeFileSync(emptyConfig, "{}\n");
+
+  const script = `
+    const base = process.env.SM_MODULE_BASE;
+    const { db } = await import(base + "db.js");
+    const { DEFAULT_DISPLAY_OUTPUTS } = await import("@sm/shared");
+    const now = new Date().toISOString();
+    const insert = db.prepare(
+      "INSERT INTO display_outputs (id, label, template, scope, sort_order, config_json, created_at, updated_at) VALUES (?, ?, ?, 'shared', ?, ?, ?, ?)",
+    );
+    const full = structuredClone(DEFAULT_DISPLAY_OUTPUTS.find((entry) => entry.id === "full"));
+    delete full.scope;
+    const fileOutput = (id, label, template, overrides = {}) => ({
+      ...structuredClone(full),
+      id,
+      label,
+      template,
+      files: { enabled: true, primary: "lead_sheet", fallback: "chords" },
+      ...overrides,
+    });
+    const outputs = [
+      fileOutput("lead-sheets", "Lead sheets", "stage"),
+      fileOutput("score", "Score", "chords"),
+      fileOutput("custom-stage", "Custom stage", "stage", {
+        content: { ...full.content, showChords: true },
+      }),
+    ];
+    outputs.forEach((output, index) => {
+      insert.run(output.id, output.label, output.template, index, JSON.stringify(output), now, now);
+    });
+    const {
+      listDisplayOutputs,
+      replaceSharedDisplayOutputs,
+      applyTemplateDefaultsToFileOutputs,
+    } = await import(base + "display-outputs.js");
+    const summarize = (output) => ({
+      pages: output.content.pages,
+      showMeta: output.content.showMeta,
+      showSectionLabels: output.content.showSectionLabels,
+      showChords: output.content.showChords,
+      showSplitWords: output.content.showSplitWords,
+      align: output.layout.align,
+    });
+    const migrated = listDisplayOutputs();
+    // Simulate a Git pull that restores the old shared definition, then check
+    // that the fix is applied again.
+    replaceSharedDisplayOutputs([structuredClone(outputs[0])]);
+    applyTemplateDefaultsToFileOutputs();
+    const afterReplace = listDisplayOutputs()[0];
+    console.log(JSON.stringify({
+      initial: Object.fromEntries(migrated.map((output) => [output.id, summarize(output)])),
+      afterReplace: summarize(afterReplace),
+    }));
+  `;
+
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      SM_ENV_FILE: emptyEnv,
+      SM_CONFIG_FILE: emptyConfig,
+      SM_DATA_DIR: dir,
+      SM_GIT_ENABLED: "false",
+      SM_MODULE_BASE: moduleBase,
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const data = JSON.parse(result.stdout);
+  assert.deepEqual(data.initial, {
+    "lead-sheets": {
+      pages: "upcoming",
+      showMeta: true,
+      showSectionLabels: true,
+      showChords: false,
+      showSplitWords: false,
+      align: "left",
+    },
+    score: {
+      pages: "upcoming",
+      showMeta: true,
+      showSectionLabels: true,
+      showChords: true,
+      showSplitWords: true,
+      align: "center",
+    },
+    "custom-stage": {
+      pages: "current",
+      showMeta: false,
+      showSectionLabels: false,
+      showChords: true,
+      showSplitWords: false,
+      align: "center",
+    },
+  });
+  assert.deepEqual(data.afterReplace, {
+    pages: "upcoming",
+    showMeta: true,
+    showSectionLabels: true,
+    showChords: false,
+    showSplitWords: false,
+    align: "left",
+  });
+});
+
 test("enables previews for existing Stage and Chords outputs once", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-outputs-preview-migration-"));
   const emptyEnv = path.join(dir, "empty.env");

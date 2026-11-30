@@ -185,6 +185,57 @@ function migrateStagePreviews(): void {
 
 migrateStagePreviews();
 
+function designSettings(output: DisplayOutput) {
+  return {
+    layout: output.layout,
+    panel: output.panel,
+    text: output.text,
+    content: output.content,
+    image: output.image,
+  };
+}
+
+/**
+ * New outputs are created from the full-screen default and then given a
+ * template. Adopt that template's layout and page defaults when the design is
+ * still the untouched full-screen one, so a Stage or Chords output falls back
+ * to the named template view instead of a single full-screen page.
+ */
+export function applyTemplateDefaultsToFileOutputs(): void {
+  const full = DEFAULT_DISPLAY_OUTPUTS.find((output) => output.id === "full");
+  if (!full) return;
+  const fullDesign = JSON.stringify(designSettings(full));
+  const update = db.prepare(
+    "UPDATE display_outputs SET config_json = ?, updated_at = ? WHERE id = ?",
+  );
+  const now = new Date().toISOString();
+  for (const row of allRows()) {
+    const existing = rowToEntry(row);
+    if (!existing.files.enabled) continue;
+    if (existing.template !== "stage" && existing.template !== "chords") continue;
+    if (JSON.stringify(designSettings(existing)) !== fullDesign) continue;
+    const defaults = DEFAULT_DISPLAY_OUTPUTS.find(
+      (output) => output.template === existing.template,
+    );
+    if (!defaults) continue;
+    const { scope: _scope, ...output } = existing;
+    update.run(
+      JSON.stringify({
+        ...output,
+        layout: defaults.layout,
+        panel: defaults.panel,
+        text: defaults.text,
+        content: defaults.content,
+        image: defaults.image,
+      }),
+      now,
+      row.id,
+    );
+  }
+}
+
+applyTemplateDefaultsToFileOutputs();
+
 function conflict(
   output: DisplayOutput,
   rows: OutputRow[],

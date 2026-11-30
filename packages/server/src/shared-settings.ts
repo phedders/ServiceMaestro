@@ -19,7 +19,11 @@ import { GIT_REPOS } from "./config.js";
 import { getAppSettings, saveAppSettings } from "./settings.js";
 import { getDisplayConfig, saveDisplayConfig } from "./display-config.js";
 import { getBackgroundColors, saveBackgroundColors } from "./backgrounds.js";
-import { replaceSharedDisplayOutputs, sharedDisplayOutputs } from "./display-outputs.js";
+import {
+  applyTemplateDefaultsToFileOutputs,
+  replaceSharedDisplayOutputs,
+  sharedDisplayOutputs,
+} from "./display-outputs.js";
 import { getIntegrationSettings } from "./integrations.js";
 import { getMqttSettings, saveMqttSettings } from "./mqtt-settings.js";
 
@@ -208,7 +212,13 @@ export function applySharedSettings(shared: SharedSettings): void {
   if (shared.appSettings) saveAppSettings(shared.appSettings);
   if (shared.displayConfig) saveDisplayConfig(shared.displayConfig);
   if (shared.backgroundColors) saveBackgroundColors(shared.backgroundColors);
-  if (shared.outputs) replaceSharedDisplayOutputs(shared.outputs);
+  if (shared.outputs) {
+    replaceSharedDisplayOutputs(shared.outputs);
+    // Older shared settings may still contain file outputs created from the
+    // full-screen design. Re-apply the named template defaults after every
+    // Git import so pulling shared settings cannot undo the fix.
+    applyTemplateDefaultsToFileOutputs();
+  }
   if (
     shared.adapters?.mqtt &&
     getIntegrationSettings().mqtt === "shared"
