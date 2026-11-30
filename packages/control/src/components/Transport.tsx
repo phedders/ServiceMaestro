@@ -19,6 +19,11 @@ export function Transport({
   const autoplay = live.autoplay;
   const queuedSelection =
     live.queuedItemIndex != null && live.queuedItemIndex !== live.itemIndex;
+  const previewAvailable =
+    active &&
+    queuedSelection &&
+    Boolean(live.queuedPages?.length);
+  const previewHighlighted = previewAvailable && !live.stagePreview;
   const shownMaxLines =
     queuedSelection && live.queuedMaxLines != null ? live.queuedMaxLines : live.maxLines;
   return (
@@ -50,19 +55,16 @@ export function Transport({
         </button>
         <button
           type="button"
-          className={`button ${live.stagePreview ? "primary" : "ghost"}`}
-          disabled={
-            !active ||
-            live.queuedItemIndex == null ||
-            live.queuedItemIndex === live.itemIndex ||
-            !live.queuedPages?.length
-          }
+          className={`button ${previewHighlighted ? "primary stage-preview-ready" : "ghost"}`}
+          disabled={!previewAvailable}
           aria-pressed={live.stagePreview}
           onClick={() => onCommand({ type: "stagePreview" })}
           title={
-            live.queuedItemIndex != null && live.queuedItemIndex !== live.itemIndex
-              ? "Preload the queued item on outputs with Stage previews enabled, starting at page 1"
-              : "Select an item in the Pages panel to enable stage preview"
+            live.stagePreview
+              ? "Hide the queued item preview"
+              : previewAvailable
+                ? "Show the queued item on outputs with Show previews enabled, starting at page 1"
+                : "Select an item in the Pages panel to enable stage preview"
           }
         >
           Stage preview

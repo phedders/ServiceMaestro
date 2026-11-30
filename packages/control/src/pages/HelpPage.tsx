@@ -131,7 +131,8 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 that is not live yet. It toggles the queued item from page 1 on outputs with{" "}
                 <strong>Show previews</strong> enabled, without changing fullscreen or other
                 outputs. Show previews is on by default for Stage and Chords; it turns off
-                automatically when the queued item goes live.
+                automatically when the queued item goes live. The button highlights while a
+                queued preview is available but not currently shown.
               </li>
               <li>
                 <strong>Transition</strong> chooses <strong>Fade</strong> or <strong>Scroll</strong>

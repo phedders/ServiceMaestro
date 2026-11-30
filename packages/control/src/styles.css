@@ -1322,6 +1322,28 @@ body.resizing-live-queue {
   flex: 1;
 }
 
+.stage-preview-ready {
+  animation: stage-preview-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes stage-preview-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(76, 194, 255, 0);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(76, 194, 255, 0.18),
+      0 0 14px rgba(76, 194, 255, 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-preview-ready {
+    animation: none;
+  }
+}
+
 .stepper {
   display: flex;
   align-items: center;
