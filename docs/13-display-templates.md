@@ -6,15 +6,15 @@ Immediate changes implemented on 2026-11-10.
 
 | Role | Canonical route | Aliases | Chords |
 | --- | --- | --- | --- |
-| Lower-third / main (`lowerthird`) | `/display/lowerthird` | `/display/twothirds`, `/display/main`, `/display/lower`, `/obs-main`, `/obs-lower`, `/obs-lowerthird`, `/obs-twothirds` | hidden |
-| Centered two-thirds | `/display/two-thirds` | `/display/two_thirds`, `/obs-two-thirds` | hidden |
-| Full screen (`full`) | `/display/full` | `/display/fullscreen`, `/display/mainfull`, `/obs-mainfull`, `/obs-fullscreen` | hidden |
-| Stage monitor | `/display/stage` | `/obs-stage` | hidden |
-| Chords view | `/display/chords` | `/obs-chords` | visible |
+| Lower-third / main (`lowerthird`) | `/display/lowerthird` | `/obs-main`, `/obs-lower`, `/obs-lowerthird`, `/obs-twothirds` (control origin) | hidden |
+| Centered two-thirds | `/display/two-thirds` | `/obs-two-thirds` (control origin) | hidden |
+| Full screen (`full`) | `/display/full` | `/obs-mainfull`, `/obs-fullscreen` (control origin) | hidden |
+| Stage monitor | `/display/stage` | `/obs-stage` (control origin) | hidden |
+| Chords view | `/display/chords` | `/obs-chords` (control origin) | visible |
 
 Control-origin routes take the usual `?token=…` output token. The plain-HTTP display listener is token-free by default; set `SM_DISPLAY_REQUIRE_TOKEN=true` to require the token there too.
 
-These are now **seeded default outputs**, not hard-coded routes. Manage them in **Menu → Outputs**. Each output has a stable ID and maps to `/display/<id>`. Aliases such as `main`, `twothirds`, `fullscreen` and `two_thirds` resolve through the output definitions. Removing an output removes its route and aliases on the display listener.
+These are now **seeded default outputs**, not hard-coded routes. Manage them in **Menu → Outputs**. Each output has a stable ID and maps to `/display/<id>`. New installations seed no output aliases; add any required `/display/*` aliases per output in the editor. Existing installations keep aliases already saved. The `/obs-*` compatibility routes remain available on the control origin. Removing an output removes its canonical route and any configured aliases on the display listener.
 
 ### Output definitions
 

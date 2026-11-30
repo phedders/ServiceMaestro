@@ -710,10 +710,12 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
           <strong>Menu → Outputs</strong>; each output uses <code>/display/&lt;id&gt;</code> and can
           define its own fade, background, layout, panel, text and page visibility. Outputs that
           preview upcoming pages hide their scrollbars by default; enable{" "}
-          <strong>Show scrollbar</strong> under <strong>Content</strong> when needed. Legacy aliases
-          such as <code>/display/twothirds</code>, <code>/display/main</code> and
-          <code> /display/fullscreen</code> are attached to the default outputs. Displays receive a
-          full snapshot on reconnect, so refreshing OBS does not lose the current screen. Add a
+          <strong>Show scrollbar</strong> under <strong>Content</strong> when needed. Add aliases per
+          output in <strong>Menu → Outputs</strong>; new installations no longer seed the old
+          <code>/display/main</code>, <code>/display/twothirds</code> or{" "}
+          <code>/display/fullscreen</code> aliases, though existing installations keep any saved
+          aliases. Displays receive a full snapshot on reconnect, so refreshing OBS does not lose
+          the current screen. Add a
           clock overlay to any output in <strong>Menu → Outputs</strong>; choose analogue (no
           numbers), digital 24-hour or digital 12-hour, and the overlay remains visible while
           content is blank or changing. Ask your administrator for the production token; never

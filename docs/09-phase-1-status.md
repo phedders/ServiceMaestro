@@ -12,7 +12,7 @@ SM_ADMIN_PASSWORD='change-me' npm start
 ```
 
 - Login: seeded `admin` / `SM_ADMIN_PASSWORD`.
-- Displays: `/display/lowerthird`, `/display/full`, `/display/stage` and `/display/chords` (with `/display/twothirds`, `/display/main`, `/display/lower`, `/display/fullscreen` and `/display/mainfull` aliases), `?token=dev-output`. A read-only listener on `SM_DISPLAY_PORT` (default `8081`) serves only the `/display/*` tree; `/obs-*` compatibility aliases remain on the control port.
+- Displays: `/display/lowerthird`, `/display/full`, `/display/stage` and `/display/chords`, with optional per-output aliases, `?token=dev-output`. A read-only listener on `SM_DISPLAY_PORT` (default `8081`) serves only the `/display/*` tree; `/obs-*` compatibility aliases remain on the control port.
 - Docker image builds and runs as UID 10001; health check passes.
 
 ## Implemented

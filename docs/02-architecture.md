@@ -242,9 +242,9 @@ Rules:
 | `/display/assets/*` | Display JS/CSS assets | read-only |
 | `/display/fonts/*` | Cached Google Fonts and `/display/fonts/all.css` | read-only |
 | `/display/images/file` | Set-list image file delivery | output token (or control session on port 8080) |
-| `/display/lowerthird` | Lower-third / main lyric output (aliases `/display/twothirds`, `/display/main`, `/display/lower`, `/obs-main` on the control port) | `?token=` or `?key=` |
-| `/display/two-thirds` | Centered two-thirds output (also `/display/two_thirds`) | `?token=` |
-| `/display/full` | Full-screen output (aliases `/display/fullscreen`, `/display/mainfull`, `/obs-mainfull`) | `?token=` |
+| `/display/lowerthird` | Lower-third / main lyric output (`/obs-main` compatibility route on the control port; other aliases are per-output configuration) | `?token=` or `?key=` |
+| `/display/two-thirds` | Centered two-thirds output (`/obs-two-thirds` compatibility route; aliases are per-output configuration) | `?token=` |
+| `/display/full` | Full-screen output (`/obs-mainfull`, `/obs-fullscreen` compatibility routes; aliases are per-output configuration) | `?token=` |
 | `/display/stage` | Stage monitor (lyrics, notes, next pages; no chords) | `?token=` |
 | `/display/chords` | Chords view | `?token=` |
 | `/display/socket.ro.io` | Output-only Socket.IO stream; receives snapshots, accepts no commands | output token |

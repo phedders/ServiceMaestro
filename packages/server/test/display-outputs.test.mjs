@@ -36,13 +36,13 @@ test("seeds, resolves and separates shared and local display outputs", () => {
     const updated = updateDisplayOutput("youth-full", { ...local, label: "Youth fullscreen" });
     const conflict = (() => {
       try {
-        createDisplayOutput({ ...local, id: "main" }, "local");
+        createDisplayOutput({ ...local, id: "youth" }, "local");
         return "no error";
       } catch (error) {
         return error.message;
       }
     })();
-    const resolved = resolveDisplayOutput("main");
+    const resolved = resolveDisplayOutput("youth");
     const deleted = deleteDisplayOutput("youth-full");
 
     const customShared = {
@@ -73,6 +73,7 @@ test("seeds, resolves and separates shared and local display outputs", () => {
       showIn: Object.fromEntries(
         defaults.map((entry) => [entry.id, entry.showIn]),
       ),
+      defaultAliases: defaults.map((entry) => entry.aliases),
       local: { id: local.id, scope: local.scope },
       updatedLabel: updated.label,
       conflict,
@@ -130,10 +131,11 @@ test("seeds, resolves and separates shared and local display outputs", () => {
       musicians: true,
     });
   }
+  assert.deepEqual(data.defaultAliases, [[], [], [], [], []]);
   assert.deepEqual(data.local, { id: "youth-full", scope: "local" });
   assert.equal(data.updatedLabel, "Youth fullscreen");
-  assert.match(data.conflict, /already in use: main/);
-  assert.equal(data.resolvedId, "lowerthird");
+  assert.match(data.conflict, /already in use: youth/);
+  assert.equal(data.resolvedId, "youth-full");
   assert.equal(data.deleted, true);
   assert.deepEqual(data.afterReplace, [{ id: "main", scope: "shared" }]);
   assert.equal(data.sharedCount, 1);
