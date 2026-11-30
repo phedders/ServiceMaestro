@@ -13,8 +13,8 @@ test("lists enabled outputs by friendly name and carries the token", () => {
   assert.match(html, />Chord charts</);
   assert.match(html, />Lower-third lyrics</);
   assert.doesNotMatch(html, />Stage</);
-  assert.match(html, /value="\/display\/stage\?token=secret-token"/);
-  assert.match(html, /value="\/display\/chords\?token=secret-token"/);
+  assert.match(html, /href="\/display\/stage\?token=secret-token"/);
+  assert.match(html, /href="\/display\/chords\?token=secret-token"/);
 });
 
 test("falls back to the label, skips disabled outputs and escapes names", () => {
@@ -37,5 +37,5 @@ test("shows an empty state when no outputs are enabled", () => {
     entries().map((output) => ({ ...output, enabled: false })),
   );
   assert.match(html, /No enabled outputs are configured/);
-  assert.doesNotMatch(html, /<select id="sm-output-select"/);
+  assert.doesNotMatch(html, /class="output-button"/);
 });

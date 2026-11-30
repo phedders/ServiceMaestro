@@ -24,7 +24,7 @@ export function outputSelectorDocument(
   const enabled = outputs
     .filter((output) => output.enabled)
     .sort((a, b) => displayName(a).localeCompare(displayName(b)));
-  const options = enabled
+  const buttons = enabled
     .map((output) => {
       const params = new URLSearchParams();
       if (token) params.set("token", token);
@@ -32,9 +32,9 @@ export function outputSelectorDocument(
         params.size ? `?${params.toString()}` : ""
       }`;
       const description = output.description.trim();
-      return `<option value="${escapeHtml(href)}"${
+      return `<a class="output-button" href="${escapeHtml(href)}"${
         description ? ` title="${escapeHtml(description)}"` : ""
-      }>${escapeHtml(displayName(output))}</option>`;
+      }>${escapeHtml(displayName(output))}</a>`;
     })
     .join("\n");
 
@@ -76,18 +76,31 @@ export function outputSelectorDocument(
       }
       h1 { margin: 0; font-size: clamp(1.3rem, 3vw, 1.8rem); }
       p { margin: 0; color: #93a4ba; line-height: 1.5; }
-      label { display: grid; gap: 8px; color: #b8c7da; font-size: 0.84rem; }
-      select {
-        width: 100%;
-        padding: 16px 18px;
+      .output-buttons {
+        display: grid;
+        gap: 10px;
+      }
+      .output-button {
+        display: block;
+        padding: 14px 18px;
         border: 1px solid #304156;
         border-radius: 12px;
         background: #101a26;
         color: #f2f7ff;
         font: inherit;
-        font-size: 1.12rem;
+        font-size: 1.08rem;
+        font-weight: 650;
+        text-align: center;
+        text-decoration: none;
+        transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
       }
-      select:focus { outline: 2px solid #4cc2ff; outline-offset: 2px; }
+      .output-button:hover,
+      .output-button:focus-visible {
+        border-color: #4cc2ff;
+        background: rgba(76, 194, 255, 0.14);
+      }
+      .output-button:focus-visible { outline: 2px solid #4cc2ff; outline-offset: 2px; }
+      .output-button:active { transform: translateY(1px); }
       .hint { font-size: 0.78rem; }
       .empty { color: #fbbf24; }
     </style>
@@ -100,25 +113,11 @@ export function outputSelectorDocument(
       </div>
       ${
         enabled.length
-          ? `<label>
-        Output
-        <select id="sm-output-select" autofocus>
-          <option value="">Choose an output…</option>
-          ${options}
-        </select>
-      </label>`
+          ? `<div class="output-buttons">${buttons}</div>`
           : '<p class="empty">No enabled outputs are configured.</p>'
       }
-      <p class="hint">The selection opens immediately and is not saved.</p>
+      <p class="hint">Choose an output to open it. Nothing is saved.</p>
     </main>
-    <script>
-      const select = document.getElementById("sm-output-select");
-      if (select) {
-        select.addEventListener("change", () => {
-          if (select.value) window.location.assign(select.value);
-        });
-      }
-    </script>
   </body>
 </html>`;
 }
