@@ -312,6 +312,18 @@ img.brand-mark.large {
   flex: 1;
   gap: 4px;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.app.topbar-mode .nav::-webkit-scrollbar,
+.app.topbar-mode .sidebar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.app.topbar-mode .sidebar {
+  scrollbar-width: none;
 }
 
 .app.topbar-mode .nav button,
@@ -7535,8 +7547,10 @@ body.resizing-live-queue {
   }
 }
 
-/* Progressively move primary navigation into the burger as the top bar narrows. */
-@media (max-width: 1280px) {
+/* Progressively move primary navigation into the burger as the top bar narrows.
+   The breakpoints leave room for the brand, quick controls and admin actions
+   before the nav is allowed to overflow. */
+@media (max-width: 1500px) {
   .app.topbar-mode .nav-help {
     display: none;
   }
@@ -7551,26 +7565,26 @@ body.resizing-live-queue {
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1400px) {
   .app.topbar-mode .nav-churchsuite,
   .app.topbar-mode .nav-reports {
     display: none;
   }
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1250px) {
   .app.topbar-mode .nav-bible {
     display: none;
   }
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1150px) {
   .app.topbar-mode .nav-images {
     display: none;
   }
 }
 
-@media (max-width: 940px) {
+@media (max-width: 1050px) {
   .app.topbar-mode .nav-songs {
     display: none;
   }
@@ -7606,6 +7620,18 @@ body.resizing-live-queue {
     flex: 1;
     gap: 4px;
     overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .app .nav::-webkit-scrollbar,
+  .app .sidebar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .app .sidebar {
+    scrollbar-width: none;
   }
 
   .app .nav button,
