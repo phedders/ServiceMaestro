@@ -15,6 +15,8 @@ import { startMqttBridge, stopMqttBridge } from "./mqtt-bridge.js";
 import { getAppSettings } from "./settings.js";
 import { startSongSelectWatcher } from "./songselect-watch.js";
 import { prepareControlTls } from "./tls.js";
+import { installHttpToHttpsRedirect } from "./https-redirect.js";
+import type { Server as HttpsServer } from "node:https";
 
 if (PORT === DISPLAY_PORT) {
   console.error("[sm] SM_PORT and SM_DISPLAY_PORT must be different ports");
@@ -28,6 +30,7 @@ const tls = SSL_ENABLED
     })
   : null;
 const { app, io, outputIo } = await buildApp(tls);
+if (tls) installHttpToHttpsRedirect(app.server as HttpsServer);
 // Load stored settings before serving requests so Bible display names are ready.
 getAppSettings();
 if (ADMIN_PASSWORD === "admin") {
