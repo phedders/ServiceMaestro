@@ -1355,6 +1355,7 @@ export interface AppSettings {
   songSheetFontSize: number;
   songSheetColumns: number;
   songApproval: SongApprovalMode;
+  openLpRemoteUrl: string | null;
 }
 
 export const CLICKER_ACTION_IDS = [
@@ -2426,6 +2427,16 @@ export interface OpenLpApplyReport {
   errors: string[];
 }
 
+export interface OpenLpSyncResult {
+  preview: {
+    total: number;
+    newCount: number;
+    changedCount: number;
+    unchangedCount: number;
+  };
+  report: OpenLpApplyReport;
+}
+
 export const REPORT_EXPORT_FORMATS = ["csv", "ods", "pdf", "doc", "odt"] as const;
 export type ReportExportFormat = (typeof REPORT_EXPORT_FORMATS)[number];
 
@@ -3199,6 +3210,7 @@ export const appSettingsSchema = z.object({
   songSheetFontSize: z.number().int().min(8).max(28).default(15),
   songSheetColumns: z.number().int().min(1).max(3).default(1),
   songApproval: z.enum(SONG_APPROVAL_MODES).default("not-required"),
+  openLpRemoteUrl: z.string().trim().url().max(2000).nullable().default(null),
 });
 
 export const clickerConfigSchema = z

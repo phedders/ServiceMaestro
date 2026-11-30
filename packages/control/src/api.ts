@@ -43,6 +43,7 @@ import type {
   MqttPublicControl,
   OpenLpApplyReport,
   OpenLpScan,
+  OpenLpSyncResult,
   MqttSettings,
   MqttSettingsInput,
   MqttStatus,
@@ -723,6 +724,12 @@ export const api = {
   deleteAsset: (id: string) => request<{ ok: true }>(`/api/assets/${id}`, { method: "DELETE" }),
 
   scanImports: () => request<SongImportScan>("/api/import/scan"),
+  openLpRemote: () =>
+    request<{ url: string | null }>("/api/import/openlp/remote"),
+  downloadOpenLpDatabase: () =>
+    request<OpenLpScan>("/api/import/openlp/download", { method: "POST" }),
+  syncOpenLpDatabase: () =>
+    request<OpenLpSyncResult>("/api/import/openlp/sync", { method: "POST" }),
   previewOpenLpDatabase: async (file: File) => {
     const form = new FormData();
     form.append("file", file, file.name);

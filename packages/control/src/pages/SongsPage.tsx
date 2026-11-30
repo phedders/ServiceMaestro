@@ -153,6 +153,7 @@ export default function SongsPage({
   const [openlpApplying, setOpenlpApplying] = useState(false);
   const [showOpenlpUnchanged, setShowOpenlpUnchanged] = useState(false);
   const [openlpApprovedBy, setOpenlpApprovedBy] = useState("");
+  const [openlpRemoteUrl, setOpenlpRemoteUrl] = useState<string | null>(null);
   const [importReport, setImportReport] = useState<SongImportReport | null>(null);
   const [importDecisions, setImportDecisions] = useState<
     Record<
@@ -706,6 +707,13 @@ export default function SongsPage({
     setHistory(null);
   }, [selectedId]);
 
+  useEffect(() => {
+    api
+      .openLpRemote()
+      .then((result) => setOpenlpRemoteUrl(result.url))
+      .catch(() => undefined);
+  }, []);
+
   async function toggleSetlistHistory() {
     if (!selectedId) return;
     if (historyOpen) {
@@ -842,6 +850,33 @@ export default function SongsPage({
       notify(error instanceof ApiError ? error.message : "Could not scan songs folder", "error");
     } finally {
       setScanning(false);
+    }
+  }
+
+  async function downloadOpenLpDatabase() {
+    setOpenlpScanning(true);
+    setOpenlpScan(null);
+    setOpenlpSelected(new Set());
+    try {
+      const result = await api.downloadOpenLpDatabase();
+      setOpenlpScan(result);
+      setOpenlpSelected(
+        new Set(
+          result.songs
+            .filter((song) => song.status !== "unchanged")
+            .map((song) => song.sourceRef),
+        ),
+      );
+      notify(
+        `Downloaded OpenLP database: ${result.newCount} new, ${result.changedCount} changed, ${result.unchangedCount} unchanged`,
+      );
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not download OpenLP database",
+        "error",
+      );
+    } finally {
+      setOpenlpScanning(false);
     }
   }
 
@@ -1912,6 +1947,16 @@ export default function SongsPage({
           >
             {openlpScanning ? "Scanning…" : "Scan database"}
           </button>
+          {openlpRemoteUrl && (
+            <button
+              className="button"
+              onClick={() => void downloadOpenLpDatabase()}
+              disabled={!canWrite || openlpScanning || openlpApplying}
+              title={`Download ${openlpRemoteUrl} and compare it with the local song library`}
+            >
+              Download from URL
+            </button>
+          )}
           <label className="openlp-approved-by">
             Set approved by (optional)
             <input
@@ -1936,6 +1981,12 @@ export default function SongsPage({
             {openlpApplying ? "Applying…" : `Apply selected (${openlpSelected.size})`}
           </button>
         </div>
+        {!openlpRemoteUrl && (
+          <p className="hint">
+            Set a remote <code>songs.sqlite</code> URL in Settings → OpenLP database sync to
+            download it here without uploading a file.
+          </p>
+        )}
         {openlpApprovedBy.trim() && (
           <p className="hint">
             Applied OpenLP songs will be marked <strong>Approved by {openlpApprovedBy.trim()}</strong>{" "}

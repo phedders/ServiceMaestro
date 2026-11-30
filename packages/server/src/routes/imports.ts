@@ -7,9 +7,11 @@ import { parseSongFile } from "../importers/index.js";
 import {
   applyOpenLpScan,
   discardOpenLpScan,
+  downloadOpenLpRemote,
   previewOpenLpScan,
   storeOpenLpScan,
 } from "../openlp-db.js";
+import { getAppSettings } from "../settings.js";
 
 const applySchema = z.object({
   paths: z.array(z.string().min(1).max(1000)).max(2000).optional(),
@@ -66,6 +68,62 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
           parsed.data.decisions,
           { simplifyPageIds: parsed.data.simplifyPageIds },
         );
+      } catch (error) {
+        return reply.code(400).send({ error: (error as Error).message });
+      }
+    },
+  );
+
+  app.get(
+    "/api/import/openlp/remote",
+    { preHandler: [requireAuth, requirePermission("songs")] },
+    async () => ({ url: getAppSettings().openLpRemoteUrl }),
+  );
+
+  app.post(
+    "/api/import/openlp/download",
+    { preHandler: [requireAuth, requirePermission("songs")] },
+    async (_request, reply) => {
+      try {
+        const downloaded = await downloadOpenLpRemote(
+          getAppSettings().openLpRemoteUrl,
+        );
+        const scanId = storeOpenLpScan(downloaded.buffer, downloaded.filename);
+        try {
+          return previewOpenLpScan(scanId, downloaded.filename);
+        } catch (error) {
+          discardOpenLpScan(scanId);
+          throw error;
+        }
+      } catch (error) {
+        return reply.code(400).send({ error: (error as Error).message });
+      }
+    },
+  );
+
+  app.post(
+    "/api/import/openlp/sync",
+    { preHandler: [requireAuth, requirePermission("songs")] },
+    async (_request, reply) => {
+      try {
+        const downloaded = await downloadOpenLpRemote(
+          getAppSettings().openLpRemoteUrl,
+        );
+        const scanId = storeOpenLpScan(downloaded.buffer, downloaded.filename);
+        const preview = previewOpenLpScan(scanId, downloaded.filename);
+        const selected = preview.songs
+          .filter((song) => song.status !== "unchanged")
+          .map((song) => song.sourceRef);
+        const report = applyOpenLpScan(scanId, selected);
+        return {
+          preview: {
+            total: preview.total,
+            newCount: preview.newCount,
+            changedCount: preview.changedCount,
+            unchangedCount: preview.unchangedCount,
+          },
+          report,
+        };
       } catch (error) {
         return reply.code(400).send({ error: (error as Error).message });
       }

@@ -286,6 +286,11 @@ function options(): SystemInfoOption[] {
             : "Not required",
       state: settings.songApproval === "required" ? "warning" : "info",
     },
+    {
+      label: "OpenLP remote",
+      value: settings.openLpRemoteUrl ? "Configured" : "Not configured",
+      state: settings.openLpRemoteUrl ? "on" : "info",
+    },
   ];
   if (adapters.songSelect !== "off") {
     list.push({

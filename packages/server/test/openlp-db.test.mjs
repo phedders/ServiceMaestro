@@ -20,11 +20,11 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
     import fs from "node:fs";
     import path from "node:path";
     import Database from "better-sqlite3";
+    import http from "node:http";
     const base = process.env.SM_MODULE_BASE;
     const { db } = await import(base + "db.js");
-    const { storeOpenLpScan, previewOpenLpScan, applyOpenLpScan } = await import(
-      base + "openlp-db.js"
-    );
+    const { storeOpenLpScan, previewOpenLpScan, applyOpenLpScan, downloadOpenLpRemote } =
+      await import(base + "openlp-db.js");
     const now = new Date().toISOString();
     db.prepare(
       \`INSERT INTO songs
@@ -116,7 +116,36 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
       )
       .get();
 
+    const fixtureBytes = fs.readFileSync(path.join(process.env.SM_DATA_DIR, "songs.sqlite"));
+    const server = http.createServer((_request, response) => {
+      response.setHeader("content-type", "application/octet-stream");
+      response.setHeader("content-length", fixtureBytes.length);
+      response.end(fixtureBytes);
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = server.address().port;
+    let downloaded;
+    try {
+      downloaded = await downloadOpenLpRemote(
+        "http://127.0.0.1:" + port + "/songs.sqlite",
+      );
+    } finally {
+      server.close();
+    }
+    let noUrlError = "";
+    try {
+      await downloadOpenLpRemote(null);
+    } catch (error) {
+      noUrlError = error.message;
+    }
+
     console.log(JSON.stringify({
+      downloaded: {
+        filename: downloaded.filename,
+        bytes: downloaded.buffer.length,
+        matches: downloaded.buffer.equals(fixtureBytes),
+      },
+      noUrlError,
       first: {
         total: first.total,
         newCount: first.newCount,
@@ -157,6 +186,10 @@ test("imports an OpenLP songs.sqlite and updates it without duplicates", () => {
   assert.equal(result.status, 0, result.stderr);
   const data = JSON.parse(result.stdout);
 
+  assert.equal(data.downloaded.filename, "songs.sqlite");
+  assert.ok(data.downloaded.bytes > 0);
+  assert.equal(data.downloaded.matches, true);
+  assert.match(data.noUrlError, /No OpenLP remote URL/);
   assert.equal(data.first.total, 2);
   assert.equal(data.first.newCount, 1);
   assert.equal(data.first.changedCount, 1);

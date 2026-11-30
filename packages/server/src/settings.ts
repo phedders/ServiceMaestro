@@ -20,6 +20,7 @@ const DEFAULTS: AppSettings = {
   songSheetFontSize: 15,
   songSheetColumns: 1,
   songApproval: "not-required",
+  openLpRemoteUrl: null,
 };
 
 const GIT_DEFAULTS: GitSettings = {
@@ -128,6 +129,7 @@ export function getAppSettings(): AppSettings {
     rawSongApproval === "warning" || rawSongApproval === "required"
       ? rawSongApproval
       : DEFAULTS.songApproval;
+  const openLpRemoteUrl = values.get("openlp_remote_url")?.trim() || null;
   return {
     pageNavigation:
       pageNavigation === "next-item" ? "next-item" : DEFAULTS.pageNavigation,
@@ -140,6 +142,7 @@ export function getAppSettings(): AppSettings {
     songSheetFontSize,
     songSheetColumns,
     songApproval,
+    openLpRemoteUrl,
   };
 }
 
@@ -159,6 +162,7 @@ export function saveAppSettings(settings: AppSettings): AppSettings {
   write.run("song_sheet_font_size", String(settings.songSheetFontSize), now);
   write.run("song_sheet_columns", String(settings.songSheetColumns), now);
   write.run("song_approval", settings.songApproval, now);
+  write.run("openlp_remote_url", settings.openLpRemoteUrl ?? "", now);
   return getAppSettings();
 }
 

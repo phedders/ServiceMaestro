@@ -507,7 +507,10 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
               <li>
                 Import from folder scans OpenLP XML, ChordPro and plain-text files. Upload an
                 OpenLP <code>songs.sqlite</code> in <strong>Import from OpenLP database</strong> to
-                review new and changed songs before applying a duplicate-free sync. An optional
+                review new and changed songs before applying a duplicate-free sync. Set a remote
+                HTTP(S) URL in <strong>Settings → OpenLP database sync</strong> to download it from
+                there instead; <strong>Download &amp; sync now</strong> applies changes immediately,
+                while <strong>Download from URL</strong> in Songs opens the review first. An optional
                 <strong> Set approved by</strong> value marks every applied song with that approver
                 string and the current time.
               </li>

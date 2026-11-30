@@ -86,6 +86,7 @@ export default function SettingsPage({
     songSheetFontSize: 15,
     songSheetColumns: 1,
     songApproval: "not-required",
+    openLpRemoteUrl: null,
   });
   const [savedSettings, setSavedSettings] = useState<AppSettings>(settings);
   const [savedShortcuts, setSavedShortcuts] =
@@ -116,6 +117,9 @@ export default function SettingsPage({
   const [gitSaving, setGitSaving] = useState(false);
   const [gitSyncing, setGitSyncing] = useState(false);
   const [gitExporting, setGitExporting] = useState(false);
+  const [openLpUrlDraft, setOpenLpUrlDraft] = useState("");
+  const [openLpSyncing, setOpenLpSyncing] = useState(false);
+  const [openLpSyncResult, setOpenLpSyncResult] = useState("");
 
   async function loadFonts() {
     setLoadingFonts(true);
@@ -138,6 +142,7 @@ export default function SettingsPage({
       .then((result) => {
         setSettings(result.settings);
         setSavedSettings(result.settings);
+        setOpenLpUrlDraft(result.settings.openLpRemoteUrl ?? "");
       })
       .catch(() => undefined);
     api
@@ -551,6 +556,50 @@ export default function SettingsPage({
     notify("Keyboard shortcuts reset to defaults");
   }
 
+  async function saveOpenLpUrl() {
+    const url = openLpUrlDraft.trim() || null;
+    setSavingSettings(true);
+    try {
+      const result = await api.saveSettings({ ...settings, openLpRemoteUrl: url });
+      setSettings(result.settings);
+      setSavedSettings(result.settings);
+      setOpenLpUrlDraft(result.settings.openLpRemoteUrl ?? "");
+      notify("OpenLP database URL saved");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not save OpenLP URL", "error");
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  async function syncOpenLpNow() {
+    const url = openLpUrlDraft.trim() || null;
+    if (!url) {
+      notify("Enter an OpenLP database URL first", "error");
+      return;
+    }
+    setOpenLpSyncing(true);
+    setOpenLpSyncResult("");
+    try {
+      if (url !== settings.openLpRemoteUrl) {
+        const saved = await api.saveSettings({ ...settings, openLpRemoteUrl: url });
+        setSettings(saved.settings);
+        setSavedSettings(saved.settings);
+      }
+      const result = await api.syncOpenLpDatabase();
+      setOpenLpSyncResult(
+        `${result.preview.newCount} new, ${result.preview.changedCount} changed, ${result.preview.unchangedCount} unchanged · imported ${result.report.imported}, updated ${result.report.updated}, skipped ${result.report.skipped}`,
+      );
+      notify(
+        `OpenLP sync complete: ${result.report.imported} imported, ${result.report.updated} updated`,
+      );
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not sync OpenLP database", "error");
+    } finally {
+      setOpenLpSyncing(false);
+    }
+  }
+
   async function updateSongApproval(value: AppSettings["songApproval"]) {
     const next = { ...settings, songApproval: value };
     setSettings(next);
@@ -942,6 +991,50 @@ export default function SettingsPage({
         )}
 
         {user.role === "admin" && <BrandingPanel notify={notify} />}
+
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>OpenLP database sync</h2>
+              <p className="muted">
+                Download an OpenLP <code>songs.sqlite</code> from a remote URL. “Download &amp; sync
+                now” applies all new and changed songs automatically; use Songs → Import from
+                OpenLP database to review changes first.
+              </p>
+            </div>
+            {(savingSettings || openLpSyncing) && (
+              <span className="muted">{openLpSyncing ? "Syncing…" : "Saving…"}</span>
+            )}
+          </div>
+          <label>
+            Remote songs.sqlite URL
+            <input
+              value={openLpUrlDraft}
+              onChange={(event) => setOpenLpUrlDraft(event.target.value)}
+              placeholder="https://example.org/openlp/songs.sqlite"
+              type="url"
+            />
+          </label>
+          <div className="button-row">
+            <button
+              className="button"
+              onClick={() => void saveOpenLpUrl()}
+              disabled={savingSettings || openLpSyncing}
+              title="Save this URL as the global OpenLP database source"
+            >
+              Save URL
+            </button>
+            <button
+              className="button primary"
+              onClick={() => void syncOpenLpNow()}
+              disabled={!openLpUrlDraft.trim() || savingSettings || openLpSyncing}
+              title="Download the OpenLP database and apply new and changed songs now"
+            >
+              {openLpSyncing ? "Syncing…" : "Download & sync now"}
+            </button>
+          </div>
+          {openLpSyncResult && <p className="hint">{openLpSyncResult}</p>}
+        </section>
 
         <section className="panel">
           <div className="panel-heading">

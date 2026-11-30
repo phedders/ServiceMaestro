@@ -14,6 +14,7 @@ import { db } from "./db.js";
 const OPENLP_SOURCE = "openlp";
 const SCAN_DIR = path.join(DATA_DIR, "imports", "openlp");
 const MAX_SCAN_AGE_MS = 24 * 60 * 60 * 1000;
+const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024;
 
 interface OpenLpRow {
   id: number;
@@ -369,6 +370,50 @@ function cleanupScans(): void {
       // Ignore files that disappear during cleanup.
     }
   }
+}
+
+export async function downloadOpenLpRemote(
+  url: string | null,
+): Promise<{ buffer: Buffer; filename: string }> {
+  const value = url?.trim();
+  if (!value) throw new Error("No OpenLP remote URL is configured in Settings");
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error("The OpenLP remote URL is not valid");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("The OpenLP remote URL must use HTTP or HTTPS");
+  }
+  let response: Response;
+  try {
+    response = await fetch(parsed.toString(), {
+      redirect: "follow",
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (error) {
+    throw new Error(`Could not download the OpenLP database: ${(error as Error).message}`);
+  }
+  if (!response.ok) {
+    throw new Error(`Could not download the OpenLP database: HTTP ${response.status}`);
+  }
+  const length = Number(response.headers.get("content-length") ?? "0");
+  if (Number.isFinite(length) && length > MAX_DOWNLOAD_BYTES) {
+    throw new Error("The OpenLP database is larger than the 50 MB download limit");
+  }
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (buffer.length > MAX_DOWNLOAD_BYTES) {
+    throw new Error("The OpenLP database is larger than the 50 MB download limit");
+  }
+  if (
+    buffer.length < 16 ||
+    buffer.subarray(0, 16).toString("utf8") !== "SQLite format 3\u0000"
+  ) {
+    throw new Error("The downloaded file is not a SQLite database");
+  }
+  const filename = decodeURIComponent(parsed.pathname.split("/").pop() || "songs.sqlite");
+  return { buffer, filename };
 }
 
 export function storeOpenLpScan(buffer: Buffer, filename: string): string {
