@@ -67,6 +67,9 @@ test("seeds, resolves and separates shared and local display outputs", () => {
       friendlyNames: Object.fromEntries(
         defaults.map((entry) => [entry.id, entry.friendlyName]),
       ),
+      songFiles: Object.fromEntries(
+        defaults.map((entry) => [entry.id, entry.files]),
+      ),
       local: { id: local.id, scope: local.scope },
       updatedLabel: updated.label,
       conflict,
@@ -110,6 +113,13 @@ test("seeds, resolves and separates shared and local display outputs", () => {
     stage: "Stage monitor",
     chords: "Chord charts",
   });
+  for (const files of Object.values(data.songFiles)) {
+    assert.deepEqual(files, {
+      enabled: false,
+      primary: "lead_sheet",
+      fallback: "chords",
+    });
+  }
   assert.deepEqual(data.local, { id: "youth-full", scope: "local" });
   assert.equal(data.updatedLabel, "Youth fullscreen");
   assert.match(data.conflict, /already in use: main/);

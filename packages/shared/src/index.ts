@@ -719,6 +719,7 @@ export interface DisplayOutput {
   fade: DisplayOutputFade;
   fadeDurationMs: number;
   stagePreviews: boolean;
+  files: DisplayOutputFiles;
   background: string;
   backgroundAlpha: number;
   layout: {
@@ -780,6 +781,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     fade: "text",
     fadeDurationMs: 240,
     stagePreviews: false,
+    files: { enabled: false, primary: "lead_sheet", fallback: "chords" },
     background: "#000000",
     backgroundAlpha: 0,
     layout: {
@@ -827,6 +829,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     fade: "template",
     fadeDurationMs: 240,
     stagePreviews: false,
+    files: { enabled: false, primary: "lead_sheet", fallback: "chords" },
     background: "#000000",
     backgroundAlpha: 1,
     layout: {
@@ -874,6 +877,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     fade: "template",
     fadeDurationMs: 240,
     stagePreviews: false,
+    files: { enabled: false, primary: "lead_sheet", fallback: "chords" },
     background: "#000000",
     backgroundAlpha: 1,
     layout: {
@@ -921,6 +925,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     fade: "template",
     fadeDurationMs: 240,
     stagePreviews: true,
+    files: { enabled: false, primary: "lead_sheet", fallback: "chords" },
     background: "#000000",
     backgroundAlpha: 1,
     layout: {
@@ -968,6 +973,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     fade: "template",
     fadeDurationMs: 240,
     stagePreviews: true,
+    files: { enabled: false, primary: "lead_sheet", fallback: "chords" },
     background: "#000000",
     backgroundAlpha: 1,
     layout: {
@@ -1626,6 +1632,8 @@ export interface LiveState {
   bibleVerseNumbers: boolean;
   pages: LivePage[];
   items: LiveItemSummary[];
+  songAssets?: SongAsset[];
+  queuedSongAssets?: SongAsset[];
   background?: { render: string } | null;
   templates?: Record<string, DisplayTemplate>;
   outputs?: Record<string, DisplayOutput>;
@@ -2359,6 +2367,25 @@ export function inferServiceTimeFromText(value: string | null | undefined): stri
 
 export type SongAssetKind = "score_pdf" | "guitar_tab" | "chordpro" | "lyrics" | "image";
 
+export const SONG_FILE_KINDS = [
+  "lead_sheet",
+  "score",
+  "vocal",
+  "chords",
+  "guitar_tab",
+  "lyrics",
+  "image",
+  "any",
+] as const;
+export type SongFileKind = (typeof SONG_FILE_KINDS)[number];
+export type SongFileFallback = SongFileKind | "none";
+
+export interface DisplayOutputFiles {
+  enabled: boolean;
+  primary: SongFileKind;
+  fallback: SongFileFallback;
+}
+
 export interface SongAsset {
   id: string;
   songId: string;
@@ -2753,6 +2780,13 @@ export const displayOutputSchema = z.object({
   fade: z.enum(["none", "text", "template", "scroll"]).default("template"),
   fadeDurationMs: z.number().int().min(0).max(2000).default(240),
   stagePreviews: z.boolean().default(false),
+  files: z
+    .object({
+      enabled: z.boolean().default(false),
+      primary: z.enum(SONG_FILE_KINDS).default("lead_sheet"),
+      fallback: z.enum([...SONG_FILE_KINDS, "none"]).default("chords"),
+    })
+    .default({ enabled: false, primary: "lead_sheet", fallback: "chords" }),
   background: displayOutputHexColor.default("#000000"),
   backgroundAlpha: z.number().min(0).max(1).default(1),
   layout: displayOutputLayoutSchema.default({}),

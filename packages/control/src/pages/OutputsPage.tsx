@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import {
   DEFAULT_DISPLAY_OUTPUTS,
   DISPLAY_OUTPUT_TEMPLATES,
+  SONG_FILE_KINDS,
   type DisplayClockPosition,
   type DisplayOutput,
   type DisplayOutputEntry,
   type DisplayOutputScope,
   type DisplayOutputTemplate,
   type DisplayViewLink,
+  type SongFileFallback,
+  type SongFileKind,
 } from "@sm/shared";
 import { api, ApiError } from "../api";
 import { SaveButton } from "../components/SaveButton";
@@ -28,6 +31,18 @@ const FADE_LABELS = {
   template: "Fade whole output",
   scroll: "Scroll pages",
 } as const;
+
+const SONG_FILE_LABELS: Record<SongFileKind | "none", string> = {
+  lead_sheet: "Lead sheet",
+  score: "Score PDF",
+  vocal: "Vocal score",
+  chords: "Chords file",
+  guitar_tab: "Guitar tab",
+  lyrics: "Lyrics file",
+  image: "Image",
+  any: "Any available file",
+  none: "None — use normal pages",
+};
 
 function clone<T>(value: T): T {
   return structuredClone(value);
@@ -205,6 +220,15 @@ export default function OutputsPage({
     );
   }
 
+  function setFiles<K extends keyof DisplayOutput["files"]>(
+    key: K,
+    value: DisplayOutput["files"][K],
+  ) {
+    setDraft((current) =>
+      current ? { ...current, files: { ...current.files, [key]: value } } : current,
+    );
+  }
+
   function setImage<K extends keyof DisplayOutput["image"]>(
     key: K,
     value: DisplayOutput["image"][K],
@@ -311,6 +335,11 @@ export default function OutputsPage({
               label: "Show previews",
               before: baselineOutput.stagePreviews,
               after: draft.stagePreviews,
+            },
+            {
+              label: "Song files",
+              before: baselineOutput.files,
+              after: draft.files,
             },
             {
               label: "Meta/title",
@@ -907,6 +936,68 @@ export default function OutputsPage({
                 </label>
               </div>
             </div>
+          </section>
+
+          <section className="output-form-section">
+            <h3>Song files</h3>
+            <div className="output-check-grid">
+              <label
+                className="checkbox output-checkbox"
+                title="Show a scrollable copy of a matching song file instead of the normal page output"
+              >
+                <input
+                  type="checkbox"
+                  checked={draft.files.enabled}
+                  onChange={(event) => setFiles("enabled", event.target.checked)}
+                />
+                Show song files
+              </label>
+            </div>
+            {draft.files.enabled && (
+              <>
+                <div className="output-form-grid">
+                  <label>
+                    Primary file
+                    <select
+                      value={draft.files.primary}
+                      onChange={(event) =>
+                        setFiles("primary", event.target.value as SongFileKind)
+                      }
+                      title="File type shown first when the live song has one available"
+                    >
+                      {SONG_FILE_KINDS.map((kind) => (
+                        <option key={kind} value={kind}>
+                          {SONG_FILE_LABELS[kind]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Fallback file
+                    <select
+                      value={draft.files.fallback}
+                      onChange={(event) =>
+                        setFiles("fallback", event.target.value as SongFileFallback)
+                      }
+                      title="File type shown when the primary file is not available"
+                    >
+                      <option value="none">{SONG_FILE_LABELS.none}</option>
+                      {SONG_FILE_KINDS.map((kind) => (
+                        <option key={kind} value={kind}>
+                          {SONG_FILE_LABELS[kind]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <p className="hint">
+                  When the live song has a matching file, this output shows it in a scrollable
+                  viewer and page changes are ignored. If neither the primary nor fallback file
+                  exists, the output uses its normal chords/stage/pages view. During Stage preview,
+                  the queued song's files are used when Show previews is enabled.
+                </p>
+              </>
+            )}
           </section>
 
           <section className="output-form-section">

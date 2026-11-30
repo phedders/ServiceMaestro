@@ -13,6 +13,9 @@
   const clockLayer = document.createElement("div");
   clockLayer.id = "sm-clock-layer";
   document.body.appendChild(clockLayer);
+  const fileLayer = document.createElement("div");
+  fileLayer.id = "sm-file-layer";
+  document.body.appendChild(fileLayer);
   const style = document.createElement("style");
   style.id = "sm-template-style";
   document.head.appendChild(style);
@@ -32,6 +35,8 @@
   let lastHeartbeat = Date.now();
   let lastHtml = "";
   let lastCss = null;
+  let fileModeActive = false;
+  let currentFileKey = "";
   let lastBackground = "";
   let fadeTimer = null;
   let clockSettings = null;
@@ -1178,8 +1183,103 @@ body.sm-output-configured.mode-image .sm-footer {
     }
   }
 
+  function songFileMatches(asset, kind) {
+    if (!kind || kind === "none") return false;
+    if (kind === "any") return true;
+    if (kind === "lead_sheet") {
+      return asset.kind === "score_pdf" && /lead/i.test(asset.title);
+    }
+    if (kind === "score") {
+      return asset.kind === "score_pdf" && !/lead|vocal/i.test(asset.title);
+    }
+    if (kind === "vocal") {
+      return asset.kind === "score_pdf" && /vocal/i.test(asset.title);
+    }
+    if (kind === "chords") {
+      return (
+        asset.kind === "chordpro" ||
+        (asset.kind === "score_pdf" && /chord/i.test(asset.title))
+      );
+    }
+    if (kind === "guitar_tab") return asset.kind === "guitar_tab";
+    if (kind === "lyrics") return asset.kind === "lyrics";
+    if (kind === "image") return asset.kind === "image";
+    return false;
+  }
+
+  function findSongFile(assets, kind) {
+    if (!Array.isArray(assets) || !assets.length) return null;
+    return assets.find((asset) => songFileMatches(asset, kind)) ?? null;
+  }
+
+  function alternateSongFile(state, output) {
+    if (!output?.files?.enabled || state.blank) return null;
+    const queued =
+      state.stagePreview &&
+      output.stagePreviews &&
+      state.queuedItemIndex != null &&
+      state.queuedItemIndex !== state.itemIndex;
+    const assets = queued ? state.queuedSongAssets : state.songAssets;
+    return (
+      findSongFile(assets, output.files.primary) ??
+      findSongFile(assets, output.files.fallback)
+    );
+  }
+
+  function songFileUrl(asset) {
+    const url = new URL(
+      `/display/song-files/${encodeURIComponent(asset.id)}`,
+      window.location.origin,
+    );
+    if (token) url.searchParams.set("token", token);
+    return url.toString();
+  }
+
+  function applyAlternateFile(asset) {
+    fileModeActive = true;
+    document.body.classList.add("sm-file-mode");
+    document.body.classList.remove("blank", "idle", "sm-fading", "sm-text-fading");
+    ["mode-image", "mode-tarp"].forEach((name) => document.body.classList.remove(name));
+    cancelStinger();
+    const key = `${asset.id}:${asset.mime}:${asset.title}`;
+    if (key === currentFileKey) return;
+    currentFileKey = key;
+    fileLayer.textContent = "";
+    if (asset.mime.startsWith("image/")) {
+      const scroll = document.createElement("div");
+      scroll.className = "sm-song-file-scroll";
+      const image = document.createElement("img");
+      image.src = songFileUrl(asset);
+      image.alt = asset.title || "";
+      scroll.appendChild(image);
+      fileLayer.appendChild(scroll);
+    } else {
+      const frame = document.createElement("iframe");
+      frame.className = "sm-song-file-frame";
+      frame.src = songFileUrl(asset);
+      frame.title = asset.title || "Song file";
+      fileLayer.appendChild(frame);
+    }
+  }
+
+  function hideAlternateFile() {
+    if (!fileModeActive) return;
+    fileModeActive = false;
+    currentFileKey = "";
+    fileLayer.textContent = "";
+    document.body.classList.remove("sm-file-mode");
+    displayedPageKey = "";
+    lastHtml = "";
+  }
+
   function apply(state) {
     const configuredOutput = state.outputs && state.outputs[outputId];
+    const alternateFile = alternateSongFile(state, configuredOutput);
+    if (alternateFile) {
+      applyAlternateFile(alternateFile);
+      return;
+    }
+    hideAlternateFile();
     const queuedPages = state.queuedPages;
     if (
       state.stagePreview &&

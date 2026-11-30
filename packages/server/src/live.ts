@@ -32,6 +32,7 @@ import { renderDisplayBackground } from "./display-background.js";
 import { getStinger } from "./stingers.js";
 import { renderTarpPages } from "./tarp-render.js";
 import { parsePageOverrides } from "./page-overrides.js";
+import { listAssets } from "./assets.js";
 
 interface SnapshotItem extends RenderItem {
   itemId: string | null;
@@ -405,6 +406,10 @@ class LiveService {
     state.pendingRevision = this.active.pending?.revisionNo ?? null;
     state.displayConfig = config;
     const item = this.active.transient ?? this.active.items[state.itemIndex];
+    const queuedItem =
+      state.queuedItemIndex != null
+        ? this.active.items[state.queuedItemIndex]
+        : undefined;
     const itemBackground = item?.backgroundId ? getBackground(item.backgroundId) : null;
     const configuredBackground = itemBackground
       ? null
@@ -412,6 +417,8 @@ class LiveService {
     return {
       ...state,
       pages: state.pages,
+      songAssets: item?.songId ? listAssets(item.songId) : [],
+      queuedSongAssets: queuedItem?.songId ? listAssets(queuedItem.songId) : [],
       background: itemBackground ?? (configuredBackground ? { render: configuredBackground } : null),
       templates: resolveTemplates(this.active.setlistId),
       outputs: displayOutputsMap(),

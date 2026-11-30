@@ -19,6 +19,7 @@ import { imageMime, resolveImage } from "./images.js";
 import { live } from "./live.js";
 import { readPreview } from "./preview-store.js";
 import { listDisplayOutputs, resolveDisplayOutput } from "./display-outputs.js";
+import { getAsset } from "./assets.js";
 import { outputSelectorDocument } from "./display-output-selector.js";
 import { installSecurityHeaders } from "./security.js";
 import type { DisplayOutputEntry, DisplayOutputTemplate, LiveState } from "@sm/shared";
@@ -174,6 +175,27 @@ export async function registerDisplayRoutes(
       );
     }
     return reply.send(fs.createReadStream(absolute));
+  });
+
+  app.get("/display/song-files/:id", async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const query = request.query as { token?: string };
+    const cookies = parseCookies(request.headers.cookie);
+    const user = options.allowSessionImages ? userForToken(cookies[COOKIE_NAME]) : null;
+    if (!user && requireToken && query.token !== OUTPUT_TOKEN) {
+      return reply.code(401).send({ error: "Unauthorized" });
+    }
+    const found = getAsset(id);
+    if (!found || !fs.existsSync(found.absolutePath)) {
+      return reply.code(404).send({ error: "Song file not found" });
+    }
+    const filename = `${found.asset.title.replace(/[^\w .-]/g, "_")}.${found.asset.format}`;
+    return reply
+      .type(found.asset.mime)
+      .header("content-length", found.asset.bytes)
+      .header("content-disposition", `inline; filename="${filename}"`)
+      .header("cache-control", "private, max-age=300")
+      .send(fs.createReadStream(found.absolutePath));
   });
 
   app.get("/display/song-preview/:token", async (request, reply) => {

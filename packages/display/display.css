@@ -756,3 +756,44 @@ body[data-target="full"] .slide-image.fit-stretch {
 .sm-meta {
   width: 100%;
 }
+
+
+/* Alternate song-file outputs */
+#sm-file-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: none;
+  overflow: hidden;
+  background: #000;
+}
+
+body.sm-file-mode #sm-file-layer { display: block; }
+body.sm-file-mode { background: #000; }
+body.sm-file-mode #sm-root,
+body.sm-file-mode #sm-background-layer,
+body.sm-file-mode #sm-clock-layer,
+body.sm-file-mode #sm-stinger-layer {
+  display: none !important;
+}
+
+.sm-song-file-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+.sm-song-file-scroll {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background: #111;
+}
+
+.sm-song-file-scroll img {
+  display: block;
+  max-width: none;
+  max-height: none;
+}

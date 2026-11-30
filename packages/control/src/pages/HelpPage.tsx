@@ -689,6 +689,13 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
           </table>
         </div>
         <p className="hint">
+          An output can optionally <strong>Show song files</strong>. Choose a primary file type and
+          a fallback type, such as Lead sheet then Chords. While a matching file is shown, that
+          output displays a scrollable copy and ignores page changes; if neither file exists it uses
+          its normal page view. During Stage preview it follows the queued song when Show previews
+          is enabled.
+        </p>
+        <p className="hint">
           Open <code>/display/outputs</code> on a display to choose from the enabled outputs by
           friendly name. Add <code>?token=…</code> when the display listener requires the output
           token. Configure friendly names in <strong>Menu → Outputs</strong>.
