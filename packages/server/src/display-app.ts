@@ -271,6 +271,8 @@ export async function buildDisplayApp(): Promise<{ app: FastifyInstance; io: Ser
   installSecurityHeaders(app, true);
   await registerDisplayRoutes(app, { requireToken: DISPLAY_REQUIRE_TOKEN });
 
+  app.get("/", async (_request, reply) => reply.redirect("/display/outputs"));
+
   app.setNotFoundHandler(async (_request, reply) =>
     reply.code(404).send({ error: "Not found" }),
   );
