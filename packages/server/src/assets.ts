@@ -32,6 +32,7 @@ const MIME_BY_EXT: Record<string, string> = {
   ".cho": "text/plain; charset=utf-8",
   ".crd": "text/plain; charset=utf-8",
   ".chordpro": "text/plain; charset=utf-8",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
 
 function map(row: AssetRow): SongAsset {
@@ -82,7 +83,14 @@ export function saveAsset(input: {
   const extension = path.extname(input.filename).toLowerCase();
   const supplied = input.mime && input.mime !== "application/octet-stream" ? input.mime : undefined;
   const mime = (supplied ?? MIME_BY_EXT[extension] ?? "application/octet-stream").split(";")[0].trim();
-  const allowed = ["application/pdf", "text/plain", "image/png", "image/jpeg", "image/webp"];
+  const allowed = [
+    "application/pdf",
+    "text/plain",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ];
   if (!allowed.includes(mime)) {
     throw new Error(`Unsupported file type: ${mime || extension || "unknown"}`);
   }

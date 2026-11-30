@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { SongAssetKind } from "@sm/shared";
 import { requireAuth, requirePermission } from "../auth.js";
 import { deleteAsset, getAsset, listAssets, saveAsset } from "../assets.js";
+import { saveSongToGit } from "../git-store.js";
 
 const KINDS: SongAssetKind[] = ["score_pdf", "guitar_tab", "chordpro", "lyrics", "image"];
 
@@ -59,6 +60,7 @@ export async function assetRoutes(app: FastifyInstance): Promise<void> {
           source: "upload",
           userId: request.user?.id ?? null,
         });
+        await saveSongToGit(songId);
         return reply.code(201).send({ asset });
       } catch (error) {
         return reply.code(400).send({ error: (error as Error).message });
@@ -91,8 +93,12 @@ export async function assetRoutes(app: FastifyInstance): Promise<void> {
     "/api/assets/:id",
     { preHandler: [requireAuth, requirePermission("songs")] },
     async (request, reply) => {
-      const ok = deleteAsset((request.params as { id: string }).id);
+      const id = (request.params as { id: string }).id;
+      const found = getAsset(id);
+      if (!found) return reply.code(404).send({ error: "Asset not found" });
+      const ok = deleteAsset(id);
       if (!ok) return reply.code(404).send({ error: "Asset not found" });
+      await saveSongToGit(found.asset.songId);
       return { ok: true };
     },
   );

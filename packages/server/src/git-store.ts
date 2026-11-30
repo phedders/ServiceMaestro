@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createHash, randomUUID } from "node:crypto";
 import { simpleGit, type SimpleGit } from "simple-git";
 import { z } from "zod";
+import type { SongAssetKind } from "@sm/shared";
+import { ASSETS_DIR, DATA_DIR } from "./config.js";
+import { getAsset, listAssets } from "./assets.js";
 import { db } from "./db.js";
 import {
   GIT_AUTHOR_EMAIL,
@@ -73,6 +77,25 @@ const songFileSchema = z.object({
   differentFromIds: z.array(z.string()).optional(),
   alternativeIds: z.array(z.string()).optional(),
   verseOrders: z.array(z.object({ name: z.string(), order: z.string() })).optional(),
+  assets: z
+    .array(
+      z.object({
+        id: z.string(),
+        kind: z.enum(["score_pdf", "guitar_tab", "chordpro", "lyrics", "image"]),
+        title: z.string(),
+        key: z.string().nullable().optional(),
+        format: z.string(),
+        mime: z.string(),
+        path: z.string(),
+        sha256: z.string(),
+        bytes: z.number().int().nonnegative(),
+        pages: z.number().int().nullable().optional(),
+        source: z.string().nullable().optional(),
+        createdAt: z.string().optional(),
+        createdBy: z.string().nullable().optional(),
+      }),
+    )
+    .optional(),
   archivedAt: z.string().nullable().optional(),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
@@ -143,15 +166,26 @@ async function ensureRepo(config: GitRepoConfig): Promise<RepoRuntime> {
     }
   }
 
-  if (config.name === "bibles" && config.lfs !== "off") {
+  if ((config.name === "bibles" || config.name === "songs") && config.lfs !== "off") {
     try {
       await git.raw(["lfs", "version"]);
-      if (config.lfs === "required") {
+      if (config.lfs === "required" || config.name === "songs") {
         await git.raw(["lfs", "install", "--local"]);
+      }
+      if (config.name === "songs") {
+        const attributes = path.join(config.path, ".gitattributes");
+        const rule = "assets/** filter=lfs diff=lfs merge=lfs -text\n";
+        const current = fs.existsSync(attributes) ? fs.readFileSync(attributes, "utf8") : "";
+        if (!current.split(/\r?\n/).includes(rule.trim())) {
+          fs.writeFileSync(attributes, `${current}${current.endsWith("\n") || !current ? "" : "\n"}${rule}`);
+        }
       }
       if (config.remote) await git.raw(["lfs", "pull"]);
     } catch (error) {
-      throw new Error(`Git LFS operation failed: ${(error as Error).message}`);
+      if (config.lfs === "required") {
+        throw new Error(`Git LFS operation failed: ${(error as Error).message}`);
+      }
+      // "auto" keeps working without git-lfs; assets are then stored as normal blobs.
     }
   }
 
@@ -189,6 +223,173 @@ function writeAtomically(file: string, content: string): void {
   const temp = `${file}.tmp-${process.pid}`;
   fs.writeFileSync(temp, content);
   fs.renameSync(temp, file);
+}
+
+interface GitSongAsset {
+  id: string;
+  kind: SongAssetKind;
+  title: string;
+  key: string | null;
+  format: string;
+  mime: string;
+  path: string;
+  sha256: string;
+  bytes: number;
+  pages: number | null;
+  source: string | null;
+  createdAt: string;
+  createdBy: string | null;
+}
+
+function repoId(id: string): string {
+  return id.replace(/[^A-Za-z0-9._-]/g, "_");
+}
+
+function assetExtension(asset: { format?: string; path?: string; sha256?: string }): string {
+  const fromFormat = asset.format ? `.${asset.format.replace(/^\./, "")}` : "";
+  if (/^\.[a-z0-9]{1,10}$/i.test(fromFormat)) return fromFormat.toLowerCase();
+  const fromPath = asset.path ? path.extname(asset.path) : "";
+  return /^\.[a-z0-9]{1,10}$/i.test(fromPath) ? fromPath.toLowerCase() : ".bin";
+}
+
+function repoAssetPath(id: string, asset: { sha256: string; format?: string; path?: string }): string {
+  return path.posix.join("assets", repoId(id), `${asset.sha256}${assetExtension(asset)}`);
+}
+
+function songAssets(id: string): GitSongAsset[] {
+  return listAssets(id).map((asset) => ({
+    id: asset.id,
+    kind: asset.kind,
+    title: asset.title,
+    key: asset.key,
+    format: asset.format,
+    mime: asset.mime,
+    path: repoAssetPath(id, asset),
+    sha256: asset.sha256,
+    bytes: asset.bytes,
+    pages: asset.pages,
+    source: asset.source,
+    createdAt: asset.createdAt,
+    createdBy: asset.createdBy,
+  }));
+}
+
+function copySongAssetsToRepo(runtime: RepoRuntime, id: string): void {
+  const dir = path.join(runtime.config.path, "assets", repoId(id));
+  const assets = listAssets(id);
+  if (!assets.length) {
+    if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
+    return;
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  const keep = new Set<string>();
+  for (const asset of assets) {
+    const found = getAsset(asset.id);
+    if (!found || !fs.existsSync(found.absolutePath)) continue;
+    const target = path.join(runtime.config.path, repoAssetPath(id, asset));
+    keep.add(path.basename(target));
+    if (!fs.existsSync(target) || fs.statSync(target).size !== asset.bytes) {
+      fs.copyFileSync(found.absolutePath, target);
+    }
+  }
+  for (const name of fs.readdirSync(dir)) {
+    if (!keep.has(name)) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+  }
+}
+
+async function backfillSongAssets(runtime: RepoRuntime): Promise<void> {
+  const dir = path.join(runtime.config.path, "assets");
+  // Only migrate repositories created before assets lived in Git. After the
+  // first pass the directory exists and normal song saves keep it current.
+  if (fs.existsSync(dir)) return;
+  const rows = db
+    .prepare("SELECT DISTINCT song_id FROM song_assets ORDER BY song_id")
+    .all() as Array<{ song_id: string }>;
+  if (!rows.length) return;
+  let written = 0;
+  for (const row of rows) {
+    const json = songJson(row.song_id);
+    if (!json) continue;
+    copySongAssetsToRepo(runtime, row.song_id);
+    writeAtomically(
+      path.join(runtime.config.path, "songs", `${row.song_id}.json`),
+      json,
+    );
+    written += 1;
+  }
+  if (written) await commit(runtime, `songs: add assets for ${written} songs`);
+}
+
+function importSongAssets(
+  runtime: RepoRuntime,
+  songId: string,
+  assets: z.infer<typeof songFileSchema>["assets"],
+): number {
+  if (!assets?.length) return 0;
+  const root = path.resolve(runtime.config.path, "assets");
+  let imported = 0;
+  for (const asset of assets) {
+    const relative = asset.path.replace(/\\/g, "/");
+    if (!relative || relative.startsWith("/") || relative.split("/").includes("..")) continue;
+    const source = path.resolve(runtime.config.path, relative);
+    if (!source.startsWith(`${root}${path.sep}`) || !fs.existsSync(source)) continue;
+    const data = fs.readFileSync(source);
+    const sha256 = createHash("sha256").update(data).digest("hex");
+    if (asset.sha256 && sha256 !== asset.sha256) continue;
+
+    const extension = assetExtension({ ...asset, sha256 });
+    const absolute = path.join(ASSETS_DIR, "songs", songId, `${sha256}${extension}`);
+    fs.mkdirSync(path.dirname(absolute), { recursive: true });
+    if (!fs.existsSync(absolute)) fs.writeFileSync(absolute, data);
+    const localPath = path.relative(DATA_DIR, absolute);
+
+    const existing = db
+      .prepare(
+        `SELECT id, path FROM song_assets
+          WHERE song_id = ? AND sha256 = ? AND kind = ? AND COALESCE(key, '') = ?
+          LIMIT 1`,
+      )
+      .get(songId, sha256, asset.kind, asset.key ?? "") as
+      | { id: string; path: string }
+      | undefined;
+    if (existing) {
+      if (existing.path !== localPath) {
+        db.prepare("UPDATE song_assets SET path = ?, bytes = ?, mime = ? WHERE id = ?").run(
+          localPath,
+          data.byteLength,
+          asset.mime,
+          existing.id,
+        );
+      }
+      continue;
+    }
+
+    const id = db.prepare("SELECT id FROM song_assets WHERE id = ?").get(asset.id)
+      ? randomUUID()
+      : asset.id;
+    db.prepare(
+      `INSERT INTO song_assets
+       (id, song_id, kind, title, key, format, mime, path, bytes, sha256, pages, source, created_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      id,
+      songId,
+      asset.kind,
+      asset.title,
+      asset.key ?? null,
+      extension.slice(1),
+      asset.mime,
+      localPath,
+      data.byteLength,
+      sha256,
+      asset.pages ?? null,
+      asset.source ?? "git",
+      asset.createdAt ?? new Date().toISOString(),
+      asset.createdBy ?? null,
+    );
+    imported += 1;
+  }
+  return imported;
 }
 
 function songJson(id: string): string | null {
@@ -260,6 +461,10 @@ function songJson(id: string): string | null {
       })(),
       alternativeIds,
       verseOrders,
+      assets: (() => {
+        const assets = songAssets(id);
+        return assets.length ? assets : undefined;
+      })(),
       archivedAt: row.archived_at ?? null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -272,16 +477,24 @@ function songJson(id: string): string | null {
 async function writeSong(runtime: RepoRuntime, id: string): Promise<void> {
   const json = songJson(id);
   if (!json) return;
+  copySongAssetsToRepo(runtime, id);
   writeAtomically(path.join(runtime.config.path, "songs", `${id}.json`), json);
   await commit(runtime, `song: update ${id}`);
 }
 
 async function deleteSong(runtime: RepoRuntime, id: string): Promise<void> {
+  let changed = false;
   const file = path.join(runtime.config.path, "songs", `${id}.json`);
   if (fs.existsSync(file)) {
     fs.unlinkSync(file);
-    await commit(runtime, `song: delete ${id}`);
+    changed = true;
   }
+  const assets = path.join(runtime.config.path, "assets", repoId(id));
+  if (fs.existsSync(assets)) {
+    fs.rmSync(assets, { recursive: true, force: true });
+    changed = true;
+  }
+  if (changed) await commit(runtime, `song: delete ${id}`);
 }
 
 function findSong(item: SetlistManifest["items"][number]): { id: string } | null {
@@ -528,6 +741,7 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
           song.updatedAt ?? new Date().toISOString(),
         );
       }
+      importSongAssets(runtime, song.id, song.assets);
       count += 1;
     } catch {
       // Ignore invalid files; they remain in the repo for inspection.
@@ -709,7 +923,10 @@ export async function syncGitFromRemotes(): Promise<void> {
   }
   const songs = runtimes.get("songs");
   const setlists = runtimes.get("setlists");
-  if (songs) importSongsFromRepo(songs);
+  if (songs) {
+    importSongsFromRepo(songs);
+    await backfillSongAssets(songs);
+  }
   if (setlists) {
     importSharedSettingsFromRepo(setlists);
     importTarpFromRepo(setlists);
@@ -756,6 +973,7 @@ export async function initializeGitStorage(): Promise<void> {
             const hasFiles = fs.existsSync(dir) && fs.readdirSync(dir).some((name) => name.endsWith(".json"));
             if (hasFiles) importSongsFromRepo(runtime);
             else await exportAllSongs(runtime);
+            await backfillSongAssets(runtime);
           }
           if (config.name === "setlists") {
             importSharedSettingsFromRepo(runtime);
@@ -794,9 +1012,18 @@ export async function initializeGitStorage(): Promise<void> {
 
 async function exportAllSongs(runtime: RepoRuntime): Promise<void> {
   const rows = db.prepare("SELECT id FROM songs ORDER BY title COLLATE NOCASE").all() as Array<{ id: string }>;
+  const keepIds = new Set(rows.map((row) => repoId(row.id)));
   for (const row of rows) {
     const json = songJson(row.id);
-    if (json) writeAtomically(path.join(runtime.config.path, "songs", `${row.id}.json`), json);
+    if (!json) continue;
+    copySongAssetsToRepo(runtime, row.id);
+    writeAtomically(path.join(runtime.config.path, "songs", `${row.id}.json`), json);
+  }
+  const assetsDir = path.join(runtime.config.path, "assets");
+  if (fs.existsSync(assetsDir)) {
+    for (const name of fs.readdirSync(assetsDir)) {
+      if (!keepIds.has(name)) fs.rmSync(path.join(assetsDir, name), { recursive: true, force: true });
+    }
   }
   await commit(runtime, `songs: export ${rows.length} songs`);
 }
@@ -820,6 +1047,20 @@ export async function saveSongToGit(id: string): Promise<void> {
   await serial(() => writeSong(runtime, id));
 }
 
+export async function saveSongsForSetlistToGit(setlistId: string): Promise<void> {
+  if (!GIT_ENABLED || !getGitSettings().autoSave) return;
+  const runtime = runtimes.get("songs");
+  if (!runtime) return;
+  const rows = db
+    .prepare(
+      "SELECT DISTINCT song_id FROM setlist_items WHERE setlist_id = ? AND song_id IS NOT NULL",
+    )
+    .all(setlistId) as Array<{ song_id: string }>;
+  for (const row of rows) {
+    await saveSongToGit(row.song_id);
+  }
+}
+
 export async function deleteSongFromGit(id: string): Promise<void> {
   if (!GIT_ENABLED || !getGitSettings().autoSave) return;
   const runtime = runtimes.get("songs");
@@ -837,6 +1078,11 @@ export async function deleteSongsFromGit(ids: string[]): Promise<void> {
       const file = path.join(runtime.config.path, "songs", `${id}.json`);
       if (fs.existsSync(file)) {
         fs.unlinkSync(file);
+        removed += 1;
+      }
+      const assets = path.join(runtime.config.path, "assets", repoId(id));
+      if (fs.existsSync(assets)) {
+        fs.rmSync(assets, { recursive: true, force: true });
         removed += 1;
       }
     }

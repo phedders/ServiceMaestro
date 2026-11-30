@@ -6,7 +6,7 @@ Repositories may be accessed over **SSH or HTTP(S) using a standard Git URI**; t
 
 Repositories may also be **local-only** for now: a folder initialized as a Git repository with no remote. A remote can be added later without changing the file layout or IDs.
 
-This document defines the storage model, sync behaviour, configuration and risks. The **local-repository foundation, auto-save/commit, startup import/export and optional remote pull/push are implemented**; asset files in the songs repo and the full conflict UI remain follow-up work.
+This document defines the storage model, sync behaviour, configuration and risks. The **local-repository foundation, auto-save/commit, startup import/export, optional remote pull/push and content-addressed song assets in the songs repo are implemented**; the full conflict UI remains follow-up work.
 
 ## 1. Principles
 
@@ -59,8 +59,9 @@ manifest.json?                 # optional repository metadata/version
 ```
 
 - Assets live beside songs so one clone carries lyrics and scores.
-- Large PDFs are usually small; if the repo grows, enable Git LFS for `assets/**` (see §8).
-- **Current implementation note:** song/setlist JSON files and local Git commits are implemented; copying score/tab assets into the songs repository is a follow-up. Assets remain in the local asset store for now.
+- Asset files are content-addressed as `assets/<song-id>/<sha256>.<ext>` and are copied when the song is saved, when all songs are exported, and restored when the songs repository is imported. Removing an asset or song removes its repository file.
+- Large PDFs are usually small; if the repo grows, enable Git LFS for `assets/**` (see §8). The server installs and tracks `assets/**` automatically when `git-lfs` is available and the songs repository's `lfs` mode is `auto` or `required`.
+- **Current implementation note:** song/setlist JSON files, content-addressed song assets and local Git commits are implemented. Uploading or deleting an asset commits the owning song immediately when auto-save is enabled.
 - Deletions are soft: `"deletedAt"` plus a tombstone, or remove the file and record the tombstone in a `deleted/` index; a hard delete can be resurrected by another instance otherwise.
 
 ### Set lists repository
@@ -400,6 +401,7 @@ repo_state (
   - `auto`: use LFS when `.gitattributes` or the remote indicates it, otherwise plain Git.
   - `off`: never invoke LFS.
 - On clone/pull: run `git lfs install --local` (once) and `git lfs pull` when LFS is required/auto. Check `git lfs version` at startup; expose the result in `/api/git/status`.
+- For the songs repository, `auto` installs LFS and adds an `assets/**` rule when `git-lfs` is available; without `git-lfs` it falls back to ordinary blobs. `required` fails loudly instead of silently storing large assets as plain files.
 - Enable `.gitattributes` in the Bibles (and optionally songs assets) repository:
 
 ```
@@ -492,4 +494,4 @@ Outstanding:
 2. Conflict policy for set lists: manual resolution, create-copy, or last-write-wins (not recommended)?
 3. Are imported/edited songs allowed to write to the songs repo, or is the songs repo curated and the app read-only?
 4. How should two instances prevent duplicate song creation when both import the same external source? (Stable IDs/content hash + pull-before-write.)
-5. Should song assets also use LFS, or only the optional Bibles repo?
+5. ~~Should song assets also use LFS, or only the optional Bibles repo?~~ **Resolved:** song assets are content-addressed and use LFS automatically when `git-lfs` is available (`auto`), while normal Git remains supported.

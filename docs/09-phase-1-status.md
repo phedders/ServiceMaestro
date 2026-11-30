@@ -25,7 +25,7 @@ SM_ADMIN_PASSWORD='change-me' npm start
 | Songs | Create/edit/list/delete; title, alternative titles, author, key, CCLI, copyright, Approved/Approved by metadata, lyrics with inline `[C]` chords and `[Verse 1]` labels; optional inline Markdown styling; semicolon-separated verse orders with draggable page-name chips and per-chip removal/reordering; multiple saved verse orders; SongSelect instruction detection with optional italic `(repeat)`/`(x2)` notes, ignoring instructions already wrapped in Markdown/RST/HTML markup; add to current setlist or live session; expandable set-list history including archived lists; known alternative versions are stored as song links, listed first in ALT and excluded from duplicate suggestions |
 | Library import | Folder scan for OpenLP XML, ChordPro and plain text; preview + warnings; duplicate CCLI/title review with skip/replace/duplicate (editable title and alternative titles); OpenLP `verseOrder` and ChordPro comment sections honoured; legal footers/bar markers removed. OpenLP `songs.sqlite` upload or remote-URL download with source-based matching, new/changed review and duplicate-free re-sync; OpenLP verse labels keep the concatenated `type`+`label` page IDs (`v1`, `c1`) so lyrics and `verse_order` stay aligned; songs keep a visible **source** and source reference, with an optional fixed **Approved by** string for applied songs |
 | Bible | Schema detection for MyBible `book`/`verse`, BibleDb `books`/`verses` and JSON; sanitised verses; translation/book/chapter/from-to UI; **Add to current setlist** and **Add to live page queue** |
-| Scores/tabs | Per-song asset upload (PDF, ChordPro, lyrics, image); authenticated file route; standalone `/musicians` page with Live views buttons, service list or song search/dropdown, lyrics, notes and PDF.js viewer (page nav, zoom, fit-to-width) |
+| Scores/tabs | Per-song asset upload (PDF, ChordPro, lyrics, image); authenticated file route; content-addressed assets stored beside song JSON in the songs Git repository (with optional automatic Git LFS) and restored on import; standalone `/musicians` page with Live views buttons, service list or song search/dropdown, lyrics, notes and PDF.js viewer (page nav, zoom, fit-to-width) |
 | Images | Folder-tree browser for `SM_IMAGES_DIR`, global search, upload from Images page or set-list editor, image set-list items rendered on live outputs, safe output-token file serving |
 | Set lists | Named/dated services with ISO `YYYY-MM-DD` dates and `YYYY-MM-DD-` default names; songs and text items; arrow/drag-handle reorder; inline preview then edit title, lyrics/text, format, alignment, key, transpose, per-item verse order with draggable page-name chips plus Default/named order selection and notes; song edits local by default with **Save to song library**; **Send to live session** when the set list is live; published revisions; delete prompts offer archive as the highlighted option |
 | Reports | Date-range song-usage table across active and archived set lists with uses, distinct services, archived counts, first/last used and dates; CSV, ODS, PDF, DOC and ODT export; own read-only module permission |
@@ -97,7 +97,7 @@ Manual smoke test used: login → create song → add named verse orders and inl
 
 ## Next
 
-1. Git asset persistence, remote sync hardening and conflict UI.
+1. Remote sync hardening and conflict UI.
 2. Immutable song versions/arrangements.
 3. Dynamic text themes.
 4. Dashboard palette/publish, then Yjs co-editing.

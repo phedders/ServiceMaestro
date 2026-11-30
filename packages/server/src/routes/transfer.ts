@@ -14,7 +14,11 @@ import {
   type SetlistMediaType,
   type SongSheetFormat,
 } from "../song-sheet.js";
-import { saveSetlistToGit, saveTarpLibraryToGit } from "../git-store.js";
+import {
+  saveSetlistToGit,
+  saveSongsForSetlistToGit,
+  saveTarpLibraryToGit,
+} from "../git-store.js";
 import { logActivity } from "../activity.js";
 
 function queryBool(value: string | undefined, fallback: boolean): boolean {
@@ -267,6 +271,9 @@ export async function transferRoutes(app: FastifyInstance): Promise<void> {
         const report = importSetlistFile(buffer, file.filename, request.user?.id ?? null);
         await saveSetlistToGit(report.setlistId).catch((error) =>
           request.log.warn({ err: error }, "git import save failed"),
+        );
+        await saveSongsForSetlistToGit(report.setlistId).catch((error) =>
+          request.log.warn({ err: error }, "git song asset import save failed"),
         );
         await saveTarpLibraryToGit().catch((error) =>
           request.log.warn({ err: error }, "git Tarp import save failed"),
