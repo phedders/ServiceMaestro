@@ -470,7 +470,7 @@ LXC (without Incus) follows Option B: unprivileged container, `lxc.idmap`/subuid
   }
   ```
 
-- Canonical `/display/<id>` routes work on the read-only listener. New installations seed no output aliases; add required aliases per output in **Menu → Outputs**, or keep previously saved aliases. Legacy `/obs-*` aliases remain on the control port for existing local OBS sources.
+- Canonical `/display/<id>` routes work on the read-only listener. New installations seed no output aliases; add required aliases per output from the **Outputs** icon in the menu bar, or keep previously saved aliases. Legacy `/obs-*` aliases remain on the control port for existing local OBS sources.
 - WebSockets use normal HTTP upgrade; enable upgrade headers and set generous read timeouts for the long-lived output sockets.
 - TLS is optional and best terminated by Caddy/nginx/Traefik in front. Set `SM_TRUST_PROXY=true` when the proxy supplies `X-Forwarded-*` headers.
 - LAN-only deployments can skip TLS. The display listener is token-free by default; enable `SM_DISPLAY_REQUIRE_TOKEN` if casual display-port access is a concern.

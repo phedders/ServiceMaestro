@@ -86,7 +86,7 @@ missing and download one or all of them from Settings.
 
 Display outputs have a shared/local split: shared definitions are written to
 `settings/shared.json`, while local output extras stay in the instance database and are
-never exported. Shared outputs can be removed or edited from **Menu → Outputs**; local
+never exported. Shared outputs can be removed or edited from the **Outputs** icon in the menu bar; local
 outputs are available only on that server.
 
 External adapters also have a three-state scope. **Off** hides the adapter, **Local**

@@ -14,7 +14,7 @@ Immediate changes implemented on 2026-11-10.
 
 Control-origin routes take the usual `?token=…` output token. The plain-HTTP display listener is token-free by default; set `SM_DISPLAY_REQUIRE_TOKEN=true` to require the token there too.
 
-These are now **seeded default outputs**, not hard-coded routes. Manage them in **Menu → Outputs**. Each output has a stable ID and maps to `/display/<id>`. New installations seed no output aliases; add any required `/display/*` aliases per output in the editor. Existing installations keep aliases already saved. The `/obs-*` compatibility routes remain available on the control origin. Removing an output removes its canonical route and any configured aliases on the display listener.
+These are now **seeded default outputs**, not hard-coded routes. Manage them from the **Outputs** icon in the menu bar. Each output has a stable ID and maps to `/display/<id>`. New installations seed no output aliases; add any required `/display/*` aliases per output in the editor. Existing installations keep aliases already saved. The `/obs-*` compatibility routes remain available on the control origin. Removing an output removes its canonical route and any configured aliases on the display listener.
 
 ### Output definitions
 
@@ -158,7 +158,7 @@ A **Display config** panel on the Live page controls:
 
 Scope:
 
-- The global font, text colour and size act as defaults/fallbacks. Each output can override its font, colour, scale and line height in **Menu → Outputs**. The lower-third defaults to the separate lower-third font and text-size settings.
+- The global font, text colour and size act as defaults/fallbacks. Each output can override its font, colour, scale and line height from the **Outputs** icon in the menu bar. The lower-third defaults to the separate lower-third font and text-size settings.
 - Each output has **Show in…** toggles for **Live Previews**, **Outputs Menu** and **Musicians Page**. Live Previews controls the control-page preview switcher and uses the normal output label for compact buttons; Outputs Menu controls `/display/outputs`; Musicians Page controls the Live views row on `/musicians`. The two menu destinations also require a non-empty **Outputs menu title**.
 - Each output has an **Outputs menu title**, shown in the `/display/outputs` selector. That page lists enabled outputs with a non-empty title when Show in → Outputs Menu is enabled and opens the chosen output; outputs with an empty title or the toggle off are omitted. When the display listener requires the output token, open it as `/display/outputs?token=…`.
 - **Stage and chords** have their own output definitions. Their defaults keep the fixed stage/chords look, with stage hiding chords and chords showing them; either can be changed in Outputs.

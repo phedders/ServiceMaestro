@@ -136,8 +136,9 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
               </li>
               <li>
                 <strong>Transition</strong> chooses <strong>Fade</strong> or <strong>Scroll</strong>
-                for fullscreen page changes. Other outputs use their own transition setting under
-                <strong>Menu → Outputs</strong>. Scroll applies only to consecutive pages; jumps
+                for fullscreen page changes. Other outputs use their own transition setting on the
+                <strong>Outputs</strong> page, opened from the display icon in the menu bar. Scroll
+                applies only to consecutive pages; jumps
                 always fade.
               </li>
               <li>
@@ -618,7 +619,8 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
             <h3>Users and permissions</h3>
             <ul className="help-list">
               <li>
-                <strong>Menu → Users</strong> is available to administrators. Set a role plus
+                The <strong>Users</strong> icon in the menu bar is available to administrators. Set
+                a role plus
                 per-module read and write permissions, reset passwords, and review the activity
                 log. Read access hides a module from the user; write access is only available for
                 modules they can read.
@@ -708,17 +710,18 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
           provides a song search/dropdown for opening a song without choosing a set list.
         </p>
         <p className="hint">
-          These are the seeded defaults. Create, remove or customise outputs in{" "}
-          <strong>Menu → Outputs</strong>; each output uses <code>/display/&lt;id&gt;</code> and can
+          These are the seeded defaults. Create, remove or customise outputs from the{" "}
+          <strong>Outputs</strong> page, opened from the display icon in the menu bar; each output
+          uses <code>/display/&lt;id&gt;</code> and can
           define its own fade, background, layout, panel, text and page visibility. Outputs that
           preview upcoming pages hide their scrollbars by default; enable{" "}
           <strong>Show scrollbar</strong> under <strong>Content</strong> when needed. Add aliases per
-          output in <strong>Menu → Outputs</strong>; new installations no longer seed the old
+          output on the <strong>Outputs</strong> page; new installations no longer seed the old
           <code>/display/main</code>, <code>/display/twothirds</code> or{" "}
           <code>/display/fullscreen</code> aliases, though existing installations keep any saved
           aliases. Displays receive a full snapshot on reconnect, so refreshing OBS does not lose
           the current screen. Add a
-          clock overlay to any output in <strong>Menu → Outputs</strong>; choose analogue (no
+          clock overlay to any output on the <strong>Outputs</strong> page; choose analogue (no
           numbers), digital 24-hour or digital 12-hour, and the overlay remains visible while
           content is blank or changing. Ask your administrator for the production token; never
           publish it publicly.

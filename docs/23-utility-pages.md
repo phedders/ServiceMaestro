@@ -27,7 +27,8 @@ These pages sit outside the normal service-day flow and are available from the *
 
 ## 3. Users and permissions
 
-**Menu → Users** is visible to administrators.
+The **Users** icon in the menu bar is visible to administrators. **Outputs** and **Settings** open
+from the display and cog icons at the far right of the menu bar.
 
 - Each module has separate **Read access** and **Write access** toggles. Read access shows or hides
   a module and its navigation entries; write access allows changes and live operation. Write access

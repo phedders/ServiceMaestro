@@ -161,7 +161,7 @@ A Debian package can be built with `make deb`. See [shell CLI](docs/20-cli.md).
    - Native packages: `/etc/service-maestro/admin-password`
    - Desktop builds: the first-run dialog or `credentials.txt` in the data folder
 3. Change the password under **Settings → My account**.
-4. Open **Menu → Outputs** and copy the display URLs into your projector browser or OBS.
+4. Open the **Outputs** icon in the menu bar and copy the display URLs into your projector browser or OBS.
 5. Open the musicians view at `/musicians` when needed.
 
 Default display URLs:
@@ -174,7 +174,7 @@ Default display URLs:
 | Stage monitor | `http://<server>:8081/display/stage` |
 | Chords | `http://<server>:8081/display/chords` |
 
-Outputs, aliases, templates, fades and sizing are configurable under **Menu → Outputs**.
+Outputs, aliases, templates, fades and sizing are configurable from the **Outputs** icon in the menu bar.
 The control interface uses HTTPS. A generated self-signed certificate produces a browser
 warning until you install a trusted certificate.
 

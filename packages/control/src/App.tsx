@@ -774,12 +774,9 @@ export default function App() {
   }, [user, page, canUseArchives]);
   const menuPageActive = (
     [
-      "settings",
-      "outputs",
       "backgrounds",
       "stingers",
       "dedupe",
-      "users",
       "mqtt",
       "archives",
       "clicker",
@@ -1016,57 +1013,6 @@ export default function App() {
               ⇄
             </span>
           </button>
-        )}
-        {user?.role === "admin" && (
-          <button
-            type="button"
-            className="nav-dropdown-link"
-            role="menuitem"
-            onClick={() => {
-              setPage("users");
-              close();
-            }}
-            title="Manage users, write permissions and activity"
-          >
-            <span>Users</span>
-            <span className="nav-dropdown-external" aria-hidden="true">
-              ◉
-            </span>
-          </button>
-        )}
-        {canReadModule("settings") && (
-        <button
-          type="button"
-          className="nav-dropdown-link"
-          role="menuitem"
-          onClick={() => {
-            setPage("outputs");
-            close();
-          }}
-          title="Configure display outputs, templates and transitions"
-        >
-          <span>Outputs</span>
-          <span className="nav-dropdown-external" aria-hidden="true">
-            ▤
-          </span>
-        </button>
-        )}
-        {canReadModule("settings") && (
-        <button
-          type="button"
-          className="nav-dropdown-link"
-          role="menuitem"
-          onClick={() => {
-            setPage("settings");
-            close();
-          }}
-          title="Open adapter, display, keyboard and Git settings"
-        >
-          <span>Settings</span>
-          <span className="nav-dropdown-external" aria-hidden="true">
-            ⚙
-          </span>
-        </button>
         )}
       </>
     );
@@ -1399,7 +1345,7 @@ export default function App() {
               onClick={toggleMenu}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              title="Open external display links and settings"
+              title="Open external display links, tools and account settings"
             >
               <span className="nav-icon">☰</span> Menu
             </button>
@@ -1415,6 +1361,78 @@ export default function App() {
               >
                 {renderMoreMenu(() => setMenuOpen(false))}
               </div>
+            )}
+          </div>
+          <div className="nav-admin-actions" role="group" aria-label="Administration">
+            {user?.role === "admin" && (
+              <button
+                type="button"
+                className={`nav-icon-button ${page === "users" ? "active" : ""}`}
+                onClick={() => setPage("users")}
+                aria-label="Users"
+                title="Manage users, read and write permissions and activity"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </button>
+            )}
+            {canReadModule("settings") && (
+              <button
+                type="button"
+                className={`nav-icon-button ${page === "outputs" ? "active" : ""}`}
+                onClick={() => setPage("outputs")}
+                aria-label="Outputs"
+                title="Configure display outputs, templates and transitions"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <rect x="2" y="3" width="20" height="14" rx="2" />
+                  <line x1="8" y1="21" x2="16" y2="21" />
+                  <line x1="12" y1="17" x2="12" y2="21" />
+                </svg>
+              </button>
+            )}
+            {canReadModule("settings") && (
+              <button
+                type="button"
+                className={`nav-icon-button ${page === "settings" ? "active" : ""}`}
+                onClick={() => setPage("settings")}
+                aria-label="Settings"
+                title="Open adapter, display, keyboard and Git settings"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+              </button>
             )}
           </div>
         </nav>

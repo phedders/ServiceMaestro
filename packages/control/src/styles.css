@@ -485,6 +485,45 @@ img.brand-mark.large {
   font-weight: 700;
 }
 
+.nav-admin-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.nav .nav-icon-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.nav .nav-icon-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.app.topbar-mode .nav-admin-actions {
+  margin-left: auto;
+}
+
+@media (min-width: 901px) {
+  .app:not(.topbar-mode) .nav-admin-actions {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    justify-content: flex-end;
+  }
+}
+
+.app.topbar-mode .nav .nav-icon-button {
+  padding: 0;
+}
+
 .nav-dropdown {
   position: fixed;
   z-index: 200;
