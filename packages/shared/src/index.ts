@@ -1886,6 +1886,8 @@ function sectionPageId(value: string): { canonical: string; id: string } | null 
     [/^chorus(?:\s*(\d+[a-z]?))?$/i, "c", "chorus"],
     [/^c(\d+[a-z]?)$/i, "c", "chorus"],
     [/^(?:pre[-\s]?chorus|pc)(?:\s*(\d+[a-z]?))?$/i, "pc", "prechorus"],
+    // OpenLP stores pre-choruses as type "p" + label, for example p1.
+    [/^p(\d+[a-z]?)$/i, "p", "prechorus"],
     [/^bridge(?:\s*(\d+[a-z]?))?$/i, "b", "bridge"],
     [/^b(\d+[a-z]?)$/i, "b", "bridge"],
     [/^intro(?:\s*(\d+[a-z]?))?$/i, "i", "intro"],

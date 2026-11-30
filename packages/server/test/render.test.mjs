@@ -176,6 +176,22 @@ test("honours verse order and repeats sections", () => {
   assert.match(pages[2].html, /Chorus/);
 });
 
+test("honours OpenLP pre-chorus page IDs such as p1", () => {
+  const pages = buildPages({
+    kind: "song",
+    title: "OpenLP pre-chorus",
+    lyrics:
+      "[v1]\nverse one\n\n[p1]\npre-chorus line\n\n[c1]\nchorus line",
+    verseOrder: "p1; v1; c1",
+    transpose: 0,
+    maxLines: 4,
+  });
+  assert.equal(pages.length, 3);
+  assert.match(pages[0].html, /section-label">p1</);
+  assert.match(pages[1].html, /section-label">v1</);
+  assert.match(pages[2].html, /section-label">c1</);
+});
+
 test("honours semicolon-separated full page names", () => {
   const pages = buildPages({
     kind: "song",

@@ -8,6 +8,7 @@ import {
   simplifySongPageIds,
   songPageNameCandidates,
   songPageOrder,
+  suggestSongPageId,
 } from "@sm/shared";
 
 test("suggests compact page IDs and shortens arbitrary page names", () => {
@@ -31,6 +32,20 @@ test("parses semicolon orders with page names containing spaces", () => {
     "Verse 1; Chorus; Verse 2; Chorus",
   );
   assert.equal(formatVerseOrder([]), null);
+});
+
+test("recognises OpenLP pre-chorus page IDs such as p1", () => {
+  assert.equal(suggestSongPageId("p1"), "p1");
+  assert.deepEqual(songPageNameCandidates("[v1]\nline\n\n[p1]\nline\n\n[c1]\nline"), [
+    "v1",
+    "p1",
+    "c1",
+  ]);
+  assert.equal(
+    songPageOrder("[v1]\nline\n\n[p1]\nline\n\n[c1]\nline"),
+    "v1; p1; c1",
+  );
+  assert.equal(simplifySongPageIds("[p1]\nline", "p1").verseOrder, "p1");
 });
 
 test("uses configured shortcuts and keeps per-song IDs unique", () => {

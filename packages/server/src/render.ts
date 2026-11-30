@@ -403,10 +403,13 @@ function sectionAliases(label: string): string[] {
     aliases.add(`b${bridge[1] ?? ""}${bridge[2] ?? ""}`);
     aliases.add(`bridge${bridge[1] ?? ""}${bridge[2] ?? ""}`);
   }
-  if (key === "prechorus" || key === "pc" || key === "pre") {
-    aliases.add("prechorus");
-    aliases.add("pc");
-    aliases.add("p");
+  const prechorus = key.match(/^(?:prechorus|pc|pre|p)(\d*)([a-z]?)$/);
+  if (prechorus) {
+    const suffix = `${prechorus[1] ?? ""}${prechorus[2] ?? ""}`;
+    aliases.add(`p${suffix}`);
+    aliases.add(`pc${suffix}`);
+    aliases.add(`pre${suffix}`);
+    aliases.add(`prechorus${suffix}`);
   }
   if (key === "i" || key === "intro" || key === "in") {
     aliases.add("i");
