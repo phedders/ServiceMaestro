@@ -41,6 +41,7 @@ function blankOutput(): DisplayOutput {
     ...base,
     id: `output-${Date.now().toString(36)}`,
     label: "New output",
+    friendlyName: "",
     description: "",
     aliases: [],
     enabled: true,
@@ -266,6 +267,11 @@ export default function OutputsPage({
             { label: "ID / URL slug", before: baselineOutput.id, after: draft.id },
             { label: "Label", before: baselineOutput.label, after: draft.label },
             {
+              label: "Friendly name",
+              before: baselineOutput.friendlyName,
+              after: draft.friendlyName,
+            },
+            {
               label: "Description",
               before: baselineOutput.description,
               after: draft.description,
@@ -458,6 +464,15 @@ export default function OutputsPage({
               <label className="grow">
                 Label
                 <input value={draft.label} onChange={(event) => setField("label", event.target.value)} />
+              </label>
+              <label>
+                Friendly name
+                <input
+                  value={draft.friendlyName}
+                  placeholder="Shown in /display/outputs"
+                  onChange={(event) => setField("friendlyName", event.target.value)}
+                  title="Friendly name used in the /display/outputs selector"
+                />
               </label>
               <label>
                 Template

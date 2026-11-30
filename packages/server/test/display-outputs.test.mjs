@@ -64,6 +64,9 @@ test("seeds, resolves and separates shared and local display outputs", () => {
       stagePreviews: Object.fromEntries(
         defaults.map((entry) => [entry.id, entry.stagePreviews]),
       ),
+      friendlyNames: Object.fromEntries(
+        defaults.map((entry) => [entry.id, entry.friendlyName]),
+      ),
       local: { id: local.id, scope: local.scope },
       updatedLabel: updated.label,
       conflict,
@@ -99,6 +102,13 @@ test("seeds, resolves and separates shared and local display outputs", () => {
     full: false,
     stage: true,
     chords: true,
+  });
+  assert.deepEqual(data.friendlyNames, {
+    lowerthird: "Lower-third lyrics",
+    "two-thirds": "Centered two-thirds",
+    full: "Full screen",
+    stage: "Stage monitor",
+    chords: "Chord charts",
   });
   assert.deepEqual(data.local, { id: "youth-full", scope: "local" });
   assert.equal(data.updatedLabel, "Youth fullscreen");

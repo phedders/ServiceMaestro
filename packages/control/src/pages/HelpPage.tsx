@@ -689,6 +689,11 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
           </table>
         </div>
         <p className="hint">
+          Open <code>/display/outputs</code> on a display to choose from the enabled outputs by
+          friendly name. Add <code>?token=…</code> when the display listener requires the output
+          token. Configure friendly names in <strong>Menu → Outputs</strong>.
+        </p>
+        <p className="hint">
           These are the seeded defaults. Create, remove or customise outputs in{" "}
           <strong>Menu → Outputs</strong>; each output uses <code>/display/&lt;id&gt;</code> and can
           define its own fade, background, layout, panel, text and page visibility. Outputs that

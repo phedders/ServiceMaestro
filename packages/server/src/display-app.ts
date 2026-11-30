@@ -19,6 +19,7 @@ import { imageMime, resolveImage } from "./images.js";
 import { live } from "./live.js";
 import { readPreview } from "./preview-store.js";
 import { listDisplayOutputs, resolveDisplayOutput } from "./display-outputs.js";
+import { outputSelectorDocument } from "./display-output-selector.js";
 import { installSecurityHeaders } from "./security.js";
 import type { DisplayOutputEntry, DisplayOutputTemplate, LiveState } from "@sm/shared";
 
@@ -180,6 +181,22 @@ export async function registerDisplayRoutes(
     const html = readPreview(token);
     if (!html) return reply.code(404).send({ error: "Preview expired" });
     return reply.type("text/html; charset=utf-8").header("cache-control", "no-store").send(html);
+  });
+
+  app.get("/display/outputs", async (request, reply) => {
+    const token = (request.query as { token?: string }).token ?? null;
+    return reply
+      .type("text/html; charset=utf-8")
+      .header("cache-control", "no-store")
+      .send(outputSelectorDocument(listDisplayOutputs(), token));
+  });
+
+  app.get("/display/outputs/", async (request, reply) => {
+    const token = (request.query as { token?: string }).token ?? null;
+    return reply
+      .type("text/html; charset=utf-8")
+      .header("cache-control", "no-store")
+      .send(outputSelectorDocument(listDisplayOutputs(), token));
   });
 
   app.get("/display/:page", async (request, reply) => {

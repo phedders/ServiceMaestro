@@ -711,6 +711,7 @@ export const DEFAULT_CLOCK_SETTINGS: DisplayClockSettings = {
 export interface DisplayOutput {
   id: string;
   label: string;
+  friendlyName: string;
   description: string;
   template: DisplayOutputTemplate;
   enabled: boolean;
@@ -771,6 +772,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
   {
     id: "lowerthird",
     label: "Lower third",
+    friendlyName: "Lower-third lyrics",
     description: "Transparent lower-third panel for lyrics, text and lower-third images.",
     template: "main",
     enabled: true,
@@ -817,6 +819,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
   {
     id: "two-thirds",
     label: "Centered two-thirds",
+    friendlyName: "Centered two-thirds",
     description: "Centered full-width lyrics without a lower-third panel.",
     template: "two_thirds",
     enabled: true,
@@ -863,6 +866,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
   {
     id: "full",
     label: "Full screen",
+    friendlyName: "Full screen",
     description: "Whole-screen lyrics for a dedicated projection or OBS source.",
     template: "full",
     enabled: true,
@@ -909,6 +913,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
   {
     id: "stage",
     label: "Stage",
+    friendlyName: "Stage monitor",
     description: "Left-aligned stage monitor with current and upcoming pages.",
     template: "stage",
     enabled: true,
@@ -955,6 +960,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
   {
     id: "chords",
     label: "Chords",
+    friendlyName: "Chord charts",
     description: "Chords and current/upcoming pages for musicians.",
     template: "chords",
     enabled: true,
@@ -2739,6 +2745,7 @@ const displayClockSchema = z.object({
 export const displayOutputSchema = z.object({
   id: z.string().trim().min(1).max(80).regex(/^[a-z0-9][a-z0-9-]*$/),
   label: z.string().trim().min(1).max(80),
+  friendlyName: z.string().trim().max(80).default(""),
   description: z.string().trim().max(300).default(""),
   template: z.enum(DISPLAY_OUTPUT_TEMPLATES),
   enabled: z.boolean().default(true),
