@@ -5352,6 +5352,32 @@ body.resizing-live-queue {
   margin-bottom: 14px;
 }
 
+.verse-order-panel .verse-order-editor {
+  margin-bottom: 12px;
+}
+
+.verse-orders-subpanel {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.verse-orders-subpanel .panel-heading {
+  margin-bottom: 8px;
+}
+
+.verse-orders-subpanel .panel-heading h3 {
+  font-size: 0.95rem;
+}
+
+.song-danger-panel {
+  padding: 12px 14px;
+}
+
+.song-danger-panel .button-row {
+  margin-top: 10px;
+}
+
 .page-content-editor {
   display: grid;
   gap: 10px;

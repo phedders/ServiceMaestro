@@ -1158,63 +1158,7 @@ export default function SongsPage({
             </label>
           </section>
         )}
-        {selectedSong && (
-          <section className="panel song-history-panel">
-            <div className="panel-heading">
-              <div>
-                <strong>Set list history</strong>
-                <span className="muted">
-                  Dates where this song was used, including archived set lists.
-                </span>
-              </div>
-              <button
-                className="button ghost small"
-                onClick={() => void toggleSetlistHistory()}
-                disabled={historyLoading}
-                title="Show or hide the set lists that contain this song"
-              >
-                {historyLoading
-                  ? "Loading…"
-                  : historyOpen
-                    ? "Hide setlist history"
-                    : "Show setlist history"}
-              </button>
-            </div>
-            {historyOpen &&
-              (historyLoading ? (
-                <p className="muted">Loading set-list history…</p>
-              ) : history?.entries.length ? (
-                <div className="song-history-table-wrap">
-                  <table className="song-history-table">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Set list</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {history.entries.map((entry) => (
-                        <tr key={entry.setlistId}>
-                          <td>{entry.serviceDate}</td>
-                          <td>{entry.setlistName}</td>
-                          <td>
-                            {entry.archived ? (
-                              <span className="badge archived">Archived</span>
-                            ) : (
-                              <span className="badge">Current</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="muted">This song has not been used in any set list yet.</p>
-              ))}
-          </section>
-        )}
+
       <ReadOnlyFieldset className="panel editor-panel">
         <div className="panel-heading">
           <h2>{selectedId ? "Edit song" : "New song"}</h2>
@@ -1237,25 +1181,8 @@ export default function SongsPage({
                 {siteUpdatingId === selectedSong.id ? "Checking…" : "Update from SongSelect"}
               </button>
             )}
-            {selectedId && (
-              <button
-                className="button ghost"
-                onClick={() => void archiveSong()}
-                disabled={saving}
-                title="Archive this song and remove it from the library; restore it later from Archives"
-              >
-                Archive
-              </button>
-            )}
-            {selectedId && (
-              <button
-                className="button ghost danger-text"
-                onClick={() => setDeleteDialogOpen(true)}
-                title="Delete or archive this song"
-              >
-                Delete
-              </button>
-            )}
+
+
             <SaveButton
               label="Save song"
               savingLabel="Saving…"
@@ -1282,14 +1209,6 @@ export default function SongsPage({
               placeholder="Other names, separated by commas or new lines"
             />
           </label>
-          <label className="meta-key">
-            Key
-            <input
-              value={form.key}
-              onChange={(event) => setForm({ ...form, key: event.target.value })}
-              placeholder="G"
-            />
-          </label>
           <label className="meta-ccli">
             CCLI
             <input value={form.ccli} onChange={(event) => setForm({ ...form, ccli: event.target.value })} />
@@ -1305,24 +1224,12 @@ export default function SongsPage({
               onChange={(event) => setForm({ ...form, copyright: event.target.value })}
             />
           </label>
-          <div className="meta-verse-order">
-            <VerseOrderEditor
-              value={form.verseOrder || null}
-              lyrics={form.lyrics}
-              onChange={(value) => setForm({ ...form, verseOrder: value ?? "" })}
-              hint="Drag page names from the lyrics into the order. Use the bin to remove one and drag chips to reorder."
-            />
-          </div>
-          <label className="meta-approved-by">
-            Approved by
+          <label className="meta-key">
+            Key
             <input
-              value={selectedSong?.approvedBy ?? "Not approved"}
-              readOnly
-              title={
-                selectedSong?.approvedAt
-                  ? `Approved ${compactDateTime(selectedSong.approvedAt)}`
-                  : "This song has not been approved"
-              }
+              value={form.key}
+              onChange={(event) => setForm({ ...form, key: event.target.value })}
+              placeholder="G"
             />
           </label>
           <label className="meta-source">
@@ -1349,7 +1256,96 @@ export default function SongsPage({
               title={selectedSong ? `Created ${compactDateTime(selectedSong.createdAt)}` : "Not saved yet"}
             />
           </label>
+          <label className="meta-approved-by">
+            Approved by
+            <input
+              value={selectedSong?.approvedBy ?? "Not approved"}
+              readOnly
+              title={
+                selectedSong?.approvedAt
+                  ? `Approved ${compactDateTime(selectedSong.approvedAt)}`
+                  : "This song has not been approved"
+              }
+            />
+          </label>
+
         </div>
+
+        <div className="lyrics-field" ref={lyricsRef}>
+          <span className="field-label">Lyrics and chords</span>
+          {selectedSong && (
+            <div className="song-editor-tools">
+              <button
+                type="button"
+                className="button ghost small"
+                onClick={() => void fixPageNames(selectedSong)}
+                disabled={fixingPageNameId !== null}
+                title="Fix page names using the current page-ID shortcuts"
+              >
+                {fixingPageNameId === selectedSong.id ? "Fixing…" : "Fix page names"}
+              </button>
+              <button
+                type="button"
+                className="button ghost small"
+                onClick={() => void fixLowercaseChords(selectedSong)}
+                disabled={fixingLowercaseChordsId !== null}
+                title="Fix lowercase chord roots such as [c] or [am] in this song"
+              >
+                {fixingLowercaseChordsId === selectedSong.id ? "Fixing…" : "Fix lowercase chords"}
+              </button>
+              <button
+                type="button"
+                className="button ghost small"
+                onClick={() => setChordProOpen(true)}
+                title="Compare a downloaded ChordPro file with this song before applying it"
+              >
+                Update from ChordPro
+              </button>
+            </div>
+          )}
+          <PageContentEditor
+            key={`lyrics-${selectedId ?? "new"}-${lyricsRevision}`}
+            value={form.lyrics}
+            onChange={(lyrics) => setForm({ ...form, lyrics })}
+            rows={12}
+            placeholder={`[Verse 1]\nA[C]mazing grace, how [G]sweet the sound\nThat saved a [D]wretch like [A]me\n\n[Chorus]\n…`}
+          />
+        </div>
+        <p className="hint">
+          Put chords in square brackets before the syllable: <code>a[C]mazing</code>. Blank lines separate
+          sections. A line like <code>[Verse 1]</code> becomes a section label. If Markdown styling is
+          enabled, tags are applied on lower-third/centered two-thirds but ignored on stage/chords.
+        </p>
+
+        <label className="checkbox markdown-field">
+          <input
+            type="checkbox"
+            checked={form.lyricsMarkdown}
+            onChange={(event) => setForm({ ...form, lyricsMarkdown: event.target.checked })}
+          />
+          <span>
+            Enable inline Markdown styling in song lyrics
+            <small>
+              Supports <code>**bold**</code>, <code>*italic*</code>, <code>~~strike~~</code> and{" "}
+              <code>==highlight==</code> on lower-third/centered two-thirds. Stage and chords ignore the styling.
+            </small>
+          </span>
+        </label>
+
+        <label className="checkbox markdown-field">
+          <input
+            type="checkbox"
+            checked={simplifyPageIds}
+            onChange={(event) => setSimplifyPageIds(event.target.checked)}
+          />
+          <span>
+            Simplify page IDs when saving
+            <small>
+              Uses the mappings in Settings → Song page IDs; section labels become compact,
+              space-free IDs and collisions are made unique within this song.
+            </small>
+          </span>
+        </label>
 
         {showInstructionPanel && (
           <section className="song-instructions-panel">
@@ -1423,210 +1419,80 @@ export default function SongsPage({
           </section>
         )}
 
-        <label className="songselect-info-field">
-          SongSelect info
-          <textarea
-            value={form.songSelectInfo}
-            onChange={(event) => setForm({ ...form, songSelectInfo: event.target.value })}
-            rows={3}
-            placeholder="Copyright, CCLI and licence text captured from the bottom of a SongSelect sheet"
+        <div className="verse-orders-panel verse-order-panel">
+          <div className="panel-heading">
+            <div>
+              <h3>Verse order</h3>
+              <p className="muted">
+                Drag page names from the lyrics into the order, or choose a saved arrangement below.
+              </p>
+            </div>
+          </div>
+          <VerseOrderEditor
+            value={form.verseOrder || null}
+            lyrics={form.lyrics}
+            onChange={(value) => setForm({ ...form, verseOrder: value ?? "" })}
+            hint="Drag page names from the lyrics into the order. Use the bin to remove one and drag chips to reorder."
           />
-        </label>
-        <p className="hint">
-          This text is kept separate from the lyrics. SongSelect imports fill it automatically.
-        </p>
-
-        <div className="song-use-panel">
-          <div className="panel-heading">
-            <div>
-              <h3>Use this song</h3>
-              <p className="muted">
-                Add the saved song to a set list, or show it immediately without changing the set list.
-              </p>
-            </div>
-          </div>
-          <div className="song-use-actions">
-            <label>
-              Current set list
-              <select
-                value={targetSetlist}
-                onChange={(event) => setTargetSetlist(event.target.value)}
-              >
-                {!setlists.length && <option value="">No set lists yet</option>}
-                {setlists.map((setlist) => (
-                  <option key={setlist.id} value={setlist.id}>
-                    {setlist.name} — {compactDate(setlist.serviceDate)}
-                    {setlist.serviceTime ? ` ${setlist.serviceTime}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="button-row">
-              <button
-                className="button"
-                onClick={() => void addToSetlist()}
-                disabled={!selectedId || !targetSetlist || addingToSetlist}
-                title={!selectedId ? "Save the song first" : "Add this song to the selected set list"}
-              >
-                {addingToSetlist ? "Adding…" : "Add to current setlist"}
-              </button>
-              <button
-                className="button primary"
-                onClick={showInLive}
-                disabled={!selectedId || live.status === "idle" || showingLive}
-                title={
-                  live.status === "idle"
-                    ? "Start a live session first"
-                    : "Show this song immediately without changing the set list"
-                }
-              >
-                {showingLive ? "Showing…" : "Make LIVE Now"}
-              </button>
-            </div>
-          </div>
-          <p className="hint">
-            {!selectedId
-              ? "Save the song first to add or display it."
-              : live.status === "idle"
-                ? "Start a live session to display the song immediately."
-                : "“Make LIVE Now” displays the song now and is not saved to the set list."}
-          </p>
-        </div>
-
-        <div className="verse-orders-panel">
-          <div className="panel-heading">
-            <div>
-              <h3>Saved verse orders</h3>
-              <p className="muted">
-                Name alternative arrangements (for example “Short” or “Full”) and choose one when the
-                song is added to a set list.
-              </p>
-            </div>
-          </div>
-          {selectedId ? (
-            <>
-              <div className="verse-order-list">
-                {selectedSong?.verseOrders.map((entry) => (
-                  <div key={entry.id} className="verse-order-row">
-                    <strong>{entry.name}</strong>
-                    <code>{entry.order}</code>
-                    <button
-                      className="button ghost small danger-text"
-                      onClick={() => removeVerseOrder(entry.id)}
-                      title={`Delete saved verse order “${entry.name}”`}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ))}
-                {!selectedSong?.verseOrders.length && (
-                  <p className="muted">No saved verse orders yet; the default above is used.</p>
-                )}
+          <div className="verse-orders-subpanel">
+            <div className="panel-heading">
+              <div>
+                <h3>Saved verse orders</h3>
+                <p className="muted">
+                  Name alternative arrangements (for example “Short” or “Full”) and choose one when the
+                  song is added to a set list.
+                </p>
               </div>
-              <div className="verse-order-add">
-                <input
-                  value={newOrderName}
-                  onChange={(event) => setNewOrderName(event.target.value)}
-                  placeholder="Name, e.g. Short"
+            </div>
+            {selectedId ? (
+              <>
+                <div className="verse-order-list">
+                  {selectedSong?.verseOrders.map((entry) => (
+                    <div key={entry.id} className="verse-order-row">
+                      <strong>{entry.name}</strong>
+                      <code>{entry.order}</code>
+                      <button
+                        className="button ghost small danger-text"
+                        onClick={() => removeVerseOrder(entry.id)}
+                        title={`Delete saved verse order “${entry.name}”`}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                  {!selectedSong?.verseOrders.length && (
+                    <p className="muted">No saved verse orders yet; the default above is used.</p>
+                  )}
+                </div>
+                <div className="verse-order-add">
+                  <input
+                    value={newOrderName}
+                    onChange={(event) => setNewOrderName(event.target.value)}
+                    placeholder="Name, e.g. Short"
+                  />
+                  <button
+                    className="button"
+                    onClick={addVerseOrder}
+                    disabled={!newOrderName.trim() || !newOrderText.trim()}
+                    title="Save this named verse order on the song"
+                  >
+                    Add verse order
+                  </button>
+                </div>
+                <VerseOrderEditor
+                  compact
+                  showTextInput={false}
+                  label="New saved order"
+                  value={newOrderText || null}
+                  lyrics={form.lyrics}
+                  onChange={(value) => setNewOrderText(value ?? "")}
                 />
-                <button
-                  className="button"
-                  onClick={addVerseOrder}
-                  disabled={!newOrderName.trim() || !newOrderText.trim()}
-                  title="Save this named verse order on the song"
-                >
-                  Add verse order
-                </button>
-              </div>
-              <VerseOrderEditor
-                compact
-                showTextInput={false}
-                label="New saved order"
-                value={newOrderText || null}
-                lyrics={form.lyrics}
-                onChange={(value) => setNewOrderText(value ?? "")}
-              />
-            </>
-          ) : (
-            <p className="muted">Save the song first, then add named verse orders.</p>
-          )}
+              </>
+            ) : (
+              <p className="muted">Save the song first, then add named verse orders.</p>
+            )}
+          </div>
         </div>
-
-        <label className="checkbox markdown-field">
-          <input
-            type="checkbox"
-            checked={form.lyricsMarkdown}
-            onChange={(event) => setForm({ ...form, lyricsMarkdown: event.target.checked })}
-          />
-          <span>
-            Enable inline Markdown styling in song lyrics
-            <small>
-              Supports <code>**bold**</code>, <code>*italic*</code>, <code>~~strike~~</code> and{" "}
-              <code>==highlight==</code> on lower-third/centered two-thirds. Stage and chords ignore the styling.
-            </small>
-          </span>
-        </label>
-
-        <label className="checkbox markdown-field">
-          <input
-            type="checkbox"
-            checked={simplifyPageIds}
-            onChange={(event) => setSimplifyPageIds(event.target.checked)}
-          />
-          <span>
-            Simplify page IDs when saving
-            <small>
-              Uses the mappings in Settings → Song page IDs; section labels become compact,
-              space-free IDs and collisions are made unique within this song.
-            </small>
-          </span>
-        </label>
-
-        <div className="lyrics-field" ref={lyricsRef}>
-          <span className="field-label">Lyrics and chords</span>
-          {selectedSong && (
-            <div className="song-editor-tools">
-              <button
-                type="button"
-                className="button ghost small"
-                onClick={() => void fixPageNames(selectedSong)}
-                disabled={fixingPageNameId !== null}
-                title="Fix page names using the current page-ID shortcuts"
-              >
-                {fixingPageNameId === selectedSong.id ? "Fixing…" : "Fix page names"}
-              </button>
-              <button
-                type="button"
-                className="button ghost small"
-                onClick={() => void fixLowercaseChords(selectedSong)}
-                disabled={fixingLowercaseChordsId !== null}
-                title="Fix lowercase chord roots such as [c] or [am] in this song"
-              >
-                {fixingLowercaseChordsId === selectedSong.id ? "Fixing…" : "Fix lowercase chords"}
-              </button>
-              <button
-                type="button"
-                className="button ghost small"
-                onClick={() => setChordProOpen(true)}
-                title="Compare a downloaded ChordPro file with this song before applying it"
-              >
-                Update from ChordPro
-              </button>
-            </div>
-          )}
-          <PageContentEditor
-            key={`lyrics-${selectedId ?? "new"}-${lyricsRevision}`}
-            value={form.lyrics}
-            onChange={(lyrics) => setForm({ ...form, lyrics })}
-            rows={12}
-            placeholder={`[Verse 1]\nA[C]mazing grace, how [G]sweet the sound\nThat saved a [D]wretch like [A]me\n\n[Chorus]\n…`}
-          />
-        </div>
-        <p className="hint">
-          Put chords in square brackets before the syllable: <code>a[C]mazing</code>. Blank lines separate
-          sections. A line like <code>[Verse 1]</code> becomes a section label. If Markdown styling is
-          enabled, tags are applied on lower-third/centered two-thirds but ignored on stage/chords.
-        </p>
 
         <div className="assets-panel">
           <div className="panel-heading">
@@ -1714,9 +1580,346 @@ export default function SongsPage({
             <p className="muted">Save the song first, then attach PDF scores or tabs.</p>
           )}
         </div>
+
+        <label className="songselect-info-field">
+          SongSelect info
+          <textarea
+            value={form.songSelectInfo}
+            onChange={(event) => setForm({ ...form, songSelectInfo: event.target.value })}
+            rows={3}
+            placeholder="Copyright, CCLI and licence text captured from the bottom of a SongSelect sheet"
+          />
+        </label>
+        <p className="hint">
+          This text is kept separate from the lyrics. SongSelect imports fill it automatically.
+        </p>
+
+        <div className="song-use-panel">
+          <div className="panel-heading">
+            <div>
+              <h3>Use this song</h3>
+              <p className="muted">
+                Add the saved song to a set list, or show it immediately without changing the set list.
+              </p>
+            </div>
+          </div>
+          <div className="song-use-actions">
+            <label>
+              Current set list
+              <select
+                value={targetSetlist}
+                onChange={(event) => setTargetSetlist(event.target.value)}
+              >
+                {!setlists.length && <option value="">No set lists yet</option>}
+                {setlists.map((setlist) => (
+                  <option key={setlist.id} value={setlist.id}>
+                    {setlist.name} — {compactDate(setlist.serviceDate)}
+                    {setlist.serviceTime ? ` ${setlist.serviceTime}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="button-row">
+              <button
+                className="button"
+                onClick={() => void addToSetlist()}
+                disabled={!selectedId || !targetSetlist || addingToSetlist}
+                title={!selectedId ? "Save the song first" : "Add this song to the selected set list"}
+              >
+                {addingToSetlist ? "Adding…" : "Add to current setlist"}
+              </button>
+              <button
+                className="button primary"
+                onClick={showInLive}
+                disabled={!selectedId || live.status === "idle" || showingLive}
+                title={
+                  live.status === "idle"
+                    ? "Start a live session first"
+                    : "Show this song immediately without changing the set list"
+                }
+              >
+                {showingLive ? "Showing…" : "Make LIVE Now"}
+              </button>
+            </div>
+          </div>
+          <p className="hint">
+            {!selectedId
+              ? "Save the song first to add or display it."
+              : live.status === "idle"
+                ? "Start a live session to display the song immediately."
+                : "“Make LIVE Now” displays the song now and is not saved to the set list."}
+          </p>
+        </div>
       </ReadOnlyFieldset>
+        {selectedSong && (
+          <section className="panel song-history-panel">
+            <div className="panel-heading">
+              <div>
+                <strong>Set list history</strong>
+                <span className="muted">
+                  Dates where this song was used, including archived set lists.
+                </span>
+              </div>
+              <button
+                className="button ghost small"
+                onClick={() => void toggleSetlistHistory()}
+                disabled={historyLoading}
+                title="Show or hide the set lists that contain this song"
+              >
+                {historyLoading
+                  ? "Loading…"
+                  : historyOpen
+                    ? "Hide setlist history"
+                    : "Show setlist history"}
+              </button>
+            </div>
+            {historyOpen &&
+              (historyLoading ? (
+                <p className="muted">Loading set-list history…</p>
+              ) : history?.entries.length ? (
+                <div className="song-history-table-wrap">
+                  <table className="song-history-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Set list</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.entries.map((entry) => (
+                        <tr key={entry.setlistId}>
+                          <td>{entry.serviceDate}</td>
+                          <td>{entry.setlistName}</td>
+                          <td>
+                            {entry.archived ? (
+                              <span className="badge archived">Archived</span>
+                            ) : (
+                              <span className="badge">Current</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="muted">This song has not been used in any set list yet.</p>
+              ))}
+          </section>
+        )}
+        {selectedSong && (
+          <section className="panel song-danger-panel">
+            <div className="panel-heading">
+              <div>
+                <h3>Archive and delete</h3>
+                <p className="muted">
+                  Archiving keeps this song in existing set-list history. Permanent deletion cannot
+                  be undone.
+                </p>
+              </div>
+            </div>
+            <div className="button-row">
+              <button
+                className="button primary"
+                onClick={() => void archiveSong()}
+                disabled={saving}
+                title="Archive this song and remove it from the library; restore it later from Archives"
+              >
+                Archive song
+              </button>
+              <button
+                className="button danger"
+                onClick={() => setDeleteDialogOpen(true)}
+                title="Delete or archive this song"
+              >
+                Delete permanently
+              </button>
+            </div>
+          </section>
+        )}
+
       </div>
       </div>
+
+      <section className="panel import-panel openlp-import-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Import from OpenLP database</h2>
+            <p className="muted">
+              Upload an OpenLP <code>songs.sqlite</code> file. Existing songs are matched by the
+              stored OpenLP source, CCLI or title, so reimporting an updated database updates
+              songs instead of duplicating them. Choose which new and changed songs to apply.
+            </p>
+          </div>
+          {openlpScanning && <span className="muted">Scanning…</span>}
+        </div>
+
+        <div className="openlp-import-controls">
+          <label className="grow">
+            OpenLP database
+            <input
+              type="file"
+              accept=".sqlite,.sqlite3,.db"
+              onChange={(event) => {
+                setOpenlpFile(event.target.files?.[0] ?? null);
+                setOpenlpScan(null);
+                setOpenlpSelected(new Set());
+              }}
+              disabled={!canWrite || openlpScanning || openlpApplying}
+            />
+          </label>
+          <button
+            className="button"
+            onClick={() => void scanOpenLpDatabase()}
+            disabled={!canWrite || !openlpFile || openlpScanning || openlpApplying}
+            title="Scan the selected OpenLP database and compare it with the local song library"
+          >
+            {openlpScanning ? "Scanning…" : "Scan database"}
+          </button>
+          {openlpRemoteUrl && (
+            <button
+              className="button"
+              onClick={() => void downloadOpenLpDatabase()}
+              disabled={!canWrite || openlpScanning || openlpApplying}
+              title={`Download ${openlpRemoteUrl} and compare it with the local song library`}
+            >
+              Download from URL
+            </button>
+          )}
+          <label className="openlp-approved-by">
+            Set approved by (optional)
+            <input
+              value={openlpApprovedBy}
+              onChange={(event) => setOpenlpApprovedBy(event.target.value)}
+              placeholder="e.g. OpenLP import"
+              maxLength={120}
+              disabled={!canApproveSongs || openlpApplying}
+              title={
+                canApproveSongs
+                  ? "Mark every applied song as approved by this text"
+                  : "You do not have permission to approve songs"
+              }
+            />
+          </label>
+          <button
+            className="button primary"
+            onClick={() => void applyOpenLpImport()}
+            disabled={!canWrite || !openlpSelected.size || openlpApplying}
+            title="Import or update the selected OpenLP songs"
+          >
+            {openlpApplying ? "Applying…" : `Apply selected (${openlpSelected.size})`}
+          </button>
+        </div>
+        {!openlpRemoteUrl && (
+          <p className="hint">
+            Set a remote <code>songs.sqlite</code> URL in Settings → OpenLP database sync to
+            download it here without uploading a file.
+          </p>
+        )}
+        {openlpApprovedBy.trim() && (
+          <p className="hint">
+            Applied OpenLP songs will be marked <strong>Approved by {openlpApprovedBy.trim()}</strong>{" "}
+            with the current time.
+          </p>
+        )}
+
+        {openlpScan && (
+          <>
+            <div className="openlp-summary">
+              <span className="openlp-count new">{openlpScan.newCount} new</span>
+              <span className="openlp-count changed">{openlpScan.changedCount} changed</span>
+              <span className="openlp-count unchanged">
+                {openlpScan.unchangedCount} unchanged
+              </span>
+              <div className="button-row">
+                <button
+                  className="button ghost small"
+                  onClick={() => selectOpenLpSongs("new")}
+                  disabled={!openlpScan.newCount}
+                >
+                  Select new
+                </button>
+                <button
+                  className="button ghost small"
+                  onClick={() => selectOpenLpSongs("changed")}
+                  disabled={!openlpScan.changedCount}
+                >
+                  Select changed
+                </button>
+                <button className="button ghost small" onClick={() => selectOpenLpSongs("all")}>
+                  Select all
+                </button>
+                <button
+                  className="button ghost small"
+                  onClick={() => setOpenlpSelected(new Set())}
+                  disabled={!openlpSelected.size}
+                >
+                  Clear
+                </button>
+              </div>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={showOpenlpUnchanged}
+                  onChange={(event) => setShowOpenlpUnchanged(event.target.checked)}
+                />
+                Show unchanged
+              </label>
+            </div>
+            {openlpScan.errors.length > 0 && (
+              <details className="import-errors">
+                <summary>{openlpScan.errors.length} songs skipped or warned</summary>
+                <ul>
+                  {openlpScan.errors.map((error) => (
+                    <li key={error}>{error}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <div className="openlp-list">
+              {openlpVisible.map((song) => (
+                <label
+                  key={song.sourceRef}
+                  className={`openlp-row ${song.status}`}
+                  title={song.warnings.join("\n") || undefined}
+                >
+                  <input
+                    type="checkbox"
+                    checked={openlpSelected.has(song.sourceRef)}
+                    disabled={song.status === "unchanged"}
+                    onChange={(event) =>
+                      setOpenlpSelected((current) => {
+                        const next = new Set(current);
+                        if (event.target.checked) next.add(song.sourceRef);
+                        else next.delete(song.sourceRef);
+                        return next;
+                      })
+                    }
+                  />
+                  <span className={`openlp-status ${song.status}`}>{song.status}</span>
+                  <span className="openlp-row-main">
+                    <strong>{song.title}</strong>
+                    <span className="muted">
+                      {song.author || "Unknown author"}
+                      {song.ccli ? ` · CCLI ${song.ccli}` : ""}
+                      {song.previousTitle && song.previousTitle !== song.title
+                        ? ` · was “${song.previousTitle}”`
+                        : ""}
+                    </span>
+                    {song.changes.length > 0 && (
+                      <span className="openlp-changes">{song.changes.join(" · ")}</span>
+                    )}
+                  </span>
+                </label>
+              ))}
+              {!openlpVisible.length && (
+                <p className="muted">No new or changed songs to review.</p>
+              )}
+            </div>
+          </>
+        )}
+      </section>
 
       <section className="panel import-panel">
         <div className="panel-heading">
@@ -1921,184 +2124,6 @@ export default function SongsPage({
         )}
       </section>
 
-      <section className="panel import-panel openlp-import-panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Import from OpenLP database</h2>
-            <p className="muted">
-              Upload an OpenLP <code>songs.sqlite</code> file. Existing songs are matched by the
-              stored OpenLP source, CCLI or title, so reimporting an updated database updates
-              songs instead of duplicating them. Choose which new and changed songs to apply.
-            </p>
-          </div>
-          {openlpScanning && <span className="muted">Scanning…</span>}
-        </div>
-
-        <div className="openlp-import-controls">
-          <label className="grow">
-            OpenLP database
-            <input
-              type="file"
-              accept=".sqlite,.sqlite3,.db"
-              onChange={(event) => {
-                setOpenlpFile(event.target.files?.[0] ?? null);
-                setOpenlpScan(null);
-                setOpenlpSelected(new Set());
-              }}
-              disabled={!canWrite || openlpScanning || openlpApplying}
-            />
-          </label>
-          <button
-            className="button"
-            onClick={() => void scanOpenLpDatabase()}
-            disabled={!canWrite || !openlpFile || openlpScanning || openlpApplying}
-            title="Scan the selected OpenLP database and compare it with the local song library"
-          >
-            {openlpScanning ? "Scanning…" : "Scan database"}
-          </button>
-          {openlpRemoteUrl && (
-            <button
-              className="button"
-              onClick={() => void downloadOpenLpDatabase()}
-              disabled={!canWrite || openlpScanning || openlpApplying}
-              title={`Download ${openlpRemoteUrl} and compare it with the local song library`}
-            >
-              Download from URL
-            </button>
-          )}
-          <label className="openlp-approved-by">
-            Set approved by (optional)
-            <input
-              value={openlpApprovedBy}
-              onChange={(event) => setOpenlpApprovedBy(event.target.value)}
-              placeholder="e.g. OpenLP import"
-              maxLength={120}
-              disabled={!canApproveSongs || openlpApplying}
-              title={
-                canApproveSongs
-                  ? "Mark every applied song as approved by this text"
-                  : "You do not have permission to approve songs"
-              }
-            />
-          </label>
-          <button
-            className="button primary"
-            onClick={() => void applyOpenLpImport()}
-            disabled={!canWrite || !openlpSelected.size || openlpApplying}
-            title="Import or update the selected OpenLP songs"
-          >
-            {openlpApplying ? "Applying…" : `Apply selected (${openlpSelected.size})`}
-          </button>
-        </div>
-        {!openlpRemoteUrl && (
-          <p className="hint">
-            Set a remote <code>songs.sqlite</code> URL in Settings → OpenLP database sync to
-            download it here without uploading a file.
-          </p>
-        )}
-        {openlpApprovedBy.trim() && (
-          <p className="hint">
-            Applied OpenLP songs will be marked <strong>Approved by {openlpApprovedBy.trim()}</strong>{" "}
-            with the current time.
-          </p>
-        )}
-
-        {openlpScan && (
-          <>
-            <div className="openlp-summary">
-              <span className="openlp-count new">{openlpScan.newCount} new</span>
-              <span className="openlp-count changed">{openlpScan.changedCount} changed</span>
-              <span className="openlp-count unchanged">
-                {openlpScan.unchangedCount} unchanged
-              </span>
-              <div className="button-row">
-                <button
-                  className="button ghost small"
-                  onClick={() => selectOpenLpSongs("new")}
-                  disabled={!openlpScan.newCount}
-                >
-                  Select new
-                </button>
-                <button
-                  className="button ghost small"
-                  onClick={() => selectOpenLpSongs("changed")}
-                  disabled={!openlpScan.changedCount}
-                >
-                  Select changed
-                </button>
-                <button className="button ghost small" onClick={() => selectOpenLpSongs("all")}>
-                  Select all
-                </button>
-                <button
-                  className="button ghost small"
-                  onClick={() => setOpenlpSelected(new Set())}
-                  disabled={!openlpSelected.size}
-                >
-                  Clear
-                </button>
-              </div>
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  checked={showOpenlpUnchanged}
-                  onChange={(event) => setShowOpenlpUnchanged(event.target.checked)}
-                />
-                Show unchanged
-              </label>
-            </div>
-            {openlpScan.errors.length > 0 && (
-              <details className="import-errors">
-                <summary>{openlpScan.errors.length} songs skipped or warned</summary>
-                <ul>
-                  {openlpScan.errors.map((error) => (
-                    <li key={error}>{error}</li>
-                  ))}
-                </ul>
-              </details>
-            )}
-            <div className="openlp-list">
-              {openlpVisible.map((song) => (
-                <label
-                  key={song.sourceRef}
-                  className={`openlp-row ${song.status}`}
-                  title={song.warnings.join("\n") || undefined}
-                >
-                  <input
-                    type="checkbox"
-                    checked={openlpSelected.has(song.sourceRef)}
-                    disabled={song.status === "unchanged"}
-                    onChange={(event) =>
-                      setOpenlpSelected((current) => {
-                        const next = new Set(current);
-                        if (event.target.checked) next.add(song.sourceRef);
-                        else next.delete(song.sourceRef);
-                        return next;
-                      })
-                    }
-                  />
-                  <span className={`openlp-status ${song.status}`}>{song.status}</span>
-                  <span className="openlp-row-main">
-                    <strong>{song.title}</strong>
-                    <span className="muted">
-                      {song.author || "Unknown author"}
-                      {song.ccli ? ` · CCLI ${song.ccli}` : ""}
-                      {song.previousTitle && song.previousTitle !== song.title
-                        ? ` · was “${song.previousTitle}”`
-                        : ""}
-                    </span>
-                    {song.changes.length > 0 && (
-                      <span className="openlp-changes">{song.changes.join(" · ")}</span>
-                    )}
-                  </span>
-                </label>
-              ))}
-              {!openlpVisible.length && (
-                <p className="muted">No new or changed songs to review.</p>
-              )}
-            </div>
-          </>
-        )}
-      </section>
 
       {chordProOpen && selectedSong && (
         <ChordProUpdateDialog
