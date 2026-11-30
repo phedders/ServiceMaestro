@@ -21,6 +21,7 @@ test("normalizes module permissions and legacy role defaults", () => {
       getUserById,
       hasPermission,
       hasReadPermission,
+      hasSongApprovalPermission,
       mapUser,
       normalizePermissions,
       normalizeReadPermissions,
@@ -50,6 +51,7 @@ test("normalizes module permissions and legacy role defaults", () => {
       JSON.stringify({ songs: true, live: false, images: true }),
       now,
     );
+    db.prepare("UPDATE users SET song_approval = 1 WHERE id = ?").run("custom-user");
     const editor = mapUser(getUserById("editor-legacy"));
     const custom = mapUser(getUserById("custom-user"));
     const restricted = mapUser(getUserById("restricted-user"));
@@ -57,6 +59,10 @@ test("normalizes module permissions and legacy role defaults", () => {
       editor,
       custom,
       restricted,
+      editorSongApproval: editor.songApproval,
+      customSongApproval: custom.songApproval,
+      editorCanApproveSongs: hasSongApprovalPermission(editor),
+      customCanApproveSongs: hasSongApprovalPermission(custom),
       editorCanSongs: hasPermission(editor, "songs"),
       editorCanSettings: hasPermission(editor, "settings"),
       customCanSongs: hasPermission(custom, "songs"),
@@ -92,6 +98,10 @@ test("normalizes module permissions and legacy role defaults", () => {
   assert.equal(data.editor.permissions.settings, false);
   assert.equal(data.editor.readPermissions.songs, true);
   assert.equal(data.editor.readPermissions.settings, true);
+  assert.equal(data.editorSongApproval, false);
+  assert.equal(data.customSongApproval, true);
+  assert.equal(data.editorCanApproveSongs, false);
+  assert.equal(data.customCanApproveSongs, true);
   assert.equal(data.editorCanSongs, true);
   assert.equal(data.editorCanSettings, false);
 

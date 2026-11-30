@@ -42,6 +42,12 @@ from the display and cog icons at the far right of the menu bar.
   user could browse every page. Administrators can hide individual modules per user.
 - Per-module permissions can override the role defaults for Songs, Set lists, Images, Tarp, Bible,
   Live, ChurchSuite, Backgrounds, Stingers and Settings.
+- **Can approve songs** is a separate permission, off by default. Approvers can tick
+  **Approved** on a song; the username and approval time are recorded. Administrators can always
+  approve songs.
+- **Settings → Song approval** controls adding or replacing songs in set lists:
+  **Not required** allows them, **Warning** asks the operator to confirm, and **Required** blocks
+  unapproved songs until an approver ticks them.
 - Administrators can create users, reset passwords, rename users and edit roles/permissions.
 - **My account** is always available from the sidebar footer or **Menu → My account**, even when
   Settings read access is hidden, so users can still change their password and manage passkeys.

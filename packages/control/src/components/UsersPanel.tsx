@@ -18,6 +18,7 @@ interface UserDraft {
   role: Role;
   permissions: ModulePermissions;
   readPermissions: ModulePermissions;
+  songApproval: boolean;
 }
 
 const ROLE_OPTIONS: Role[] = ["admin", "editor", "operator", "musician", "viewer"];
@@ -71,6 +72,7 @@ function draftFromUser(user: UserManagementEntry): UserDraft {
     role: user.role,
     permissions: { ...user.permissions },
     readPermissions: { ...user.readPermissions },
+    songApproval: user.songApproval,
   };
 }
 
@@ -93,6 +95,7 @@ export function UsersPanel({
   const [newReadPermissions, setNewReadPermissions] = useState<ModulePermissions>(
     defaultReadPermissionsForRole("viewer"),
   );
+  const [newSongApproval, setNewSongApproval] = useState(false);
   const [passwords, setPasswords] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState("");
   const [creating, setCreating] = useState(false);
@@ -175,12 +178,14 @@ export function UsersPanel({
         role: newRole,
         permissions: newPermissions,
         readPermissions: newReadPermissions,
+        songApproval: newSongApproval,
       });
       setNewUsername("");
       setNewPassword("");
       setNewRole("viewer");
       setNewPermissions(defaultPermissionsForRole("viewer"));
       setNewReadPermissions(defaultReadPermissionsForRole("viewer"));
+      setNewSongApproval(false);
       await loadUsers();
       notify("User created");
     } catch (error) {
@@ -200,6 +205,7 @@ export function UsersPanel({
         role: draft.role,
         permissions: draft.permissions,
         readPermissions: draft.readPermissions,
+        songApproval: draft.songApproval,
       });
       await loadUsers();
       notify(`Updated ${draft.username}`);
@@ -302,19 +308,32 @@ export function UsersPanel({
         </button>
       </div>
       {newRole !== "admin" && (
-        <PermissionChecks
-          readPermissions={newReadPermissions}
-          writePermissions={newPermissions}
-          onToggleRead={(module, checked) => {
-            setNewReadPermissions((current) => ({ ...current, [module]: checked }));
-            if (!checked) {
-              setNewPermissions((current) => ({ ...current, [module]: false }));
+        <>
+          <PermissionChecks
+            readPermissions={newReadPermissions}
+            writePermissions={newPermissions}
+            onToggleRead={(module, checked) => {
+              setNewReadPermissions((current) => ({ ...current, [module]: checked }));
+              if (!checked) {
+                setNewPermissions((current) => ({ ...current, [module]: false }));
+              }
+            }}
+            onToggleWrite={(module, checked) =>
+              setNewPermissions((current) => ({ ...current, [module]: checked }))
             }
-          }}
-          onToggleWrite={(module, checked) =>
-            setNewPermissions((current) => ({ ...current, [module]: checked }))
-          }
-        />
+          />
+          <label
+            className="checkbox permission-check song-approval-check"
+            title="Allow this user to tick the Approved field on songs and record themselves as the approver"
+          >
+            <input
+              type="checkbox"
+              checked={newSongApproval}
+              onChange={(event) => setNewSongApproval(event.target.checked)}
+            />
+            Can approve songs
+          </label>
+        </>
       )}
 
       {loading ? (
@@ -343,6 +362,15 @@ export function UsersPanel({
                   after: draft.permissions[module.id],
                 },
               ]),
+              ...(draft.role === "admin"
+                ? []
+                : [
+                    {
+                      label: "Can approve songs",
+                      before: baseline.songApproval,
+                      after: draft.songApproval,
+                    },
+                  ]),
             ]);
             const busy = busyId === user.id;
             return (
@@ -397,19 +425,34 @@ export function UsersPanel({
 
                 {draft.role === "admin" ? (
                   <p className="hint">
-                    Administrators always have full read and write access.
+                    Administrators always have full read and write access and can approve songs.
                   </p>
                 ) : (
-                  <PermissionChecks
-                    readPermissions={draft.readPermissions}
-                    writePermissions={draft.permissions}
-                    onToggleRead={(module, checked) =>
-                      toggleReadPermission(user.id, module, checked)
-                    }
-                    onToggleWrite={(module, checked) =>
-                      toggleWritePermission(user.id, module, checked)
-                    }
-                  />
+                  <>
+                    <PermissionChecks
+                      readPermissions={draft.readPermissions}
+                      writePermissions={draft.permissions}
+                      onToggleRead={(module, checked) =>
+                        toggleReadPermission(user.id, module, checked)
+                      }
+                      onToggleWrite={(module, checked) =>
+                        toggleWritePermission(user.id, module, checked)
+                      }
+                    />
+                    <label
+                      className="checkbox permission-check song-approval-check"
+                      title="Allow this user to tick the Approved field on songs and record themselves as the approver"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={draft.songApproval}
+                        onChange={(event) =>
+                          patchDraft(user.id, { songApproval: event.target.checked })
+                        }
+                      />
+                      Can approve songs
+                    </label>
+                  </>
                 )}
 
                 <div className="user-password-row">
@@ -451,8 +494,9 @@ export function UsersPanel({
             write toggles to that role's defaults; adjust individual modules afterwards and press
             Save. Read access hides modules and their pages from the user. Write access is only
             available for modules the user can read; turning read off also turns write off.
-            Administrators always have full read and write access. An affected user should
-            refresh their control window after a permission change.
+            Administrators always have full read and write access and can approve songs.
+            Song approval is a separate permission and is not granted by a role. An affected user
+            should refresh their control window after a permission change.
           </p>
         </div>
         <div className="role-summary-grid">

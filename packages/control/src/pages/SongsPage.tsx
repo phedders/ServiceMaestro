@@ -27,6 +27,7 @@ import { SiteSongDownloadPanel } from "../components/SiteSongDownloadPanel";
 import { SongFullscreenPreview } from "../components/SongFullscreenPreview";
 import { changeList } from "../form-changes";
 import { ReadOnlyFieldset, usePageAccess } from "../page-access";
+import { songApprovalPrompt } from "../song-approval";
 import { compactDate, compactDateTime, pickCurrentSetlist } from "../service-date";
 import { useSessionState } from "../session-state";
 import { loadActiveSiteProvider, updateSongFromSite } from "../site-update";
@@ -97,7 +98,7 @@ export default function SongsPage({
   onQuickSong: (songId: string) => Promise<void>;
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
-  const { canWrite } = usePageAccess();
+  const { canWrite, canApproveSongs } = usePageAccess();
   const { songSelectEnabled } = useAdapters();
   const [songs, setSongs] = useState<Song[]>([]);
   const [search, setSearch] = useState("");
@@ -114,6 +115,7 @@ export default function SongsPage({
   const [pageIdShortcuts, setPageIdShortcuts] = useState<Record<string, string>>({});
   const [form, setForm] = useState({ ...EMPTY });
   const [saving, setSaving] = useState(false);
+  const [approvalSaving, setApprovalSaving] = useState(false);
   const [siteProvider, setSiteProvider] = useState<SiteScraperProviderSummary | null>(null);
   const [siteUpdatingId, setSiteUpdatingId] = useState<string | null>(null);
   const [fixingPageNameId, setFixingPageNameId] = useState<string | null>(null);
@@ -554,11 +556,15 @@ export default function SongsPage({
     notify("All duplicate files set to skip");
   }
 
-  async function addToSetlist() {
+  async function addToSetlist(confirmUnapproved = false) {
     if (!selectedId || !targetSetlist) return;
     setAddingToSetlist(true);
     try {
-      await api.addItem(targetSetlist, { kind: "song", songId: selectedId });
+      await api.addItem(targetSetlist, {
+        kind: "song",
+        songId: selectedId,
+        ...(confirmUnapproved ? { confirmUnapprovedSong: true } : {}),
+      });
       const target = setlists.find((setlist) => setlist.id === targetSetlist);
       notify(
         target
@@ -573,6 +579,12 @@ export default function SongsPage({
         ),
       );
     } catch (error) {
+      const action = songApprovalPrompt(error);
+      if (action === "retry") {
+        setAddingToSetlist(false);
+        return addToSetlist(true);
+      }
+      if (action === "cancelled") return;
       notify(error instanceof ApiError ? error.message : "Could not add song to set list", "error");
     } finally {
       setAddingToSetlist(false);
@@ -665,6 +677,29 @@ export default function SongsPage({
       notify(error instanceof ApiError ? error.message : "Could not save song", "error");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function toggleApproval(approved: boolean) {
+    if (!selectedSong || !canApproveSongs) return;
+    setApprovalSaving(true);
+    try {
+      const result = await api.setSongApproval(selectedSong.id, approved);
+      const nextSongs = await load();
+      const updated = nextSongs.find((song) => song.id === result.song.id);
+      if (updated) {
+        setSelectedId(updated.id);
+        setForm(formFromSong(updated));
+      }
+      notify(
+        result.song.approvedBy
+          ? `Song approved by ${result.song.approvedBy}`
+          : "Song approval cleared",
+      );
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not update approval", "error");
+    } finally {
+      setApprovalSaving(false);
     }
   }
 
@@ -934,6 +969,39 @@ export default function SongsPage({
         </div>
       </aside>
 
+      <div className="songs-editor-column">
+        {selectedSong && (
+          <section className="panel song-approval-bar">
+            <div>
+              <strong>Song approval</strong>
+              <span className="muted">
+                {selectedSong.approvedBy
+                  ? `Approved by ${selectedSong.approvedBy}${
+                      selectedSong.approvedAt
+                        ? ` · ${compactDateTime(selectedSong.approvedAt)}`
+                        : ""
+                    }`
+                  : "Not approved"}
+              </span>
+            </div>
+            <label
+              className="checkbox"
+              title={
+                canApproveSongs
+                  ? "Tick to record your username as the song approver"
+                  : "You do not have permission to approve songs"
+              }
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(selectedSong.approvedBy)}
+                disabled={!canApproveSongs || approvalSaving}
+                onChange={(event) => void toggleApproval(event.target.checked)}
+              />
+              Approved
+            </label>
+          </section>
+        )}
       <ReadOnlyFieldset className="panel editor-panel">
         <div className="panel-heading">
           <h2>{selectedId ? "Edit song" : "New song"}</h2>
@@ -1030,6 +1098,18 @@ export default function SongsPage({
               value={form.verseOrder}
               onChange={(event) => setForm({ ...form, verseOrder: event.target.value })}
               placeholder="e.g. V1 C V2 C B C"
+            />
+          </label>
+          <label className="meta-approved-by">
+            Approved by
+            <input
+              value={selectedSong?.approvedBy ?? "Not approved"}
+              readOnly
+              title={
+                selectedSong?.approvedAt
+                  ? `Approved ${compactDateTime(selectedSong.approvedAt)}`
+                  : "This song has not been approved"
+              }
             />
           </label>
           <label className="meta-date">
@@ -1163,7 +1243,7 @@ export default function SongsPage({
             <div className="button-row">
               <button
                 className="button"
-                onClick={addToSetlist}
+                onClick={() => void addToSetlist()}
                 disabled={!selectedId || !targetSetlist || addingToSetlist}
                 title={!selectedId ? "Save the song first" : "Add this song to the selected set list"}
               >
@@ -1411,6 +1491,7 @@ export default function SongsPage({
           )}
         </div>
       </ReadOnlyFieldset>
+      </div>
       </div>
 
       <section className="panel import-panel">

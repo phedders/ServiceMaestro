@@ -35,6 +35,7 @@ import {
 } from "./config.js";
 import { getIntegrationSettings } from "./integrations.js";
 import { getMqttSettings } from "./mqtt-settings.js";
+import { getAppSettings } from "./settings.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverRoot = path.resolve(here, "..");
@@ -230,6 +231,7 @@ function adapterOption(
 function options(): SystemInfoOption[] {
   const adapters = getIntegrationSettings();
   const mqtt = getMqttSettings();
+  const settings = getAppSettings();
   const gitRemotes = Object.values(GIT_REPOS).filter((repo) => repo.remote).length;
   const encryption = SECRET_KEY.trim()
     ? "Environment"
@@ -274,6 +276,16 @@ function options(): SystemInfoOption[] {
     adapterOption("SongSelect", adapters.songSelect),
     adapterOption("ChurchSuite", adapters.churchSuite),
     adapterOption("MQTT", adapters.mqtt),
+    {
+      label: "Song approval",
+      value:
+        settings.songApproval === "required"
+          ? "Required"
+          : settings.songApproval === "warning"
+            ? "Warning"
+            : "Not required",
+      state: settings.songApproval === "required" ? "warning" : "info",
+    },
   ];
   if (adapters.songSelect !== "off") {
     list.push({

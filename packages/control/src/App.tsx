@@ -1543,7 +1543,12 @@ export default function App() {
         )}
 
         <PageAccessProvider
-          value={{ canWrite: canWritePage, moduleLabel: pageModuleLabel }}
+          value={{
+            canWrite: canWritePage,
+            canApproveSongs:
+              user.role === "admin" || user.songApproval === true,
+            moduleLabel: pageModuleLabel,
+          }}
         >
           {!canReadPage ? (
             <section className="panel">

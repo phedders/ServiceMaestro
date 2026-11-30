@@ -20,6 +20,7 @@ import { saveSetlistToGit, deleteSetlistFromGit, saveSongToGit } from "../git-st
 import { buildPages, extractTextFormat } from "../render.js";
 import { getDisplayConfig } from "../display-config.js";
 import { parsePageOverrides } from "../page-overrides.js";
+import { checkSongApproval, songApprovalErrorBody } from "../song-approval.js";
 
 interface SetlistRow {
   id: string;
@@ -363,10 +364,20 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       let format = data.kind === "text" ? data.format ?? null : null;
       if (data.kind === "song") {
         if (!data.songId) return reply.code(400).send({ error: "songId is required for song items" });
-        const song = db.prepare("SELECT title FROM songs WHERE id = ?").get(data.songId) as
-          | { title: string }
+        const song = db
+          .prepare("SELECT id, title, approved_by FROM songs WHERE id = ?")
+          .get(data.songId) as
+          | { id: string; title: string; approved_by: string | null }
           | undefined;
         if (!song) return reply.code(400).send({ error: "Song not found" });
+        const approval = checkSongApproval(
+          request.user!,
+          song,
+          data.confirmUnapprovedSong === true,
+        );
+        if (!approval.allowed) {
+          return reply.code(409).send(songApprovalErrorBody(approval));
+        }
         title = title || song.title;
         content = null;
       } else if (data.kind === "image" || data.kind === "image_list") {
@@ -459,9 +470,19 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(400).send({ error: "Only song items can be replaced" });
       }
       const song = db
-        .prepare("SELECT id, title FROM songs WHERE id = ?")
-        .get(parsed.data.songId) as { id: string; title: string } | undefined;
+        .prepare("SELECT id, title, approved_by FROM songs WHERE id = ?")
+        .get(parsed.data.songId) as
+        | { id: string; title: string; approved_by: string | null }
+        | undefined;
       if (!song) return reply.code(404).send({ error: "Song not found" });
+      const approval = checkSongApproval(
+        request.user!,
+        song,
+        parsed.data.confirmUnapprovedSong === true,
+      );
+      if (!approval.allowed) {
+        return reply.code(409).send(songApprovalErrorBody(approval));
+      }
       db.prepare(
         `UPDATE setlist_items SET song_id = ?, title = ?, content = NULL,
          verse_order = NULL WHERE id = ? AND setlist_id = ?`,

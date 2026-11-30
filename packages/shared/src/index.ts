@@ -66,6 +66,7 @@ export interface PublicUser {
   role: Role;
   permissions: ModulePermissions;
   readPermissions: ModulePermissions;
+  songApproval: boolean;
 }
 
 export interface UserManagementEntry {
@@ -74,6 +75,7 @@ export interface UserManagementEntry {
   role: Role;
   permissions: ModulePermissions;
   readPermissions: ModulePermissions;
+  songApproval: boolean;
   passkeyCount: number;
   createdAt: string;
 }
@@ -251,6 +253,8 @@ export interface Song {
   differentFromIds: string[];
   sourceFormat: string | null;
   sourcePath: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
   pageOverrides?: Record<string, PageOverride>;
   createdAt: string;
   updatedAt: string;
@@ -1334,6 +1338,9 @@ export const SONG_SHEET_FONTS = [
 
 export type SongSheetFont = (typeof SONG_SHEET_FONTS)[number]["id"];
 
+export const SONG_APPROVAL_MODES = ["not-required", "warning", "required"] as const;
+export type SongApprovalMode = (typeof SONG_APPROVAL_MODES)[number];
+
 export interface AppSettings {
   pageNavigation: "stop" | "next-item";
   autoShowOnPageChange: boolean;
@@ -1344,6 +1351,7 @@ export interface AppSettings {
   songSheetFontFamily: SongSheetFont;
   songSheetFontSize: number;
   songSheetColumns: number;
+  songApproval: SongApprovalMode;
 }
 
 export const CLICKER_ACTION_IDS = [
@@ -2545,6 +2553,7 @@ export const userCreateSchema = z.object({
   role: z.enum(ROLES),
   permissions: z.record(z.boolean()).optional(),
   readPermissions: z.record(z.boolean()).optional(),
+  songApproval: z.boolean().optional(),
 });
 
 export const userUpdateSchema = z.object({
@@ -2552,6 +2561,7 @@ export const userUpdateSchema = z.object({
   role: z.enum(ROLES).optional(),
   permissions: z.record(z.boolean()).optional(),
   readPermissions: z.record(z.boolean()).optional(),
+  songApproval: z.boolean().optional(),
 });
 
 export const userPasswordResetSchema = z.object({
@@ -2605,6 +2615,11 @@ export const songInputSchema = z.object({
   verseOrder: z.string().trim().max(1000).optional().nullable(),
   lyricsMarkdown: z.boolean().optional(),
   songSelectInfo: z.string().trim().max(20_000).optional().nullable(),
+  approved: z.boolean().optional(),
+});
+
+export const songApprovalSchema = z.object({
+  approved: z.boolean(),
 });
 
 export const songFullscreenPreviewSchema = z.object({
@@ -2673,12 +2688,14 @@ export const setlistItemInputSchema = z.object({
   maxLinesOverride: z.number().int().min(1).max(30).nullable().optional(),
   verseOrder: z.string().trim().max(1000).optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
+  confirmUnapprovedSong: z.boolean().optional(),
 });
 
 export const setlistItemPatchSchema = setlistItemInputSchema.partial().omit({ kind: true, songId: true });
 
 export const setlistSongReplacementSchema = z.object({
   songId: z.string().trim().min(1).max(100),
+  confirmUnapprovedSong: z.boolean().optional(),
 });
 
 export const reorderSchema = z.object({
@@ -3085,6 +3102,7 @@ export const appSettingsSchema = z.object({
     .default("Helvetica"),
   songSheetFontSize: z.number().int().min(8).max(28).default(15),
   songSheetColumns: z.number().int().min(1).max(3).default(1),
+  songApproval: z.enum(SONG_APPROVAL_MODES).default("not-required"),
 });
 
 export const clickerConfigSchema = z

@@ -442,6 +442,18 @@ export function AccountPanel({
             ))}
           </div>
         </div>
+        <div className="account-permission-row">
+          <span className="account-permission-label">Special</span>
+          <div className="permission-summary">
+            <span
+              className={`permission-chip ${
+                user.role === "admin" || user.songApproval ? "allowed" : ""
+              }`}
+            >
+              Song approval
+            </span>
+          </div>
+        </div>
         <p className="hint">
           An administrator controls these module permissions. Hidden modules are also removed from
           the navigation.

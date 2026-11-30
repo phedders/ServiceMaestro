@@ -2103,6 +2103,11 @@ body.resizing-live-queue {
   flex: 0 0 142px;
 }
 
+.song-meta-grid .meta-approved-by {
+  flex: 1 1 150px;
+}
+
+
 
 .setlist-item {
   border: 1px solid var(--border);
@@ -2925,6 +2930,11 @@ body.resizing-live-queue {
 
 .permission-check.disabled input {
   cursor: not-allowed;
+}
+
+.song-approval-check {
+  margin-top: 2px;
+  width: fit-content;
 }
 
 .account-permission-row {
@@ -5320,6 +5330,38 @@ body.resizing-live-queue {
 
 .songs-layout {
   grid-template-columns: 320px minmax(0, 1fr);
+}
+
+.songs-editor-column {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+.song-approval-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.song-approval-bar > div {
+  display: grid;
+  gap: 2px;
+}
+
+.song-approval-bar strong {
+  font-size: 0.82rem;
+}
+
+.song-approval-bar .muted {
+  font-size: 0.72rem;
+}
+
+.song-approval-bar .checkbox {
+  flex: 0 0 auto;
 }
 
 .songs-page {

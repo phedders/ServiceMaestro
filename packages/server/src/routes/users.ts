@@ -48,6 +48,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       }
       const id = randomUUID();
       const role = data.role as Role;
+      const songApproval = data.songApproval === true;
       const readPermissions = normalizeReadPermissions(data.readPermissions, role);
       const permissions = applyReadAccess(
         readPermissions,
@@ -55,8 +56,9 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       );
       db.prepare(
         `INSERT INTO users
-           (id, username, password_hash, role, permissions_json, read_permissions_json, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+           (id, username, password_hash, role, permissions_json, read_permissions_json,
+            song_approval, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         data.username,
@@ -64,6 +66,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         data.role,
         serializePermissions(permissions),
         serializePermissions(readPermissions),
+        songApproval ? 1 : 0,
         new Date().toISOString(),
       );
       return reply.code(201).send({ user: userEntry(id) });
@@ -109,15 +112,21 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
             ? defaultPermissionsForRole(nextRole)
             : parseStoredPermissions(existing.permissions_json, existing.role);
       const permissions = applyReadAccess(readPermissions, writePermissions);
+      const songApproval =
+        data.songApproval !== undefined
+          ? data.songApproval
+          : Boolean(existing.song_approval);
       db.prepare(
         `UPDATE users
-            SET username = ?, role = ?, permissions_json = ?, read_permissions_json = ?
+            SET username = ?, role = ?, permissions_json = ?, read_permissions_json = ?,
+                song_approval = ?
           WHERE id = ?`,
       ).run(
         data.username ?? existing.username,
         nextRole,
         serializePermissions(permissions),
         serializePermissions(readPermissions),
+        songApproval ? 1 : 0,
         id,
       );
       return { user: userEntry(id) };

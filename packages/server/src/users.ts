@@ -18,6 +18,7 @@ export interface UserRow {
   role: Role;
   permissions_json: string | null;
   read_permissions_json: string | null;
+  song_approval: number | null;
   created_at: string;
 }
 
@@ -102,6 +103,7 @@ export function mapUser(row: UserRow): PublicUser {
     role,
     permissions,
     readPermissions,
+    songApproval: Boolean(row.song_approval),
   };
 }
 
@@ -109,7 +111,7 @@ export function getUserById(id: string): UserRow | null {
   return (
     (db
       .prepare(
-        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, created_at FROM users WHERE id = ?",
+        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, song_approval, created_at FROM users WHERE id = ?",
       )
       .get(id) as UserRow | undefined) ?? null
   );
@@ -119,7 +121,7 @@ export function getUserByUsername(username: string): UserRow | null {
   return (
     (db
       .prepare(
-        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, created_at FROM users WHERE username = ?",
+        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, song_approval, created_at FROM users WHERE username = ?",
       )
       .get(username) as UserRow | undefined) ?? null
   );
@@ -128,7 +130,8 @@ export function getUserByUsername(username: string): UserRow | null {
 export function listUserManagementEntries(): UserManagementEntry[] {
   const rows = db
     .prepare(
-      `SELECT u.id, u.username, u.role, u.permissions_json, u.read_permissions_json, u.created_at,
+      `SELECT u.id, u.username, u.role, u.permissions_json, u.read_permissions_json,
+              u.song_approval, u.created_at,
               (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id) AS passkey_count
        FROM users u ORDER BY u.username COLLATE NOCASE`,
     )
@@ -141,6 +144,7 @@ export function listUserManagementEntries(): UserManagementEntry[] {
       role: user.role,
       permissions: user.permissions,
       readPermissions: user.readPermissions,
+      songApproval: user.songApproval,
       passkeyCount: row.passkey_count,
       createdAt: row.created_at,
     };
@@ -164,6 +168,12 @@ export function hasPermission(
   return user.role === "admin" || (
     hasReadPermission(user, module) && user.permissions[module] === true
   );
+}
+
+export function hasSongApprovalPermission(
+  user: Pick<PublicUser, "role" | "songApproval">,
+): boolean {
+  return user.role === "admin" || user.songApproval === true;
 }
 
 export function adminCount(): number {

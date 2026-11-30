@@ -87,10 +87,20 @@ import { sortSetlistsForSelection } from "./service-date";
 export class ApiError extends Error {
   status: number;
   issues?: unknown;
-  constructor(status: number, message: string, issues?: unknown) {
+  code?: string;
+  details?: unknown;
+  constructor(
+    status: number,
+    message: string,
+    issues?: unknown,
+    code?: string,
+    details?: unknown,
+  ) {
     super(message);
     this.status = status;
     this.issues = issues;
+    this.code = code;
+    this.details = details;
   }
 }
 
@@ -107,7 +117,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const text = await response.text();
   const data = text ? JSON.parse(text) : null;
   if (!response.ok) {
-    throw new ApiError(response.status, data?.error ?? response.statusText, data?.issues);
+    throw new ApiError(
+      response.status,
+      data?.error ?? response.statusText,
+      data?.issues,
+      data?.code,
+      data,
+    );
   }
   return data as T;
 }
@@ -227,6 +243,7 @@ export const api = {
     role: Role;
     permissions: ModulePermissions;
     readPermissions: ModulePermissions;
+    songApproval?: boolean;
   }) =>
     request<{ user: UserManagementEntry }>("/api/users", {
       method: "POST",
@@ -239,6 +256,7 @@ export const api = {
       role?: Role;
       permissions?: ModulePermissions;
       readPermissions?: ModulePermissions;
+      songApproval?: boolean;
     },
   ) =>
     request<{ user: UserManagementEntry }>(`/api/users/${id}`, {
@@ -326,10 +344,15 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ songIds: [firstId, secondId] }),
     }),
-  createSong: (payload: Partial<Song>) =>
+  createSong: (payload: Partial<Song> & { approved?: boolean }) =>
     request<{ song: Song }>("/api/songs", { method: "POST", body: JSON.stringify(payload) }),
-  updateSong: (id: string, payload: Partial<Song>) =>
+  updateSong: (id: string, payload: Partial<Song> & { approved?: boolean }) =>
     request<{ song: Song }>(`/api/songs/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  setSongApproval: (id: string, approved: boolean) =>
+    request<{ song: Song }>(`/api/songs/${id}/approval`, {
+      method: "PATCH",
+      body: JSON.stringify({ approved }),
+    }),
   deleteSong: (id: string) => request<{ ok: true }>(`/api/songs/${id}`, { method: "DELETE" }),
   deleteSongs: (ids: string[]) =>
     request<{ ok: true; deleted: number; ids: string[] }>("/api/songs/bulk-delete", {
@@ -768,10 +791,18 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  replaceSetlistSong: (id: string, itemId: string, songId: string) =>
+  replaceSetlistSong: (
+    id: string,
+    itemId: string,
+    songId: string,
+    confirmUnapprovedSong = false,
+  ) =>
     request<{ setlist: SetlistDetail }>(`/api/setlists/${id}/items/${itemId}/song`, {
       method: "PATCH",
-      body: JSON.stringify({ songId }),
+      body: JSON.stringify({
+        songId,
+        ...(confirmUnapprovedSong ? { confirmUnapprovedSong: true } : {}),
+      }),
     }),
   patchItem: (id: string, itemId: string, payload: Record<string, unknown>) =>
     request<{ setlist: SetlistDetail }>(`/api/setlists/${id}/items/${itemId}`, {

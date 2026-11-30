@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Song } from "@sm/shared";
 import { api, ApiError } from "../api";
 import { changeList } from "../form-changes";
+import { usePageAccess } from "../page-access";
 import { PageContentEditor } from "./PageContentEditor";
 import { SaveButton } from "./SaveButton";
 
@@ -16,6 +17,9 @@ const EMPTY = {
   lyricsMarkdown: false,
   lyrics: "",
   songSelectInfo: "",
+  approved: false,
+  approvedBy: "",
+  approvedAt: null as string | null,
 };
 
 function formFromSong(song: Song) {
@@ -30,6 +34,9 @@ function formFromSong(song: Song) {
     lyricsMarkdown: song.lyricsMarkdown,
     lyrics: song.lyrics,
     songSelectInfo: song.songSelectInfo ?? "",
+    approved: Boolean(song.approvedBy),
+    approvedBy: song.approvedBy ?? "",
+    approvedAt: song.approvedAt,
   };
 }
 
@@ -44,6 +51,7 @@ export function SongEditDialog({
   onSaved: (song: Song) => void;
   onClose: () => void;
 }) {
+  const { canApproveSongs } = usePageAccess();
   const [form, setForm] = useState({ ...EMPTY });
   const [baseline, setBaseline] = useState({ ...EMPTY });
   const [loading, setLoading] = useState(true);
@@ -96,6 +104,9 @@ export function SongEditDialog({
         lyricsMarkdown: form.lyricsMarkdown,
         lyrics: form.lyrics,
         songSelectInfo: form.songSelectInfo.trim() || null,
+        ...(canApproveSongs && form.approved !== baseline.approved
+          ? { approved: form.approved }
+          : {}),
       });
       const next = formFromSong(result.song);
       setForm(next);
@@ -131,6 +142,11 @@ export function SongEditDialog({
       label: "SongSelect info",
       before: baseline.songSelectInfo,
       after: form.songSelectInfo,
+    },
+    {
+      label: "Approved",
+      before: baseline.approved ? "Yes" : "No",
+      after: form.approved ? "Yes" : "No",
     },
   ]);
 
@@ -216,6 +232,36 @@ export function SongEditDialog({
                   value={form.copyright}
                   onChange={(event) => setForm({ ...form, copyright: event.target.value })}
                 />
+              </label>
+              <label className="grow">
+                Approved by
+                <input
+                  value={form.approvedBy || "Not approved"}
+                  readOnly
+                  title={
+                    form.approvedAt
+                      ? `Approved ${new Date(form.approvedAt).toLocaleString()}`
+                      : "This song has not been approved"
+                  }
+                />
+              </label>
+              <label
+                className="checkbox"
+                title={
+                  canApproveSongs
+                    ? "Tick to record your username as the song approver"
+                    : "You do not have permission to approve songs"
+                }
+              >
+                <input
+                  type="checkbox"
+                  checked={form.approved}
+                  disabled={!canApproveSongs}
+                  onChange={(event) =>
+                    setForm({ ...form, approved: event.target.checked })
+                  }
+                />
+                Approved
               </label>
               <label className="grow">
                 Verse order

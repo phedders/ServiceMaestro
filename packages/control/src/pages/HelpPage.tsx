@@ -293,6 +293,11 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 live queue.
               </li>
               <li>
+                If <strong>Settings → Song approval</strong> is set to <strong>Warning</strong> or
+                <strong> Required</strong>, adding an unapproved song without song-approval
+                permission asks for confirmation or is blocked.
+              </li>
+              <li>
                 Click a <strong>page</strong> to show it immediately.
               </li>
               <li>
@@ -754,6 +759,12 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 per-module read and write permissions, reset passwords, and review the activity
                 log. Read access hides a module from the user; write access is only available for
                 modules they can read.
+              </li>
+              <li>
+                <strong>Can approve songs</strong> is a separate permission, off by default.
+                Approvers can tick <strong>Approved</strong> in the song editor and record their
+                username. Administrators can always approve; the global policy is under
+                <strong> Settings → Song approval</strong>.
               </li>
               <li>
                 Each user can register passkeys and save personal SongSelect, Clicker and

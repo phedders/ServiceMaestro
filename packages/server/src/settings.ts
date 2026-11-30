@@ -19,6 +19,7 @@ const DEFAULTS: AppSettings = {
   songSheetFontFamily: "Helvetica",
   songSheetFontSize: 15,
   songSheetColumns: 1,
+  songApproval: "not-required",
 };
 
 const GIT_DEFAULTS: GitSettings = {
@@ -122,6 +123,11 @@ export function getAppSettings(): AppSettings {
     Number.isFinite(rawSongSheetColumns) && rawSongSheetColumns >= 1 && rawSongSheetColumns <= 3
       ? Math.round(rawSongSheetColumns)
       : DEFAULTS.songSheetColumns;
+  const rawSongApproval = values.get("song_approval");
+  const songApproval =
+    rawSongApproval === "warning" || rawSongApproval === "required"
+      ? rawSongApproval
+      : DEFAULTS.songApproval;
   return {
     pageNavigation:
       pageNavigation === "next-item" ? "next-item" : DEFAULTS.pageNavigation,
@@ -133,6 +139,7 @@ export function getAppSettings(): AppSettings {
     songSheetFontFamily,
     songSheetFontSize,
     songSheetColumns,
+    songApproval,
   };
 }
 
@@ -151,6 +158,7 @@ export function saveAppSettings(settings: AppSettings): AppSettings {
   write.run("song_sheet_font_family", settings.songSheetFontFamily, now);
   write.run("song_sheet_font_size", String(settings.songSheetFontSize), now);
   write.run("song_sheet_columns", String(settings.songSheetColumns), now);
+  write.run("song_approval", settings.songApproval, now);
   return getAppSettings();
 }
 

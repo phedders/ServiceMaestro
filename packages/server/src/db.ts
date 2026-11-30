@@ -20,6 +20,7 @@ db.exec(`
     role TEXT NOT NULL DEFAULT 'operator',
     permissions_json TEXT,
     read_permissions_json TEXT,
+    song_approval INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
   );
 
@@ -84,6 +85,8 @@ db.exec(`
     source_format TEXT,
     source_path TEXT,
     songselect_info TEXT,
+    approved_by TEXT,
+    approved_at TEXT,
     archived_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -323,11 +326,14 @@ function ensureColumn(table: string, column: string, definition: string): void {
 
 ensureColumn("users", "permissions_json", "TEXT");
 ensureColumn("users", "read_permissions_json", "TEXT");
+ensureColumn("users", "song_approval", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("songs", "priority", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("songs", "different_from_ids", "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn("songs", "source_format", "TEXT");
 ensureColumn("songs", "source_path", "TEXT");
 ensureColumn("songs", "songselect_info", "TEXT");
+ensureColumn("songs", "approved_by", "TEXT");
+ensureColumn("songs", "approved_at", "TEXT");
 ensureColumn("songs", "verse_order", "TEXT");
 ensureColumn("songs", "alternate_titles", "TEXT");
 ensureColumn("songs", "lyrics_markdown", "INTEGER NOT NULL DEFAULT 0");

@@ -8,6 +8,7 @@ import {
   songBulkDeleteSchema,
   songDifferentSchema,
   songFullscreenPreviewSchema,
+  songApprovalSchema,
   songInputSchema,
   songPageIdFixApplySchema,
   songPageNameCandidates,
@@ -23,6 +24,7 @@ import {
 } from "@sm/shared";
 import { db } from "../db.js";
 import { requireAuth, requirePermission } from "../auth.js";
+import { hasSongApprovalPermission } from "../users.js";
 import { saveSongToGit, deleteSongFromGit, deleteSongsFromGit } from "../git-store.js";
 import { addDefaultVerseTags } from "../lyrics.js";
 import { parseChordPro } from "../importers/index.js";
@@ -47,6 +49,8 @@ interface SongRow {
   source_format: string | null;
   source_path: string | null;
   songselect_info: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
   page_overrides_json?: string | null;
   created_at: string;
   updated_at: string;
@@ -111,6 +115,8 @@ function mapSong(row: SongRow): Song {
     sourceFormat: row.source_format,
     sourcePath: row.source_path,
     songSelectInfo: row.songselect_info,
+    approvedBy: row.approved_by ?? null,
+    approvedAt: row.approved_at ?? null,
     pageOverrides: parsePageOverrides(row.page_overrides_json),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -477,9 +483,15 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
       if (!parsed.success) return reply.code(400).send({ error: "Invalid song", issues: parsed.error.issues });
       const id = randomUUID();
       const now = new Date().toISOString();
+      const approved = parsed.data.approved === true;
+      if (approved && !hasSongApprovalPermission(request.user!)) {
+        return reply.code(403).send({ error: "No song approval permission" });
+      }
       db.prepare(
-        `INSERT INTO songs (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order, lyrics_markdown, songselect_info, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO songs
+           (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
+            lyrics_markdown, songselect_info, approved_by, approved_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         parsed.data.title,
@@ -492,6 +504,8 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         parsed.data.verseOrder ?? null,
         parsed.data.lyricsMarkdown ? 1 : 0,
         parsed.data.songSelectInfo ?? null,
+        approved ? request.user!.username : null,
+        approved ? now : null,
         now,
         now,
       );
@@ -511,9 +525,25 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
       const existing = db.prepare("SELECT * FROM songs WHERE id = ?").get(id) as SongRow | undefined;
       if (!existing) return reply.code(404).send({ error: "Song not found" });
       const data = parsed.data;
+      if (data.approved !== undefined && !hasSongApprovalPermission(request.user!)) {
+        return reply.code(403).send({ error: "No song approval permission" });
+      }
+      const now = new Date().toISOString();
+      const approvedBy =
+        data.approved === undefined
+          ? existing.approved_by
+          : data.approved
+            ? request.user!.username
+            : null;
+      const approvedAt =
+        data.approved === undefined
+          ? existing.approved_at
+          : data.approved
+            ? now
+            : null;
       db.prepare(
         `UPDATE songs SET title = ?, alternate_titles = ?, author = ?, copyright = ?, ccli = ?, key = ?, lyrics = ?, verse_order = ?,
-           lyrics_markdown = ?, songselect_info = ?, updated_at = ? WHERE id = ?`,
+           lyrics_markdown = ?, songselect_info = ?, approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?`,
       ).run(
         data.title ?? existing.title,
         data.alternateTitles !== undefined ? data.alternateTitles : existing.alternate_titles,
@@ -525,11 +555,43 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         data.verseOrder !== undefined ? data.verseOrder : existing.verse_order,
         data.lyricsMarkdown !== undefined ? (data.lyricsMarkdown ? 1 : 0) : existing.lyrics_markdown,
         data.songSelectInfo !== undefined ? data.songSelectInfo : existing.songselect_info,
-        new Date().toISOString(),
+        approvedBy,
+        approvedAt,
+        now,
         id,
       );
       const row = db.prepare("SELECT * FROM songs WHERE id = ?").get(id) as SongRow;
       await saveSongToGit(id).catch((error) => request.log.warn({ err: error }, "git save failed"));
+      return { song: mapSong(row) };
+    },
+  );
+
+  app.patch(
+    "/api/songs/:id/approval",
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      if (!hasSongApprovalPermission(request.user!)) {
+        return reply.code(403).send({ error: "No song approval permission" });
+      }
+      const parsed = songApprovalSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "Invalid approval", issues: parsed.error.issues });
+      }
+      const id = (request.params as { id: string }).id;
+      if (!db.prepare("SELECT id FROM songs WHERE id = ?").get(id)) {
+        return reply.code(404).send({ error: "Song not found" });
+      }
+      const now = new Date().toISOString();
+      db.prepare(
+        "UPDATE songs SET approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?",
+      ).run(
+        parsed.data.approved ? request.user!.username : null,
+        parsed.data.approved ? now : null,
+        now,
+        id,
+      );
+      const row = db.prepare("SELECT * FROM songs WHERE id = ?").get(id) as SongRow;
+      await saveSongToGit(id).catch((error) => request.log.warn({ err: error }, "git approval save failed"));
       return { song: mapSong(row) };
     },
   );

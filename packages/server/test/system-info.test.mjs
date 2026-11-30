@@ -61,6 +61,7 @@ test("reports build, host and major options without secrets", () => {
     "SongSelect",
     "ChurchSuite",
     "MQTT",
+    "Song approval",
     "Admin password",
     "Output token",
   ]) {

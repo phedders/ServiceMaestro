@@ -85,6 +85,7 @@ export default function SettingsPage({
     songSheetFontFamily: "Helvetica",
     songSheetFontSize: 15,
     songSheetColumns: 1,
+    songApproval: "not-required",
   });
   const [savedSettings, setSavedSettings] = useState<AppSettings>(settings);
   const [savedShortcuts, setSavedShortcuts] =
@@ -548,6 +549,22 @@ export default function SettingsPage({
     saveKeyboardShortcuts(defaults);
     setSavedShortcuts(defaults);
     notify("Keyboard shortcuts reset to defaults");
+  }
+
+  async function updateSongApproval(value: AppSettings["songApproval"]) {
+    const next = { ...settings, songApproval: value };
+    setSettings(next);
+    setSavingSettings(true);
+    try {
+      const result = await api.saveSettings(next);
+      setSettings(result.settings);
+      setSavedSettings(result.settings);
+      notify("Song approval policy saved");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not save song approval policy", "error");
+    } finally {
+      setSavingSettings(false);
+    }
   }
 
   async function updatePageNavigation(value: AppSettings["pageNavigation"]) {
@@ -1174,6 +1191,39 @@ export default function SettingsPage({
           When enabled, navigating to a different page or item while the output is blank reveals the
           new page automatically. “Continue” applies to the previous/next page keyboard shortcuts,
           quick controls and transport buttons. The setting is global for all operators.
+        </p>
+      </section>
+
+      <section className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Song approval</h2>
+            <p className="muted">
+              Control what happens when an unapproved song is added to a set list by someone
+              without song-approval permission.
+            </p>
+          </div>
+          {savingSettings && <span className="muted">Saving…</span>}
+        </div>
+        <label>
+          Approval policy
+          <select
+            value={settings.songApproval}
+            onChange={(event) =>
+              updateSongApproval(event.target.value as AppSettings["songApproval"])
+            }
+            disabled={savingSettings}
+          >
+            <option value="not-required">Not required</option>
+            <option value="warning">Warning — allow after confirmation</option>
+            <option value="required">Required — block unapproved songs</option>
+          </select>
+        </label>
+        <p className="hint">
+          Users with the separate <strong>Can approve songs</strong> permission can tick
+          <strong> Approved</strong> in the song editor; their username and the approval time are
+          recorded. Administrators can always approve. The policy applies to adding or replacing
+          songs in set lists.
         </p>
       </section>
 

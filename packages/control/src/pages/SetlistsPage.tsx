@@ -45,6 +45,7 @@ import { SaveButton } from "../components/SaveButton";
 import { changeList } from "../form-changes";
 import { ReadOnlyFieldset, usePageAccess } from "../page-access";
 import { compactDate, compactDateTime, defaultSetlistName } from "../service-date";
+import { songApprovalPrompt } from "../song-approval";
 import { useSessionState } from "../session-state";
 import { loadActiveSiteProvider, updateSongFromSite as checkAndUpdateSongFromSite } from "../site-update";
 import { diffLyrics } from "../song-diff";
@@ -620,6 +621,9 @@ function ItemRow({
       setAltOpen(false);
       notify(`Changed this item to “${alternative.title}”`);
     } catch (error) {
+      if (error instanceof ApiError && error.code === "song-approval-cancelled") {
+        return;
+      }
       notify(
         error instanceof ApiError ? error.message : "Could not change the song version",
         "error",
@@ -1860,14 +1864,21 @@ export default function SetlistsPage({
     }
   }
 
-  async function addSong() {
+  async function addSong(confirmUnapproved = false) {
     if (!detail || !songToAdd) return;
     try {
-      const result = await api.addItem(detail.id, { kind: "song", songId: songToAdd });
+      const result = await api.addItem(detail.id, {
+        kind: "song",
+        songId: songToAdd,
+        ...(confirmUnapproved ? { confirmUnapprovedSong: true } : {}),
+      });
       setDetail(result.setlist);
       setSongToAdd("");
       await loadList(detail.id);
     } catch (error) {
+      const action = songApprovalPrompt(error);
+      if (action === "retry") return addSong(true);
+      if (action === "cancelled") return;
       notify(error instanceof ApiError ? error.message : "Could not add song", "error");
     }
   }
@@ -2973,9 +2984,31 @@ export default function SetlistsPage({
                   notify("Song library updated");
                 }}
                 onSongReplaced={async (songId) => {
-                  const result = await api.replaceSetlistSong(detail.id, item.id, songId);
-                  setDetail(result.setlist);
-                  await loadList(detail.id);
+                  const replace = async (confirmUnapproved = false) => {
+                    try {
+                      const result = await api.replaceSetlistSong(
+                        detail.id,
+                        item.id,
+                        songId,
+                        confirmUnapproved,
+                      );
+                      setDetail(result.setlist);
+                      await loadList(detail.id);
+                    } catch (error) {
+                      const action = songApprovalPrompt(error);
+                      if (action === "retry") return replace(true);
+                      if (action === "cancelled") {
+                        throw new ApiError(
+                          409,
+                          "Cancelled",
+                          undefined,
+                          "song-approval-cancelled",
+                        );
+                      }
+                      throw error;
+                    }
+                  };
+                  await replace();
                 }}
                 notify={notify}
               />
