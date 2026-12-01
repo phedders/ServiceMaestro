@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import WebSocket, { type RawData } from "ws";
 import type {
   ObsPublicControl,
+  ObsSceneList,
   ObsSettingsInput,
   ObsStatus,
   ObsStreamAction,
@@ -375,6 +376,44 @@ export async function refreshObsStatus(): Promise<ObsStatus> {
   return getObsStatus();
 }
 
+export async function listObsScenes(): Promise<ObsSceneList> {
+  const [list, studio] = await Promise.all([
+    callObs("GetSceneList"),
+    callObs("GetStudioModeEnabled"),
+  ]);
+  const scenes = Array.isArray(list.scenes)
+    ? list.scenes
+        .map((scene) =>
+          scene && typeof scene === "object"
+            ? (scene as Record<string, unknown>).sceneName
+            : null,
+        )
+        .filter((name): name is string => typeof name === "string" && Boolean(name.trim()))
+        .map((name) => name.trim())
+    : [];
+  return {
+    scenes,
+    studioMode: studio.studioModeEnabled === true,
+    programScene:
+      typeof list.currentProgramSceneName === "string"
+        ? list.currentProgramSceneName
+        : null,
+    previewScene:
+      typeof list.currentPreviewSceneName === "string"
+        ? list.currentPreviewSceneName
+        : null,
+  };
+}
+
+export async function selectObsScene(sceneName: string): Promise<void> {
+  const studio = await callObs("GetStudioModeEnabled");
+  if (studio.studioModeEnabled === true) {
+    await callObs("SetCurrentPreviewScene", { sceneName });
+    return;
+  }
+  await callObs("SetCurrentProgramScene", { sceneName });
+}
+
 export async function sendObsPage(direction: -1 | 1): Promise<void> {
   const settings = getObsRuntimeSettings();
   const label = direction < 0 ? "Page Previous" : "Page Next";
@@ -386,6 +425,11 @@ export async function sendObsControl(id: string): Promise<void> {
   const settings = getObsRuntimeSettings();
   const control = settings.commands.find((entry) => entry.id === id && entry.enabled);
   if (!control) throw new Error("Unknown or disabled OBS control");
+  if (control.action === "scene") {
+    if (!control.sceneName?.trim()) throw new Error("OBS scene button has no scene");
+    await selectObsScene(control.sceneName);
+    return;
+  }
   await sendStanza(control.command, `OBS control “${control.label}”`, settings);
 }
 

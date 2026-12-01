@@ -7,6 +7,7 @@ import {
   getObsStatus,
   listObsBrowserSources,
   listObsPublicControls,
+  listObsScenes,
   refreshObsStatus,
   resetObsConnection,
   sendObsControl,
@@ -83,6 +84,24 @@ export async function obsRoutes(app: FastifyInstance): Promise<void> {
             error instanceof Error
               ? error.message
               : "Could not read the OBS browser source list",
+          status: getObsStatus(),
+        });
+      }
+    },
+  );
+
+  app.get(
+    "/api/obs/scenes",
+    { preHandler: [requireAuth, requirePermission("settings"), requireObs] },
+    async (_request, reply) => {
+      try {
+        return { sceneList: await listObsScenes(), status: getObsStatus() };
+      } catch (error) {
+        return reply.code(502).send({
+          error:
+            error instanceof Error
+              ? error.message
+              : "Could not read the OBS scene list",
           status: getObsStatus(),
         });
       }

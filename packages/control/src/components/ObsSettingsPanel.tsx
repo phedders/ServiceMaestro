@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import type { ObsSettings, ObsSettingsInput, ObsStatus } from "@sm/shared";
+import type {
+  ObsSceneList,
+  ObsSettings,
+  ObsSettingsInput,
+  ObsStatus,
+} from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
 
@@ -30,6 +35,10 @@ export function ObsSettingsPanel({
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [dragCommandId, setDragCommandId] = useState<string | null>(null);
+  const [sceneList, setSceneList] = useState<ObsSceneList | null>(null);
+  const [sceneToAdd, setSceneToAdd] = useState("");
+  const [loadingScenes, setLoadingScenes] = useState(false);
+  const [scenesError, setScenesError] = useState("");
 
   function apply(settings: ObsSettings, nextStatus?: ObsStatus) {
     setSaved(settings);
@@ -37,10 +46,36 @@ export function ObsSettingsPanel({
     if (nextStatus) setStatus(nextStatus);
   }
 
+  async function loadScenes(host = form?.host ?? "") {
+    if (!host.trim()) {
+      setSceneList(null);
+      setScenesError("");
+      return;
+    }
+    setLoadingScenes(true);
+    setScenesError("");
+    try {
+      const result = await api.obsScenes();
+      setSceneList(result.sceneList);
+      setStatus(result.status);
+      setSceneToAdd((current) => current || result.sceneList.scenes[0] || "");
+    } catch (error) {
+      setSceneList(null);
+      setScenesError(
+        error instanceof ApiError ? error.message : "Could not read the OBS scene list",
+      );
+    } finally {
+      setLoadingScenes(false);
+    }
+  }
+
   useEffect(() => {
     api
       .obsSettings()
-      .then((result) => apply(result.settings, result.status))
+      .then((result) => {
+        apply(result.settings, result.status);
+        void loadScenes(result.settings.host);
+      })
       .catch((error) =>
         notify(error instanceof ApiError ? error.message : "Could not load OBS settings", "error"),
       );
@@ -76,6 +111,8 @@ export function ObsSettingsPanel({
                 label: "New OBS command",
                 command: NEW_COMMAND,
                 placement: "obs",
+                action: "command",
+                sceneName: null,
               },
             ],
           }
@@ -114,6 +151,32 @@ export function ObsSettingsPanel({
                 label: example.label,
                 command: example.command,
                 placement: "obs",
+                action: "command",
+                sceneName: null,
+              },
+            ],
+          }
+        : current,
+    );
+  }
+
+  function addScene(sceneName = sceneToAdd) {
+    const name = sceneName.trim();
+    if (!name) return;
+    setForm((current) =>
+      current
+        ? {
+            ...current,
+            commands: [
+              ...current.commands,
+              {
+                id: `obs-${crypto.randomUUID()}`,
+                enabled: true,
+                label: name,
+                command: JSON.stringify({ action: "select-scene", sceneName: name }, null, 2),
+                placement: "obs",
+                action: "scene",
+                sceneName: name,
               },
             ],
           }
@@ -358,6 +421,49 @@ export function ObsSettingsPanel({
           </button>
         </div>
       </div>
+      <div className="obs-scene-add">
+        <label>
+          Add scene button
+          <select
+            value={sceneToAdd}
+            onChange={(event) => setSceneToAdd(event.target.value)}
+            disabled={loadingScenes || !sceneList?.scenes.length}
+          >
+            {!sceneList?.scenes.length && <option value="">No scenes loaded</option>}
+            {sceneList?.scenes.map((scene) => (
+              <option key={scene} value={scene}>
+                {scene}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="button primary small"
+          onClick={() => addScene()}
+          disabled={!sceneToAdd.trim()}
+          title="Add a button for the selected OBS scene"
+        >
+          + Add scene
+        </button>
+        <button
+          type="button"
+          className="button ghost small"
+          onClick={() => void loadScenes()}
+          disabled={loadingScenes || !form.host.trim()}
+          title="Read the scene list from OBS"
+        >
+          {loadingScenes ? "Loading…" : "Refresh scenes"}
+        </button>
+        {sceneList && (
+          <span className="hint">
+            {sceneList.studioMode
+              ? "Studio Mode is on: scene buttons set the preview scene."
+              : "Studio Mode is off: scene buttons switch the program scene directly."}
+          </span>
+        )}
+        {scenesError && <span className="hint danger-text">{scenesError}</span>}
+      </div>
       <div className="obs-command-list">
         {form.commands.map((command) => (
           <div
@@ -437,18 +543,53 @@ export function ObsSettingsPanel({
                 Remove
               </button>
             </div>
-            <label>
-              Command stanza
-              <textarea
-                className="obs-command-text"
-                rows={4}
-                value={command.command}
-                onChange={(event) =>
-                  updateCommand(command.id, { command: event.target.value })
-                }
-                spellCheck={false}
-              />
-            </label>
+            {command.action === "scene" ? (
+              <label>
+                Scene
+                <select
+                  value={command.sceneName ?? ""}
+                  onChange={(event) => {
+                    const sceneName = event.target.value;
+                    updateCommand(command.id, {
+                      sceneName,
+                      command: JSON.stringify(
+                        { action: "select-scene", sceneName },
+                        null,
+                        2,
+                      ),
+                    });
+                  }}
+                >
+                  {command.sceneName &&
+                    !sceneList?.scenes.includes(command.sceneName) && (
+                      <option value={command.sceneName}>
+                        {command.sceneName} (not in current list)
+                      </option>
+                    )}
+                  {sceneList?.scenes.map((scene) => (
+                    <option key={scene} value={scene}>
+                      {scene}
+                    </option>
+                  ))}
+                </select>
+                <span className="hint">
+                  Studio Mode sets preview; otherwise the program scene changes directly.
+                </span>
+              </label>
+            ) : (
+              <label>
+                Command stanza
+                <textarea
+                  className="obs-command-text"
+                  rows={4}
+                  value={command.command}
+                  onChange={(event) =>
+                    updateCommand(command.id, { command: event.target.value })
+                  }
+                  spellCheck={false}
+                />
+              </label>
+            )}
           </div>
         ))}
         {dragCommandId && (

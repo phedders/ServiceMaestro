@@ -32,6 +32,7 @@ test("sends OBS page and custom commands with optional source override", () => {
     const {
       listObsBrowserSources,
       listObsPublicControls,
+      listObsScenes,
       refreshObsStatus,
       resetObsConnection,
       sendObsControl,
@@ -47,6 +48,7 @@ test("sends OBS page and custom commands with optional source override", () => {
       return createHash("sha256").update(secret + CHALLENGE).digest("base64");
     })();
     const requests = [];
+    let studioMode = true;
     const wss = new WebSocketServer({ host: "127.0.0.1", port: 0 });
     await new Promise((resolve) => wss.once("listening", resolve));
     const port = wss.address().port;
@@ -89,6 +91,19 @@ test("sends OBS page and custom commands with optional source override", () => {
         }
         if (frame.d.requestType === "GetStreamStatus") {
           responseData = { outputActive: true, outputReconnecting: false };
+        }
+        if (frame.d.requestType === "GetSceneList") {
+          responseData = {
+            scenes: [
+              { sceneName: "Scene A", sceneIndex: 0 },
+              { sceneName: "Scene B", sceneIndex: 1 },
+            ],
+            currentProgramSceneName: "Scene A",
+            currentPreviewSceneName: "Scene B",
+          };
+        }
+        if (frame.d.requestType === "GetStudioModeEnabled") {
+          responseData = { studioModeEnabled: studioMode };
         }
         ws.send(JSON.stringify({
           op: 7,
@@ -141,6 +156,14 @@ test("sends OBS page and custom commands with optional source override", () => {
           command: JSON.stringify({ requestType: "ToggleStream", requestData: {} }),
         },
         {
+          id: "scene",
+          enabled: true,
+          label: "Scene B",
+          command: JSON.stringify({ action: "select-scene", sceneName: "Scene B" }),
+          action: "scene",
+          sceneName: "Scene B",
+        },
+        {
           id: "disabled",
           enabled: false,
           label: "Disabled",
@@ -154,6 +177,10 @@ test("sends OBS page and custom commands with optional source override", () => {
     await sendObsControl("version");
     saveObsSourceName("browsersource2");
     await sendObsPage(1);
+    const sceneList = await listObsScenes();
+    await sendObsControl("scene");
+    studioMode = false;
+    await sendObsControl("scene");
     let disabledError = "";
     try {
       await sendObsControl("disabled");
@@ -188,6 +215,7 @@ test("sends OBS page and custom commands with optional source override", () => {
         streamStatus,
         obsSystemInfo,
         sources,
+        sceneList,
         controls,
         disabledControls,
         disabledError,
@@ -213,8 +241,24 @@ test("sends OBS page and custom commands with optional source override", () => {
   assert.equal(result.status, 0, result.stderr);
   const data = JSON.parse(result.stdout);
 
-  assert.equal(data.requests.length, 9);
+  assert.equal(data.requests.length, 15);
   assert.deepEqual(data.sources, ["alpha", "SM Main", "Zulu"]);
+  assert.deepEqual(data.sceneList.scenes, ["Scene A", "Scene B"]);
+  assert.equal(data.sceneList.studioMode, true);
+  assert.equal(data.sceneList.programScene, "Scene A");
+  assert.equal(data.sceneList.previewScene, "Scene B");
+  assert.deepEqual(
+    data.requests
+      .filter((request) => request.requestType === "SetCurrentPreviewScene")
+      .map((request) => request.requestData),
+    [{ sceneName: "Scene B" }],
+  );
+  assert.deepEqual(
+    data.requests
+      .filter((request) => request.requestType === "SetCurrentProgramScene")
+      .map((request) => request.requestData),
+    [{ sceneName: "Scene B" }],
+  );
   assert.equal(data.streamStatus.streaming, true);
   assert.equal(data.obsSystemInfo.mode, "local");
   assert.equal(data.obsSystemInfo.connected, true);
@@ -227,6 +271,7 @@ test("sends OBS page and custom commands with optional source override", () => {
       ["Space", null],
       ["Version", null],
       ["Stream", "toggle"],
+      ["Scene B", null],
     ],
   );
   const vendorCalls = data.requests.filter(

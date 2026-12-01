@@ -42,6 +42,7 @@ import type {
   ModulePermissions,
   MqttPublicControl,
   ObsPublicControl,
+  ObsSceneList,
   ObsSettings,
   ObsSettingsInput,
   ObsSourceOverride,
@@ -524,6 +525,8 @@ export const api = {
   obsStatus: () => request<{ status: ObsStatus }>("/api/obs/status"),
   obsSources: () =>
     request<{ sources: string[]; status: ObsStatus }>("/api/obs/sources"),
+  obsScenes: () =>
+    request<{ sceneList: ObsSceneList; status: ObsStatus }>("/api/obs/scenes"),
   obsControls: () =>
     request<{ controls: ObsPublicControl[]; sourceOverride: ObsSourceOverride }>(
       "/api/obs/controls",

@@ -8624,6 +8624,28 @@ body.resizing-live-queue {
   margin-right: 2px;
 }
 
+.obs-scene-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0 4px;
+}
+
+.obs-scene-add label {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.obs-scene-add select {
+  width: 100%;
+}
+
+.obs-scene-add .hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
 .obs-command-list {
   display: grid;
   gap: 10px;

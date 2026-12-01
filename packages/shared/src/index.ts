@@ -1535,12 +1535,16 @@ export type ObsProtocol = "ws" | "wss";
 
 export type ObsControlPlacement = "obs" | "transport" | "both";
 
+export type ObsControlAction = "command" | "scene";
+
 export interface ObsControl {
   id: string;
   enabled: boolean;
   label: string;
   command: string;
   placement: ObsControlPlacement;
+  action: ObsControlAction;
+  sceneName: string | null;
 }
 
 export interface ObsSettings {
@@ -1583,6 +1587,13 @@ export interface ObsPublicControl {
 export interface ObsSourceOverride {
   enabled: boolean;
   sourceName: string;
+}
+
+export interface ObsSceneList {
+  scenes: string[];
+  studioMode: boolean;
+  programScene: string | null;
+  previewScene: string | null;
 }
 
 export interface GitSettings {
@@ -3622,13 +3633,20 @@ const obsCommandStanzaSchema = z
     }
   }, { message: "Command must be a JSON object" });
 
-export const obsControlSchema = z.object({
-  id: z.string().trim().min(1).max(100),
-  enabled: z.boolean().default(true),
-  label: z.string().trim().min(1).max(120),
-  command: obsCommandStanzaSchema,
-  placement: z.enum(["obs", "transport", "both"]).default("obs"),
-});
+export const obsControlSchema = z
+  .object({
+    id: z.string().trim().min(1).max(100),
+    enabled: z.boolean().default(true),
+    label: z.string().trim().min(1).max(120),
+    command: obsCommandStanzaSchema,
+    placement: z.enum(["obs", "transport", "both"]).default("obs"),
+    action: z.enum(["command", "scene"]).default("command"),
+    sceneName: z.string().trim().max(200).nullable().default(null),
+  })
+  .refine((value) => value.action !== "scene" || Boolean(value.sceneName?.trim()), {
+    message: "Scene buttons need a scene name",
+    path: ["sceneName"],
+  });
 
 export const obsSourceNameSchema = z.object({
   sourceName: z.string().trim().min(1).max(200),
