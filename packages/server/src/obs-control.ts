@@ -1,0 +1,340 @@
+import { createHash } from "node:crypto";
+import WebSocket, { type RawData } from "ws";
+import type { ObsSettingsInput, ObsStatus } from "@sm/shared";
+import { getObsRuntimeSettings } from "./obs-settings.js";
+
+interface PendingRequest {
+  resolve: (value: Record<string, unknown>) => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+interface ObsHello {
+  obsWebSocketVersion?: string;
+  rpcVersion?: number;
+  authentication?: { challenge?: string; salt?: string };
+}
+
+let socket: WebSocket | null = null;
+let connecting: Promise<void> | null = null;
+let connected = false;
+let lastError: string | null = null;
+let lastConnectedAt: string | null = null;
+let webSocketVersion: string | null = null;
+let obsVersion: string | null = null;
+let sequence = 0;
+const pending = new Map<string, PendingRequest>();
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function setError(error: unknown): void {
+  lastError = errorText(error);
+}
+
+function closeSocket(message?: string): void {
+  if (message) lastError = message;
+  connected = false;
+  socket = null;
+  for (const [id, request] of pending) {
+    clearTimeout(request.timer);
+    request.reject(new Error(message ?? "OBS WebSocket connection closed"));
+    pending.delete(id);
+  }
+}
+
+export function resetObsConnection(): void {
+  if (socket) {
+    try {
+      socket.close();
+    } catch {
+      // Ignore a socket that is already closing.
+    }
+  }
+  closeSocket();
+  lastError = null;
+  webSocketVersion = null;
+  obsVersion = null;
+}
+
+function authString(password: string, challenge: string, salt: string): string {
+  const secret = createHash("sha256").update(password + salt).digest("base64");
+  return createHash("sha256").update(secret + challenge).digest("base64");
+}
+
+function socketUrl(settings: ObsSettingsInput): string {
+  const host = settings.host.trim();
+  if (!host) throw new Error("OBS host is not configured");
+  const protocol = settings.protocol === "wss" ? "wss:" : "ws:";
+  if (/^wss?:\/\//i.test(host)) {
+    const parsed = new URL(host);
+    parsed.protocol = protocol;
+    return parsed.toString();
+  }
+  return `${protocol}//${host}`;
+}
+
+function responseError(data: Record<string, unknown>): string | null {
+  const direct = data.error;
+  if (typeof direct === "string" && direct.trim()) return direct;
+  const nested = data.responseData;
+  if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+    const error = (nested as Record<string, unknown>).error;
+    if (typeof error === "string" && error.trim()) return error;
+  }
+  return null;
+}
+
+function handleMessage(raw: RawData, ws: WebSocket): void {
+  let frame: { op?: number; d?: Record<string, unknown> };
+  try {
+    frame = JSON.parse(raw.toString()) as typeof frame;
+  } catch {
+    return;
+  }
+  const data = frame.d ?? {};
+  if (frame.op === 0) {
+    const hello = data as ObsHello;
+    if (typeof hello.obsWebSocketVersion === "string") {
+      webSocketVersion = hello.obsWebSocketVersion;
+    }
+    const settings = getObsRuntimeSettings();
+    const identify: Record<string, unknown> = { rpcVersion: 1 };
+    const auth = hello.authentication;
+    if (auth?.challenge && auth.salt) {
+      if (!settings.password) {
+        const error = "OBS requires a WebSocket password";
+        setError(error);
+        ws.close(4009, error);
+        return;
+      }
+      identify.authentication = authString(
+        settings.password,
+        auth.challenge,
+        auth.salt,
+      );
+    }
+    ws.send(JSON.stringify({ op: 1, d: identify }));
+    return;
+  }
+  if (frame.op === 2) {
+    connected = true;
+    lastError = null;
+    lastConnectedAt = new Date().toISOString();
+    return;
+  }
+  if (frame.op !== 7) return;
+
+  const requestId = typeof data.requestId === "string" ? data.requestId : "";
+  const request = pending.get(requestId);
+  if (!request) return;
+  pending.delete(requestId);
+  clearTimeout(request.timer);
+  const status = data.requestStatus as
+    | { result?: boolean; comment?: string }
+    | undefined;
+  if (status && status.result === false) {
+    request.reject(new Error(status.comment || "OBS request failed"));
+    return;
+  }
+  const responseData =
+    data.responseData && typeof data.responseData === "object"
+      ? (data.responseData as Record<string, unknown>)
+      : {};
+  const error = responseError(responseData);
+  if (error) {
+    request.reject(new Error(error));
+    return;
+  }
+  request.resolve(responseData);
+}
+
+async function connect(): Promise<void> {
+  if (socket && connected) return;
+  if (connecting) return connecting;
+  const settings = getObsRuntimeSettings();
+  const url = socketUrl(settings);
+
+  connecting = new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) {
+        setError(error);
+        reject(error);
+      } else {
+        resolve();
+      }
+    };
+    const timer = setTimeout(() => {
+      const error = new Error("Timed out connecting to OBS WebSocket");
+      try {
+        ws.terminate();
+      } catch {
+        // Ignore a socket that is already closed.
+      }
+      finish(error);
+    }, 8_000);
+
+    const ws = new WebSocket(url);
+    socket = ws;
+    const identified = () => {
+      if (connected) finish();
+    };
+
+    ws.on("message", (data) => {
+      handleMessage(data, ws);
+      identified();
+    });
+    ws.on("error", (error) => {
+      if (socket === ws) setError(error);
+      finish(error instanceof Error ? error : new Error(String(error)));
+    });
+    ws.on("close", (code, reason) => {
+      const message = reason.toString().trim() || `OBS WebSocket closed (${code})`;
+      if (socket === ws) closeSocket(message);
+      finish(new Error(message));
+    });
+  }).finally(() => {
+    connecting = null;
+  });
+  return connecting;
+}
+
+async function callObs(
+  requestType: string,
+  requestData: Record<string, unknown> = {},
+): Promise<Record<string, unknown>> {
+  await connect();
+  const ws = socket;
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    throw new Error("OBS WebSocket is not connected");
+  }
+  const requestId = `sm-${++sequence}`;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(requestId);
+      reject(new Error(`OBS request ${requestType} timed out`));
+    }, 10_000);
+    pending.set(requestId, { resolve, reject, timer });
+    try {
+      ws.send(
+        JSON.stringify({
+          op: 6,
+          d: { requestType, requestId, requestData },
+        }),
+      );
+    } catch (error) {
+      pending.delete(requestId);
+      clearTimeout(timer);
+      reject(error instanceof Error ? error : new Error(String(error)));
+    }
+  });
+}
+
+function commandObject(value: string, label: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error();
+    }
+    return parsed as Record<string, unknown>;
+  } catch {
+    throw new Error(`${label} is not a valid JSON command object`);
+  }
+}
+
+function requestFor(
+  stanza: Record<string, unknown>,
+  sourceName: string | null,
+): { requestType: string; requestData: Record<string, unknown> } {
+  const vendorName = stanza.vendorName;
+  if (typeof vendorName === "string" && vendorName.trim()) {
+    const inner =
+      stanza.requestData &&
+      typeof stanza.requestData === "object" &&
+      !Array.isArray(stanza.requestData)
+        ? { ...(stanza.requestData as Record<string, unknown>) }
+        : {};
+    if (sourceName && (inner.sourceName === undefined || inner.sourceName === "current")) {
+      inner.sourceName = sourceName;
+    }
+    return {
+      requestType: "CallVendorRequest",
+      requestData: {
+        vendorName: vendorName.trim(),
+        requestType:
+          typeof stanza.requestType === "string" ? stanza.requestType : "SendKey",
+        requestData: inner,
+      },
+    };
+  }
+  if (typeof stanza.requestType === "string" && stanza.requestType.trim()) {
+    return {
+      requestType: stanza.requestType.trim(),
+      requestData:
+        stanza.requestData &&
+        typeof stanza.requestData === "object" &&
+        !Array.isArray(stanza.requestData)
+          ? (stanza.requestData as Record<string, unknown>)
+          : {},
+    };
+  }
+  throw new Error("Command must include vendorName or requestType");
+}
+
+function sourceOverride(settings: ObsSettingsInput): string | null {
+  const value = settings.sourceName.trim();
+  return settings.sourceNameOverride && value ? value : null;
+}
+
+async function sendStanza(
+  command: string,
+  label: string,
+  settings: ObsSettingsInput,
+): Promise<Record<string, unknown>> {
+  const request = requestFor(commandObject(command, label), sourceOverride(settings));
+  return callObs(request.requestType, request.requestData);
+}
+
+export async function sendObsPage(direction: -1 | 1): Promise<void> {
+  const settings = getObsRuntimeSettings();
+  const label = direction < 0 ? "Page Previous" : "Page Next";
+  const command = direction < 0 ? settings.pagePrevious : settings.pageNext;
+  await sendStanza(command, label, settings);
+}
+
+export async function sendObsControl(id: string): Promise<void> {
+  const settings = getObsRuntimeSettings();
+  const control = settings.commands.find((entry) => entry.id === id && entry.enabled);
+  if (!control) throw new Error("Unknown or disabled OBS control");
+  await sendStanza(control.command, `OBS control “${control.label}”`, settings);
+}
+
+export async function testObsConnection(): Promise<ObsStatus> {
+  resetObsConnection();
+  await connect();
+  const result = await callObs("GetVersion");
+  if (typeof result.obsVersion === "string") obsVersion = result.obsVersion;
+  if (typeof result.obsWebSocketVersion === "string") {
+    webSocketVersion = result.obsWebSocketVersion;
+  }
+  return getObsStatus();
+}
+
+export function getObsStatus(): ObsStatus {
+  const settings = getObsRuntimeSettings();
+  return {
+    configured: Boolean(settings.host.trim()),
+    connected,
+    host: settings.host,
+    protocol: settings.protocol,
+    lastError,
+    lastConnectedAt,
+    webSocketVersion,
+    obsVersion,
+  };
+}

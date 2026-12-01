@@ -11,6 +11,7 @@ import {
 } from "@sm/shared";
 import { requireAuth, requirePermission } from "../auth.js";
 import { live } from "../live.js";
+import { sendObsPage } from "../obs-control.js";
 
 export async function liveRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/live", { preHandler: requireAuth }, async () => {
@@ -37,6 +38,28 @@ export async function liveRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const parsed = liveCommandSchema.safeParse(request.body);
       if (!parsed.success) return reply.code(400).send({ error: "Invalid command", issues: parsed.error.issues });
+      const state = live.getState();
+      if (
+        state.obsForward &&
+        parsed.data.type === "page" &&
+        parsed.data.delta !== 0
+      ) {
+        try {
+          const direction = parsed.data.delta > 0 ? 1 : -1;
+          const times = Math.min(50, Math.abs(parsed.data.delta));
+          for (let index = 0; index < times; index += 1) {
+            await sendObsPage(direction);
+          }
+          return { state: live.getState() };
+        } catch (error) {
+          return reply.code(502).send({
+            error:
+              error instanceof Error
+                ? `OBS forward failed: ${error.message}`
+                : "OBS forward failed",
+          });
+        }
+      }
       return { state: live.command(parsed.data) };
     },
   );

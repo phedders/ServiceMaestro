@@ -1516,6 +1516,47 @@ export interface SharedAdapterSettings {
   mqtt?: Omit<MqttSettings, "hasPassword" | "clientId"> | null;
 }
 
+export type ObsProtocol = "ws" | "wss";
+
+export interface ObsControl {
+  id: string;
+  enabled: boolean;
+  label: string;
+  command: string;
+}
+
+export interface ObsSettings {
+  host: string;
+  protocol: ObsProtocol;
+  hasPassword: boolean;
+  pagePrevious: string;
+  pageNext: string;
+  sourceNameOverride: boolean;
+  sourceName: string;
+  commands: ObsControl[];
+}
+
+export interface ObsSettingsInput extends Omit<ObsSettings, "hasPassword"> {
+  password?: string;
+  clearPassword?: boolean;
+}
+
+export interface ObsStatus {
+  configured: boolean;
+  connected: boolean;
+  host: string;
+  protocol: ObsProtocol;
+  lastError: string | null;
+  lastConnectedAt: string | null;
+  webSocketVersion: string | null;
+  obsVersion: string | null;
+}
+
+export interface ObsPublicControl {
+  id: string;
+  label: string;
+}
+
 export interface GitSettings {
   autoSave: boolean;
   autoPush: boolean;
@@ -1732,6 +1773,8 @@ export interface LiveState {
   /** Queued page indexes whose edited content is waiting for a reload. */
   queuedOutOfDatePages?: number[];
   stagePreview: boolean;
+  /** Forward page previous/next to the configured OBS browser source. */
+  obsForward: boolean;
   mode:
     | "song"
     | "text"
@@ -2973,6 +3016,7 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("prevHalf") }),
   z.object({ type: z.literal("transition"), value: z.enum(["fade", "scroll"]) }),
   z.object({ type: z.literal("stagePreview") }),
+  z.object({ type: z.literal("obsForward"), value: z.boolean().optional() }),
   z.object({ type: z.literal("page"), delta: z.number().int().min(-50).max(50) }),
   z.object({ type: z.literal("goto"), itemIndex: z.number().int().min(0).optional(), pageIndex: z.number().int().min(0).optional() }),
   z.object({ type: z.literal("queueItem"), itemIndex: z.number().int().min(0) }),
@@ -3518,6 +3562,54 @@ export const mqttSettingsInputSchema = z.object({
 
 export const mqttControlPublishSchema = z.object({
   optionIndex: z.number().int().min(0).max(49).optional(),
+});
+
+function obsKeyStanza(key: string): string {
+  return JSON.stringify(
+    {
+      vendorName: "obs-browser-hid",
+      requestType: "SendKey",
+      requestData: { sourceName: "current", key },
+    },
+    null,
+    2,
+  );
+}
+
+export const OBS_DEFAULT_PAGE_PREVIOUS = obsKeyStanza("Left");
+export const OBS_DEFAULT_PAGE_NEXT = obsKeyStanza("Right");
+
+const obsCommandStanzaSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(10_000)
+  .refine((value) => {
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      return Boolean(parsed) && typeof parsed === "object" && !Array.isArray(parsed);
+    } catch {
+      return false;
+    }
+  }, { message: "Command must be a JSON object" });
+
+export const obsControlSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  enabled: z.boolean().default(true),
+  label: z.string().trim().min(1).max(120),
+  command: obsCommandStanzaSchema,
+});
+
+export const obsSettingsInputSchema = z.object({
+  host: z.string().trim().max(300).default(""),
+  protocol: z.enum(["ws", "wss"]).default("ws"),
+  password: z.string().max(500).optional(),
+  clearPassword: z.boolean().optional(),
+  pagePrevious: obsCommandStanzaSchema.default(OBS_DEFAULT_PAGE_PREVIOUS),
+  pageNext: obsCommandStanzaSchema.default(OBS_DEFAULT_PAGE_NEXT),
+  sourceNameOverride: z.boolean().default(false),
+  sourceName: z.string().trim().max(200).default("current"),
+  commands: z.array(obsControlSchema).max(100).default([]),
 });
 
 export const sharedAdapterSettingsSchema = z.object({

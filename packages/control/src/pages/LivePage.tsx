@@ -28,6 +28,7 @@ import { Transport } from "../components/Transport";
 import { ItemList, PageList } from "../components/LivePanels";
 import { FontSelect } from "../components/FontSelect";
 import { MqttControls } from "../components/MqttControls";
+import { ObsControls } from "../components/ObsControls";
 import { QuickText } from "../components/QuickText";
 import { findPreviewScreen, loadPreviewScreenId } from "../preview-screen";
 import { compactDate } from "../service-date";
@@ -680,6 +681,7 @@ export default function LivePage({
       </ReadOnlyFieldset>
 
       <MqttControls placement="live" notify={notify} />
+      <ObsControls notify={notify} />
 
       <ReadOnlyFieldset className="panel wide-panel">
         <div className="panel-heading">

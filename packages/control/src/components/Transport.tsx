@@ -99,6 +99,20 @@ export function Transport({
         >
           {live.blank ? "Show" : "Blank"}
         </button>
+        <button
+          type="button"
+          className={`button obs-forward ${live.obsForward ? "obs-forward-active" : "ghost"}`}
+          disabled={!active}
+          aria-pressed={live.obsForward}
+          onClick={() => onCommand({ type: "obsForward", value: !live.obsForward })}
+          title={
+            live.obsForward
+              ? "Page Previous/Next are being forwarded to OBS. Click to return to the live queue."
+              : "Forward Page Previous/Next to the OBS Browser HID source instead of the live queue"
+          }
+        >
+          Forward to OBS-Browser
+        </button>
       </div>
       <div className="transport-row">
         <div className="stepper">

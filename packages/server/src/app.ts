@@ -34,6 +34,7 @@ import {
 import { createOutputSocket, registerDisplayRoutes } from "./display-app.js";
 import { sendHtmlFile } from "./send-html.js";
 import { live } from "./live.js";
+import { sendObsPage } from "./obs-control.js";
 import { getDisplayConfig, saveDisplayConfig } from "./display-config.js";
 import { getGitSettings, saveGitSettings } from "./settings.js";
 import { getControlTlsStatus } from "./tls.js";
@@ -61,6 +62,7 @@ import { fontRoutes } from "./routes/fonts.js";
 import { churchsuiteRoutes } from "./routes/churchsuite.js";
 import { integrationRoutes } from "./routes/integrations.js";
 import { mqttRoutes } from "./routes/mqtt.js";
+import { obsRoutes } from "./routes/obs.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { imageRoutes } from "./routes/images.js";
 import { tarpRoutes } from "./routes/tarp.js";
@@ -183,6 +185,7 @@ export async function buildApp(
   await app.register(churchsuiteRoutes);
   await app.register(integrationRoutes);
   await app.register(mqttRoutes);
+  await app.register(obsRoutes);
   await app.register(settingsRoutes);
   await app.register(imageRoutes);
   await app.register(tarpRoutes);
@@ -372,6 +375,23 @@ export async function buildApp(
           module: "live",
           detail: JSON.stringify(parsed.data).slice(0, 2000),
         });
+        const state = live.getState();
+        if (
+          state.obsForward &&
+          parsed.data.type === "page" &&
+          parsed.data.delta !== 0
+        ) {
+          const direction = parsed.data.delta > 0 ? 1 : -1;
+          const times = Math.min(50, Math.abs(parsed.data.delta));
+          void (async () => {
+            for (let index = 0; index < times; index += 1) {
+              await sendObsPage(direction);
+            }
+          })().catch((error) => {
+            app.log.warn({ err: error }, "OBS page forward failed");
+          });
+          return;
+        }
         live.command(parsed.data);
       }
     });

@@ -1,0 +1,337 @@
+import { useEffect, useState } from "react";
+import type { ObsSettings, ObsSettingsInput, ObsStatus } from "@sm/shared";
+import { api, ApiError } from "../api";
+
+function toInput(settings: ObsSettings): ObsSettingsInput {
+  const { hasPassword: _hasPassword, ...rest } = settings;
+  return { ...rest, password: "", clearPassword: false };
+}
+
+const NEW_COMMAND = JSON.stringify(
+  {
+    vendorName: "obs-browser-hid",
+    requestType: "SendKey",
+    requestData: { sourceName: "current", key: "Space" },
+  },
+  null,
+  2,
+);
+
+export function ObsSettingsPanel({
+  notify,
+}: {
+  notify: (text: string, kind?: "info" | "error") => void;
+}) {
+  const [form, setForm] = useState<ObsSettingsInput | null>(null);
+  const [saved, setSaved] = useState<ObsSettings | null>(null);
+  const [status, setStatus] = useState<ObsStatus | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+
+  function apply(settings: ObsSettings, nextStatus?: ObsStatus) {
+    setSaved(settings);
+    setForm(toInput(settings));
+    if (nextStatus) setStatus(nextStatus);
+  }
+
+  useEffect(() => {
+    api
+      .obsSettings()
+      .then((result) => apply(result.settings, result.status))
+      .catch((error) =>
+        notify(error instanceof ApiError ? error.message : "Could not load OBS settings", "error"),
+      );
+  }, []);
+
+  function update(patch: Partial<ObsSettingsInput>) {
+    setForm((current) => (current ? { ...current, ...patch } : current));
+  }
+
+  function updateCommand(id: string, patch: Partial<ObsSettingsInput["commands"][number]>) {
+    setForm((current) =>
+      current
+        ? {
+            ...current,
+            commands: current.commands.map((command) =>
+              command.id === id ? { ...command, ...patch } : command,
+            ),
+          }
+        : current,
+    );
+  }
+
+  function addCommand() {
+    setForm((current) =>
+      current
+        ? {
+            ...current,
+            commands: [
+              ...current.commands,
+              {
+                id: `obs-${crypto.randomUUID()}`,
+                enabled: true,
+                label: "New OBS command",
+                command: NEW_COMMAND,
+              },
+            ],
+          }
+        : current,
+    );
+  }
+
+  function removeCommand(id: string) {
+    setForm((current) =>
+      current
+        ? { ...current, commands: current.commands.filter((command) => command.id !== id) }
+        : current,
+    );
+  }
+
+  async function save() {
+    if (!form) return;
+    setSaving(true);
+    try {
+      const result = await api.saveObsSettings({
+        ...form,
+        host: form.host.trim(),
+        commands: form.commands.map((command) => ({
+          ...command,
+          label: command.label.trim() || "OBS command",
+        })),
+      });
+      apply(result.settings, result.status);
+      notify("OBS settings saved");
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not save OBS settings",
+        "error",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function testConnection() {
+    setTesting(true);
+    try {
+      const result = await api.testObsConnection();
+      setStatus(result.status);
+      notify(
+        result.status.obsVersion
+          ? `Connected to OBS ${result.status.obsVersion}`
+          : "Connected to OBS",
+      );
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not connect to OBS",
+        "error",
+      );
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  if (!form) {
+    return (
+      <section className="panel obs-settings-panel">
+        <p className="muted">Loading OBS settings…</p>
+      </section>
+    );
+  }
+
+  const dirty = saved ? JSON.stringify(toInput(saved)) !== JSON.stringify(form) : true;
+
+  return (
+    <section className="panel obs-settings-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>OBS Control</h2>
+          <p className="muted">
+            Send page-previous/next keys and custom obs-websocket commands to OBS. The{" "}
+            <code>obs-browser-hid</code> plugin supplies the <code>SendKey</code> vendor request.
+          </p>
+        </div>
+        <span className={`badge ${status?.connected ? "live" : ""}`}>
+          {status?.connected
+            ? `Connected${status.obsVersion ? ` · OBS ${status.obsVersion}` : ""}`
+            : status?.configured
+              ? "Configured"
+              : "Not configured"}
+        </span>
+      </div>
+
+      <div className="obs-settings-grid">
+        <label>
+          OBS host address
+          <input
+            value={form.host}
+            onChange={(event) => update({ host: event.target.value })}
+            placeholder="localhost:4455"
+            title="OBS WebSocket host and port"
+          />
+        </label>
+        <label>
+          WebSocket protocol
+          <select
+            value={form.protocol}
+            onChange={(event) =>
+              update({ protocol: event.target.value as ObsSettingsInput["protocol"] })
+            }
+            title="obs-websocket v5 over ws:// or wss://"
+          >
+            <option value="ws">ws:// · obs-websocket v5</option>
+            <option value="wss">wss:// · obs-websocket v5 over TLS</option>
+          </select>
+        </label>
+        <label>
+          WebSocket password
+          <input
+            type="password"
+            value={form.password ?? ""}
+            onChange={(event) => update({ password: event.target.value })}
+            placeholder={saved?.hasPassword ? "Saved — leave blank to keep" : "Password"}
+            autoComplete="new-password"
+          />
+        </label>
+        <label className="checkbox obs-clear-password">
+          <input
+            type="checkbox"
+            checked={form.clearPassword ?? false}
+            onChange={(event) => update({ clearPassword: event.target.checked })}
+            disabled={!saved?.hasPassword}
+          />
+          Remove saved password
+        </label>
+      </div>
+
+      <div className="obs-page-commands">
+        <label>
+          Page Previous instruction
+          <textarea
+            className="obs-command-text"
+            rows={6}
+            value={form.pagePrevious}
+            onChange={(event) => update({ pagePrevious: event.target.value })}
+            spellCheck={false}
+          />
+        </label>
+        <label>
+          Page Next instruction
+          <textarea
+            className="obs-command-text"
+            rows={6}
+            value={form.pageNext}
+            onChange={(event) => update({ pageNext: event.target.value })}
+            spellCheck={false}
+          />
+        </label>
+      </div>
+
+      <div className="obs-source-override">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={form.sourceNameOverride}
+            onChange={(event) => update({ sourceNameOverride: event.target.checked })}
+          />
+          Override source name
+        </label>
+        <label>
+          Source name
+          <input
+            value={form.sourceName}
+            onChange={(event) => update({ sourceName: event.target.value })}
+            placeholder="current"
+            disabled={!form.sourceNameOverride}
+            title="Replaces sourceName “current” in page-turn and custom commands"
+          />
+        </label>
+      </div>
+
+      <div className="button-row obs-settings-actions">
+        <button
+          type="button"
+          className="button"
+          onClick={() => void testConnection()}
+          disabled={testing || !form.host.trim()}
+          title="Open the OBS WebSocket connection and request its version"
+        >
+          {testing ? "Testing…" : "Test connection"}
+        </button>
+        <button
+          type="button"
+          className="button primary"
+          onClick={() => void save()}
+          disabled={saving || !dirty}
+          title="Save OBS connection and command settings"
+        >
+          {saving ? "Saving…" : "Save OBS settings"}
+        </button>
+      </div>
+      {status?.lastError && <p className="banner error">{status.lastError}</p>}
+
+      <div className="obs-command-heading">
+        <div>
+          <h3>Additional OBS commands</h3>
+          <p className="muted">
+            Enabled commands appear as buttons in a grid below the MQTT controls on the Live page.
+          </p>
+        </div>
+        <button type="button" className="button ghost small" onClick={addCommand}>
+          + Add command
+        </button>
+      </div>
+      <div className="obs-command-list">
+        {form.commands.map((command) => (
+          <div className="obs-command-editor" key={command.id}>
+            <div className="obs-command-editor-head">
+              <label>
+                Button name
+                <input
+                  value={command.label}
+                  onChange={(event) =>
+                    updateCommand(command.id, { label: event.target.value })
+                  }
+                  maxLength={120}
+                />
+              </label>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={command.enabled}
+                  onChange={(event) =>
+                    updateCommand(command.id, { enabled: event.target.checked })
+                  }
+                />
+                Enabled
+              </label>
+              <button
+                type="button"
+                className="button ghost small danger-text"
+                onClick={() => removeCommand(command.id)}
+                title={`Remove “${command.label}”`}
+              >
+                Remove
+              </button>
+            </div>
+            <label>
+              Command stanza
+              <textarea
+                className="obs-command-text"
+                rows={6}
+                value={command.command}
+                onChange={(event) =>
+                  updateCommand(command.id, { command: event.target.value })
+                }
+                spellCheck={false}
+              />
+            </label>
+          </div>
+        ))}
+        {!form.commands.length && (
+          <p className="muted">No additional OBS commands configured.</p>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -12,6 +12,7 @@ export const EMPTY_LIVE: LiveState = {
   outOfDatePages: [],
   queuedOutOfDatePages: [],
   stagePreview: false,
+  obsForward: false,
   mode: "idle",
   title: "",
   blank: false,

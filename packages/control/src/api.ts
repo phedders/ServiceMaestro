@@ -41,6 +41,10 @@ import type {
   LiveState,
   ModulePermissions,
   MqttPublicControl,
+  ObsPublicControl,
+  ObsSettings,
+  ObsSettingsInput,
+  ObsStatus,
   OpenLpApplyReport,
   OpenLpRemoteInfo,
   OpenLpScan,
@@ -507,6 +511,21 @@ export const api = {
         body: JSON.stringify(optionIndex === undefined ? {} : { optionIndex }),
       },
     ),
+
+  obsSettings: () =>
+    request<{ settings: ObsSettings; status: ObsStatus }>("/api/obs/settings"),
+  saveObsSettings: (settings: ObsSettingsInput) =>
+    request<{ settings: ObsSettings; status: ObsStatus }>("/api/obs/settings", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    }),
+  testObsConnection: () => request<{ status: ObsStatus }>("/api/obs/test", { method: "POST" }),
+  obsControls: () =>
+    request<{ controls: ObsPublicControl[] }>("/api/obs/controls"),
+  sendObsControl: (id: string) =>
+    request<{ ok: true }>(`/api/obs/controls/${encodeURIComponent(id)}/send`, {
+      method: "POST",
+    }),
 
   gitStatus: () => request<GitStatus>("/api/git/status"),
   saveGitSettings: (settings: GitSettings) =>

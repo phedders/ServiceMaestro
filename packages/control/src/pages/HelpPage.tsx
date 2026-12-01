@@ -240,6 +240,14 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 <strong>Blank / Show</strong> hides or reveals the output without ending the session.
               </li>
               <li>
+                <strong>Forward to OBS-Browser</strong> turns bright red and pulses while active.
+                In that mode <strong>Previous</strong> and <strong>Next</strong> are sent to the
+                OBS <code>obs-browser-hid</code> source as <code>Left</code> and <code>Right</code>{" "}
+                key presses instead of changing the live page queue. Configure the OBS host,
+                password, page instructions, optional source-name override and extra command
+                buttons under <strong>Settings → OBS Control</strong>.
+              </li>
+              <li>
                 <strong>Next ½</strong> scrolls fullscreen and lower-third outputs up by half a page
                 and reveals the top half of the next page. Repeating it continues through the item
                 in half-page steps, including scrolling the final page to the top before the full

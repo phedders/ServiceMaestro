@@ -12,6 +12,7 @@ import { buildDisplayApp } from "./display-app.js";
 import { startHeartbeat } from "./heartbeat.js";
 import { shutdownGit } from "./git-store.js";
 import { startMqttBridge, stopMqttBridge } from "./mqtt-bridge.js";
+import { resetObsConnection } from "./obs-control.js";
 import { getAppSettings } from "./settings.js";
 import { startSongSelectWatcher } from "./songselect-watch.js";
 import { prepareControlTls } from "./tls.js";
@@ -79,6 +80,7 @@ async function shutdown(signal: string): Promise<void> {
   app.log.info(`${signal} received, shutting down`);
   shutdownGit();
   stopMqttBridge();
+  resetObsConnection();
   stopSongSelectWatcher();
   stopActivityRetention();
   stopHeartbeats.forEach((stop) => stop());

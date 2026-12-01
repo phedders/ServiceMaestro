@@ -24,6 +24,7 @@ import { SaveButton } from "../components/SaveButton";
 import { changeList } from "../form-changes";
 import { ReadOnlyFieldset } from "../page-access";
 import { AccountPanel } from "../components/AccountPanel";
+import { ObsSettingsPanel } from "../components/ObsSettingsPanel";
 import { BrandingPanel } from "../components/BrandingPanel";
 import {
   PREVIEW_SCREENS,
@@ -1022,6 +1023,8 @@ export default function SettingsPage({
             </p>
           </section>
         )}
+
+        {user.role === "admin" && <ObsSettingsPanel notify={notify} />}
 
         {user.role === "admin" && <BrandingPanel notify={notify} />}
 
