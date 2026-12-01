@@ -9,10 +9,14 @@ import {
 } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
+  DEFAULT_LAYOUT_CONFIG,
   MODULE_PERMISSIONS,
   type BrandingSettings,
   type DisplayViewLink,
   type IntegrationSettings,
+  type LayoutConfig,
+  type LayoutPageId,
+  type LayoutState,
   type LiveState,
   type PermissionModule,
   type PublicUser,
@@ -102,6 +106,62 @@ const PAGE_MODULE: Partial<Record<Page, PermissionModule>> = {
   mqtt: "settings",
 };
 
+const NAV_ITEMS: Array<{
+  id: LayoutPageId;
+  label: string;
+  icon: string;
+  title: string;
+}> = [
+  {
+    id: "live",
+    label: "Live control",
+    icon: "▶",
+    title: "Open live control, transport and display settings",
+  },
+  {
+    id: "setlists",
+    label: "Set lists",
+    icon: "▤",
+    title: "Open set lists to plan and publish services",
+  },
+  {
+    id: "songs",
+    label: "Songs",
+    icon: "♫",
+    title: "Open the song library and import tools",
+  },
+  {
+    id: "images",
+    label: "Images",
+    icon: "▣",
+    title: "Browse, upload and add images to set lists",
+  },
+  {
+    id: "bible",
+    label: "Bible",
+    icon: "✝",
+    title: "Look up a Bible passage to display or add to a set list",
+  },
+  {
+    id: "reports",
+    label: "Reports",
+    icon: "▦",
+    title: "Analyse song usage across set lists, including archived lists",
+  },
+  {
+    id: "churchsuite",
+    label: "ChurchSuite",
+    icon: "⛪",
+    title: "Pull ChurchSuite plans and create draft set lists",
+  },
+  {
+    id: "help",
+    label: "Help",
+    icon: "?",
+    title: "Open the service-day guide and troubleshooting reference",
+  },
+];
+
 export default function App() {
   const standaloneMusicians =
     typeof window !== "undefined" && /^\/musicians\/?$/.test(window.location.pathname);
@@ -109,6 +169,13 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState<Page>("live");
   const [live, setLive] = useState<LiveState>(EMPTY_LIVE);
+  const [layoutState, setLayoutState] = useState<LayoutState>({
+    config: DEFAULT_LAYOUT_CONFIG,
+    source: "default",
+  });
+  const [layoutMode, setLayoutMode] = useState(false);
+  const [layoutDraft, setLayoutDraft] = useState<LayoutConfig | null>(null);
+  const [draggedNav, setDraggedNav] = useState<LayoutPageId | null>(null);
   const [branding, setBranding] = useState<BrandingSettings>({
     logoUrl: null,
     navBackground: null,
@@ -233,6 +300,10 @@ export default function App() {
     api
       .live()
       .then((result) => setLive(result.state))
+      .catch(() => undefined);
+    api
+      .interfaceLayout()
+      .then(setLayoutState)
       .catch(() => undefined);
   }, [user, standaloneMusicians]);
 
@@ -749,6 +820,56 @@ export default function App() {
     user?.readPermissions.setlists === true ||
     user?.readPermissions.tarp === true;
 
+  const navVisibility: Record<LayoutPageId, boolean> = {
+    live: canReadModule("live"),
+    setlists: canReadModule("setlists"),
+    songs: canReadModule("songs"),
+    images: canReadModule("images"),
+    bible: canReadModule("bible"),
+    reports: canReadModule("reports"),
+    churchsuite: churchSuiteAvailable,
+    help: true,
+  };
+  const activeNavOrder = (layoutDraft ?? layoutState.config).navOrder;
+  const visibleNavItems = activeNavOrder
+    .map((id) => NAV_ITEMS.find((item) => item.id === id))
+    .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item && navVisibility[item.id]));
+
+  function beginLayoutMode() {
+    setLayoutDraft(
+      (current) => current ?? { version: 1, navOrder: [...layoutState.config.navOrder] },
+    );
+    setLayoutMode(true);
+  }
+
+  function finishLayoutMode() {
+    setLayoutMode(false);
+    setPage("settings");
+  }
+
+  function cancelLayoutMode() {
+    setLayoutMode(false);
+    setLayoutDraft(null);
+  }
+
+  function moveNav(id: LayoutPageId, targetId: LayoutPageId, after: boolean) {
+    if (id === targetId) return;
+    setLayoutDraft((current) => {
+      const base = current?.navOrder ?? layoutState.config.navOrder;
+      const order = base.filter((entry) => entry !== id);
+      let index = order.indexOf(targetId);
+      if (index < 0) index = order.length;
+      else if (after) index += 1;
+      order.splice(index, 0, id);
+      return { version: 1, navOrder: order };
+    });
+  }
+
+  function applySavedLayout(state: LayoutState) {
+    setLayoutState(state);
+    setLayoutDraft(null);
+  }
+
   const readablePageOrder: Page[] = [
     "live",
     "setlists",
@@ -1217,8 +1338,22 @@ export default function App() {
   return (
     <AdapterProvider value={adapterContext}>
       <div
-        className={`app ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${topbarMode ? "topbar-mode" : ""}`}
+        className={`app ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${topbarMode ? "topbar-mode" : ""} ${layoutMode ? "layout-mode" : ""}`}
       >
+      {layoutMode && (
+        <div className="layout-mode-bar" role="status">
+          <strong>Layout mode</strong>
+          <span>Drag the navigation tabs to rearrange pages.</span>
+          <div className="layout-mode-actions">
+            <button type="button" className="button primary small" onClick={finishLayoutMode}>
+              Done
+            </button>
+            <button type="button" className="button ghost small" onClick={cancelLayoutMode}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       <aside className="sidebar">
         <div className="brand">
           <img
@@ -1267,76 +1402,44 @@ export default function App() {
             </button>
           </div>
           )}
-          {canReadModule("live") && (
-          <button
-            className={`nav-live ${page === "live" ? "active" : ""}`}
-            onClick={() => setPage("live")}
-            title="Open live control, transport and display settings"
-          >
-            <span className="nav-icon">▶</span> Live control
-          </button>
-          )}
-          {canReadModule("setlists") && (
-          <button
-            className={`nav-primary nav-setlists ${page === "setlists" ? "active" : ""}`}
-            onClick={() => setPage("setlists")}
-            title="Open set lists to plan and publish services"
-          >
-            <span className="nav-icon">▤</span> Set lists
-          </button>
-          )}
-          {canReadModule("songs") && (
-          <button
-            className={`nav-primary nav-songs ${page === "songs" ? "active" : ""}`}
-            onClick={() => setPage("songs")}
-            title="Open the song library and import tools"
-          >
-            <span className="nav-icon">♫</span> Songs
-          </button>
-          )}
-          {canReadModule("images") && (
-          <button
-            className={`nav-primary nav-images ${page === "images" ? "active" : ""}`}
-            onClick={() => setPage("images")}
-            title="Browse, upload and add images to set lists"
-          >
-            <span className="nav-icon">▣</span> Images
-          </button>
-          )}
-          {canReadModule("bible") && (
-          <button
-            className={`nav-primary nav-bible ${page === "bible" ? "active" : ""}`}
-            onClick={() => setPage("bible")}
-            title="Look up a Bible passage to display or add to a set list"
-          >
-            <span className="nav-icon">✝</span> Bible
-          </button>
-          )}
-          {canReadModule("reports") && (
-          <button
-            className={`nav-primary nav-reports ${page === "reports" ? "active" : ""}`}
-            onClick={() => setPage("reports")}
-            title="Analyse song usage across set lists, including archived lists"
-          >
-            <span className="nav-icon">▦</span> Reports
-          </button>
-          )}
-          {churchSuiteAvailable && (
+          {visibleNavItems.map((item) => (
             <button
-              className={`nav-primary nav-churchsuite ${page === "churchsuite" ? "active" : ""}`}
-              onClick={() => setPage("churchsuite")}
-              title="Pull ChurchSuite plans and create draft set lists"
+              key={item.id}
+              className={`${item.id === "live" ? "nav-live" : `nav-primary nav-${item.id}`} ${
+                page === item.id ? "active" : ""
+              } ${layoutMode ? "nav-layout-item" : ""}`.trim()}
+              onClick={() => setPage(item.id)}
+              title={item.title}
+              draggable={layoutMode}
+              onDragStart={(event) => {
+                if (!layoutMode) return;
+                setDraggedNav(item.id);
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", item.id);
+              }}
+              onDragEnd={() => setDraggedNav(null)}
+              onDragOver={(event) => {
+                if (layoutMode && draggedNav) event.preventDefault();
+              }}
+              onDrop={(event) => {
+                if (!layoutMode || !draggedNav) return;
+                event.preventDefault();
+                const rect = event.currentTarget.getBoundingClientRect();
+                const after = topbarMode
+                  ? event.clientX > rect.left + rect.width / 2
+                  : event.clientY > rect.top + rect.height / 2;
+                moveNav(draggedNav, item.id, after);
+                setDraggedNav(null);
+              }}
             >
-              <span className="nav-icon">⛪</span> ChurchSuite
+              {layoutMode && (
+                <span className="nav-layout-grip" aria-hidden="true">
+                  ⠿
+                </span>
+              )}
+              <span className="nav-icon">{item.icon}</span> {item.label}
             </button>
-          )}
-          <button
-            className={`nav-primary nav-help ${page === "help" ? "active" : ""}`}
-            onClick={() => setPage("help")}
-            title="Open the service-day guide and troubleshooting reference"
-          >
-            <span className="nav-icon">?</span> Help
-          </button>
+          ))}
           <div className="nav-mobile-menu" ref={mobileMenuRef}>
             <button
               type="button"
@@ -1389,6 +1492,31 @@ export default function App() {
             )}
           </div>
           <div className="nav-admin-actions" role="group" aria-label="Administration">
+            {user?.role === "admin" && (
+              <button
+                type="button"
+                className={`nav-icon-button ${layoutMode ? "active" : ""}`}
+                onClick={() => (layoutMode ? finishLayoutMode() : beginLayoutMode())}
+                aria-label="Layout mode"
+                title="Layout mode: drag navigation tabs to rearrange pages"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                </svg>
+              </button>
+            )}
             {user?.role === "admin" && (
               <button
                 type="button"
@@ -1629,7 +1757,22 @@ export default function App() {
           {page === "churchsuite" && churchSuiteAvailable && (
             <ChurchsuitePage notify={notify} onOpenSetlists={() => setPage("setlists")} />
           )}
-          {page === "settings" && <SettingsPage user={user} notify={notify} />}
+          {page === "settings" && (
+            <SettingsPage
+              user={user}
+              notify={notify}
+              layoutEditor={
+                user.role === "admin"
+                  ? {
+                      layout: layoutState,
+                      draft: layoutDraft,
+                      onSaved: applySavedLayout,
+                      onDiscard: () => setLayoutDraft(null),
+                    }
+                  : undefined
+              }
+            />
+          )}
           {page === "outputs" && (
             <OutputsPage notify={notify} onChanged={refreshDisplayViews} />
           )}

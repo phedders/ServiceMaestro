@@ -3,7 +3,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { simpleGit, type SimpleGit } from "simple-git";
 import { z } from "zod";
-import type { SongAssetKind } from "@sm/shared";
+import type { LayoutConfig, SongAssetKind } from "@sm/shared";
 import { ASSETS_DIR, DATA_DIR } from "./config.js";
 import { getAsset, listAssets } from "./assets.js";
 import { db } from "./db.js";
@@ -42,6 +42,7 @@ import {
   sharedSettingsPath,
   sharedSettingsPayload,
 } from "./shared-settings.js";
+import { SHARED_LAYOUT_RELATIVE_PATH } from "./layout-settings.js";
 
 interface RepoRuntime {
   config: GitRepoConfig;
@@ -1129,6 +1130,16 @@ export async function saveSharedSettingsToGit(): Promise<void> {
   const runtime = runtimes.get("setlists");
   if (!runtime) return;
   await serial(() => exportSharedSettings(runtime));
+}
+
+export async function saveSharedLayoutToGit(config: LayoutConfig): Promise<void> {
+  const runtime = runtimes.get("setlists");
+  if (!runtime) throw new Error("Shared layout storage is not available");
+  const file = path.join(runtime.config.path, SHARED_LAYOUT_RELATIVE_PATH);
+  await serial(async () => {
+    writeAtomically(file, `${JSON.stringify(config, null, 2)}\n`);
+    await commit(runtime, "layout: update shared navigation layout");
+  });
 }
 
 export async function exportAllToGit(): Promise<void> {

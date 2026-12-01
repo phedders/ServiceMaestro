@@ -38,6 +38,8 @@ import type {
   GitStatus,
   ImageAsset,
   IntegrationSettings,
+  LayoutConfig,
+  LayoutState,
   LiveState,
   ModulePermissions,
   MqttPublicControl,
@@ -984,6 +986,13 @@ export const api = {
     if (!response.ok) throw new ApiError(response.status, data?.error ?? response.statusText);
     return data;
   },
+
+  interfaceLayout: () => request<LayoutState>("/api/layout"),
+  saveInterfaceLayout: (target: "local" | "shared", config: LayoutConfig) =>
+    request<LayoutState>("/api/layout", {
+      method: "PUT",
+      body: JSON.stringify({ target, config }),
+    }),
 
   live: () => request<{ state: LiveState }>("/api/live"),
   startLive: (setlistId: string, status: "live" | "rehearsal" = "live") =>

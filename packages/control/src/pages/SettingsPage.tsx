@@ -12,6 +12,8 @@ import {
   type FontOption,
   type GitSettings,
   type GitStatus,
+  type LayoutConfig,
+  type LayoutState,
   type PublicUser,
   type SharedFontOption,
   type SongLowercaseChordFixScan,
@@ -25,6 +27,7 @@ import { changeList } from "../form-changes";
 import { ReadOnlyFieldset } from "../page-access";
 import { AccountPanel } from "../components/AccountPanel";
 import { ObsSettingsPanel } from "../components/ObsSettingsPanel";
+import { LayoutSettingsPanel } from "../components/LayoutSettingsPanel";
 import { BrandingPanel } from "../components/BrandingPanel";
 import {
   PREVIEW_SCREENS,
@@ -44,6 +47,7 @@ import {
 
 const SETTINGS_QUICK_LINKS = [
   { id: "settings-account", label: "My account" },
+  { id: "settings-layout", label: "Interface layout" },
   { id: "settings-adapters", label: "Adapters" },
   { id: "settings-obs", label: "OBS" },
   { id: "settings-openlp", label: "OpenLP" },
@@ -59,9 +63,16 @@ const SETTINGS_QUICK_LINKS = [
 export default function SettingsPage({
   user,
   notify,
+  layoutEditor,
 }: {
   user: PublicUser;
   notify: (text: string, kind?: "info" | "error") => void;
+  layoutEditor?: {
+    layout: LayoutState;
+    draft: LayoutConfig | null;
+    onSaved: (state: LayoutState) => void;
+    onDiscard: () => void;
+  };
 }) {
   const {
     songSelectEnabled,
@@ -973,7 +984,8 @@ export default function SettingsPage({
         {SETTINGS_QUICK_LINKS.filter(
           (link) =>
             (link.id !== "settings-obs" || obsEnabled) &&
-            (link.id !== "settings-security" || sslEnabled !== null),
+            (link.id !== "settings-security" || sslEnabled !== null) &&
+            (link.id !== "settings-layout" || Boolean(layoutEditor)),
         ).map((link) => (
           <a
             key={link.id}
@@ -989,6 +1001,16 @@ export default function SettingsPage({
       <div id="settings-account">
         <AccountPanel user={user} notify={notify} />
       </div>
+
+      {user.role === "admin" && layoutEditor && (
+        <LayoutSettingsPanel
+          layout={layoutEditor.layout}
+          draft={layoutEditor.draft}
+          notify={notify}
+          onSaved={layoutEditor.onSaved}
+          onDiscard={layoutEditor.onDiscard}
+        />
+      )}
 
       <ReadOnlyFieldset>
         {user.role === "admin" && (

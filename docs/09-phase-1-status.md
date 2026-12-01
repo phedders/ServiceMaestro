@@ -42,7 +42,7 @@ SM_ADMIN_PASSWORD='change-me' npm start
 | Song presentation | Optional inline Markdown styling ignored on stage/chords; SongSelect/SongPro `-` split-word joins on presentation views |
 | Outputs | Configurable shared/local output definitions from the **Outputs** icon in the menu bar (defaults: lower-third, two-thirds, full, stage, chords); per-output template, aliases, fade, background alpha, layout, panel, text, content visibility, image limits and optional digital/analogue clock overlay; vanilla HTML/CSS/JS; snapshot-on-connect over Socket.IO; output-only `/display/socket.ro.io`; read-only display listener with all assets under `/display/*`; legacy `/obs-*` aliases on the control port |
 | Help | Built-in operator guide covering quick start, live control, publishing, content types, OBS output URLs, current shortcuts and troubleshooting, plus a running-system summary with version, git build source, host/runtime details and major enabled options |
-| Layout | Collapsible sidebar, optional top-bar navigation, automatic top-bar layout on small screens |
+| Layout | Collapsible sidebar, optional top-bar navigation, automatic top-bar layout on small screens; admin layout mode makes the navigation tabs draggable, with a Settings summary and local or shared navigation-order saves |
 | Dashboard | Page temporarily hidden from navigation — its widgets changed live output and need a safer design. Layout service remains for later work. |
 | Rendering | Server-side page splitting by lines/words with smart 1080p estimates, chord transposition (slash chords), HTML escaping, section labels |
 | Container | Multi-stage Dockerfile, Compose, non-root user, health check, read-only-root-friendly layout |

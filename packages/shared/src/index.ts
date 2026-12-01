@@ -133,6 +133,36 @@ export interface SystemInfo {
   obs: SystemInfoObs | null;
 }
 
+export const LAYOUT_PAGE_IDS = [
+  "live",
+  "setlists",
+  "songs",
+  "images",
+  "bible",
+  "reports",
+  "churchsuite",
+  "help",
+] as const;
+
+export type LayoutPageId = (typeof LAYOUT_PAGE_IDS)[number];
+
+export interface LayoutConfig {
+  version: 1;
+  navOrder: LayoutPageId[];
+}
+
+export type LayoutSource = "default" | "local" | "shared";
+
+export interface LayoutState {
+  config: LayoutConfig;
+  source: LayoutSource;
+}
+
+export const DEFAULT_LAYOUT_CONFIG: LayoutConfig = {
+  version: 1,
+  navOrder: [...LAYOUT_PAGE_IDS],
+};
+
 export interface PasskeySummary {
   id: string;
   name: string;
@@ -3686,6 +3716,21 @@ export const gitSettingsSchema = z.object({
   autoPush: z.boolean(),
   pullIntervalSeconds: z.number().int().min(0).max(86_400),
   mergeMode: z.enum(["ff-only", "merge"]),
+});
+
+export const layoutConfigSchema = z
+  .object({
+    version: z.literal(1),
+    navOrder: z.array(z.enum(LAYOUT_PAGE_IDS)).max(LAYOUT_PAGE_IDS.length),
+  })
+  .refine((value) => new Set(value.navOrder).size === value.navOrder.length, {
+    message: "Layout navigation order contains duplicate pages",
+    path: ["navOrder"],
+  });
+
+export const layoutSaveSchema = z.object({
+  target: z.enum(["local", "shared"]),
+  config: layoutConfigSchema,
 });
 
 export const churchsuiteImportSchema = z.object({
