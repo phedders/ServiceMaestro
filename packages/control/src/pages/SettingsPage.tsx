@@ -42,6 +42,20 @@ import {
   type KeyboardShortcuts,
 } from "../keyboard";
 
+const SETTINGS_QUICK_LINKS = [
+  { id: "settings-account", label: "My account" },
+  { id: "settings-adapters", label: "Adapters" },
+  { id: "settings-obs", label: "OBS" },
+  { id: "settings-openlp", label: "OpenLP" },
+  { id: "settings-display", label: "Display & print" },
+  { id: "settings-security", label: "Security" },
+  { id: "settings-live", label: "Live controls" },
+  { id: "settings-bible", label: "Bible" },
+  { id: "settings-library", label: "Library tools" },
+  { id: "settings-fonts", label: "Fonts" },
+  { id: "settings-system", label: "System & Git" },
+] as const;
+
 export default function SettingsPage({
   user,
   notify,
@@ -955,11 +969,30 @@ export default function SettingsPage({
         stay local to this server.
       </p>
 
-      <AccountPanel user={user} notify={notify} />
+      <nav className="help-links settings-quick-links" aria-label="Settings sections">
+        {SETTINGS_QUICK_LINKS.filter(
+          (link) =>
+            (link.id !== "settings-obs" || obsEnabled) &&
+            (link.id !== "settings-security" || sslEnabled !== null),
+        ).map((link) => (
+          <a
+            key={link.id}
+            className="button ghost small"
+            href={`#${link.id}`}
+            title={`Jump to ${link.label.toLowerCase()}`}
+          >
+            {link.label}
+          </a>
+        ))}
+      </nav>
+
+      <div id="settings-account">
+        <AccountPanel user={user} notify={notify} />
+      </div>
 
       <ReadOnlyFieldset>
         {user.role === "admin" && (
-          <section className="panel">
+          <section className="panel" id="settings-adapters">
             <div className="panel-heading">
               <div>
                 <h2>External adapters</h2>
@@ -1038,7 +1071,7 @@ export default function SettingsPage({
 
         {user.role === "admin" && <BrandingPanel notify={notify} />}
 
-        <section className="panel">
+        <section className="panel" id="settings-openlp">
           <div className="panel-heading">
             <div>
               <h2>OpenLP database sync</h2>
@@ -1116,7 +1149,7 @@ export default function SettingsPage({
           {openLpSyncResult && <p className="hint">{openLpSyncResult}</p>}
         </section>
 
-        <section className="panel">
+        <section className="panel" id="settings-display">
           <div className="panel-heading">
             <div>
               <h2>Big Print PDF</h2>
@@ -1189,6 +1222,7 @@ export default function SettingsPage({
 
       {sslEnabled !== null && (
         <section
+          id="settings-security"
           className={`panel ssl-status-panel ${
             !sslEnabled ? "disabled" : sslStatus?.warnings.length ? "warning" : ""
           }`}
@@ -1275,7 +1309,7 @@ export default function SettingsPage({
         </section>
       )}
 
-      <section className="panel">
+      <section className="panel" id="settings-live">
         <div className="panel-heading">
           <div>
             <h2>Keyboard shortcuts</h2>
@@ -1434,7 +1468,7 @@ export default function SettingsPage({
         </p>
       </section>
 
-      <section className="panel">
+      <section className="panel" id="settings-bible">
         <div className="panel-heading">
           <div>
             <h2>Bible</h2>
@@ -1525,7 +1559,7 @@ export default function SettingsPage({
         )}
       </section>
 
-      <section className="panel">
+      <section className="panel" id="settings-library">
         <div className="panel-heading">
           <div>
             <h2>Song page IDs</h2>
@@ -1910,7 +1944,7 @@ export default function SettingsPage({
         </section>
       )}
 
-      <section className="panel">
+      <section className="panel" id="settings-fonts">
         <div className="panel-heading">
           <div>
             <h2>Fonts</h2>
@@ -2072,7 +2106,7 @@ export default function SettingsPage({
         </section>
       )}
 
-      <section className="panel">
+      <section className="panel" id="settings-system">
         <div className="panel-heading">
           <div>
             <h2>Git repositories</h2>

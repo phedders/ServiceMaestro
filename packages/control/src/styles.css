@@ -3979,6 +3979,16 @@ body.resizing-live-queue {
   text-decoration: none;
 }
 
+.settings-quick-links {
+  justify-content: flex-start;
+  max-width: none;
+  margin: -2px 0 2px;
+}
+
+.config-page [id^="settings-"] {
+  scroll-margin-top: 18px;
+}
+
 .help-section {
   scroll-margin-top: 18px;
 }

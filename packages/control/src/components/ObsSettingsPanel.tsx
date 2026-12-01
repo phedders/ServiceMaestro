@@ -253,7 +253,7 @@ export function ObsSettingsPanel({
 
   if (!form) {
     return (
-      <section className="panel obs-settings-panel">
+      <section className="panel obs-settings-panel" id="settings-obs">
         <p className="muted">Loading OBS settings…</p>
       </section>
     );
@@ -262,7 +262,7 @@ export function ObsSettingsPanel({
   const dirty = saved ? JSON.stringify(toInput(saved)) !== JSON.stringify(form) : true;
 
   return (
-    <section className="panel obs-settings-panel">
+    <section className="panel obs-settings-panel" id="settings-obs">
       <div className="panel-heading">
         <div>
           <h2>OBS Control</h2>
