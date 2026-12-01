@@ -44,6 +44,7 @@ import type {
   ObsPublicControl,
   ObsSettings,
   ObsSettingsInput,
+  ObsSourceOverride,
   ObsStatus,
   OpenLpApplyReport,
   OpenLpRemoteInfo,
@@ -524,7 +525,14 @@ export const api = {
   obsSources: () =>
     request<{ sources: string[]; status: ObsStatus }>("/api/obs/sources"),
   obsControls: () =>
-    request<{ controls: ObsPublicControl[] }>("/api/obs/controls"),
+    request<{ controls: ObsPublicControl[]; sourceOverride: ObsSourceOverride }>(
+      "/api/obs/controls",
+    ),
+  setObsSourceName: (sourceName: string) =>
+    request<{ sourceOverride: ObsSourceOverride }>("/api/obs/source-name", {
+      method: "PUT",
+      body: JSON.stringify({ sourceName }),
+    }),
   sendObsControl: (id: string) =>
     request<{ ok: true }>(`/api/obs/controls/${encodeURIComponent(id)}/send`, {
       method: "POST",

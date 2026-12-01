@@ -20,7 +20,7 @@ test("sends OBS page and custom commands with optional source override", () => {
     import { createHash } from "node:crypto";
     import { WebSocketServer } from "ws";
     const base = process.env.SM_MODULE_BASE;
-    const { saveObsSettings } = await import(base + "obs-settings.js");
+    const { saveObsSettings, saveObsSourceName } = await import(base + "obs-settings.js");
     const { saveIntegrationSettings } = await import(base + "integrations.js");
     saveIntegrationSettings({
       songSelect: "off",
@@ -151,6 +151,8 @@ test("sends OBS page and custom commands with optional source override", () => {
     await sendObsPage(1);
     await sendObsControl("space");
     await sendObsControl("version");
+    saveObsSourceName("browsersource2");
+    await sendObsPage(1);
     let disabledError = "";
     try {
       await sendObsControl("disabled");
@@ -208,7 +210,7 @@ test("sends OBS page and custom commands with optional source override", () => {
   assert.equal(result.status, 0, result.stderr);
   const data = JSON.parse(result.stdout);
 
-  assert.equal(data.requests.length, 8);
+  assert.equal(data.requests.length, 9);
   assert.deepEqual(data.sources, ["alpha", "SM Main", "Zulu"]);
   assert.equal(data.streamStatus.streaming, true);
   assert.deepEqual(data.disabledControls, []);
@@ -223,7 +225,7 @@ test("sends OBS page and custom commands with optional source override", () => {
   const vendorCalls = data.requests.filter(
     (request) => request.requestType === "CallVendorRequest",
   );
-  assert.equal(vendorCalls.length, 4);
+  assert.equal(vendorCalls.length, 5);
   assert.deepEqual(
     vendorCalls.slice(0, 2).map((request) => request.requestData.requestData),
     [
@@ -236,6 +238,7 @@ test("sends OBS page and custom commands with optional source override", () => {
     [
       { sourceName: "Presentation", key: "Right" },
       { sourceName: "Presentation", key: "space" },
+      { sourceName: "browsersource2", key: "Right" },
     ],
   );
   assert.equal(

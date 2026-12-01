@@ -52,6 +52,17 @@ export function getObsRuntimeSettings(): ObsSettingsInput {
   };
 }
 
+export function saveObsSourceName(sourceName: string): ObsSettings {
+  const current = getObsSettings();
+  const { hasPassword: _hasPassword, ...settings } = current;
+  return saveObsSettings({
+    ...settings,
+    sourceName: sourceName.trim(),
+    password: undefined,
+    clearPassword: false,
+  });
+}
+
 export function saveObsSettings(input: ObsSettingsInput): ObsSettings {
   const parsed = obsSettingsInputSchema.parse(input);
   const { password, clearPassword, ...stored } = parsed;

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type {
   ObsControlPlacement,
   ObsPublicControl,
+  ObsSourceOverride,
   ObsStatus,
 } from "@sm/shared";
 import { api, ApiError } from "../api";
@@ -12,20 +13,71 @@ function useObsControls(
 ) {
   const [controls, setControls] = useState<ObsPublicControl[]>([]);
   const [status, setStatus] = useState<ObsStatus | null>(null);
+  const [sourceOverride, setSourceOverride] = useState<ObsSourceOverride | null>(null);
+  const [sources, setSources] = useState<string[]>([]);
+  const [loadingSources, setLoadingSources] = useState(false);
+  const [savingSource, setSavingSource] = useState(false);
   const [sending, setSending] = useState<string | null>(null);
 
   useEffect(() => {
     api
       .obsControls()
-      .then((result) =>
+      .then((result) => {
         setControls(
           result.controls.filter(
             (control) => control.placement === placement || control.placement === "both",
           ),
-        ),
-      )
-      .catch(() => setControls([]));
+        );
+        setSourceOverride(result.sourceOverride);
+      })
+      .catch(() => {
+        setControls([]);
+        setSourceOverride(null);
+      });
   }, [placement]);
+
+  async function loadSources() {
+    if (placement !== "obs") return;
+    setLoadingSources(true);
+    try {
+      const result = await api.obsSources();
+      setSources(result.sources);
+    } catch (error) {
+      notify(
+        error instanceof ApiError
+          ? error.message
+          : "Could not read the OBS browser source list",
+        "error",
+      );
+      setSources([]);
+    } finally {
+      setLoadingSources(false);
+    }
+  }
+
+  useEffect(() => {
+    if (placement !== "obs" || !sourceOverride?.enabled) {
+      setSources([]);
+      return;
+    }
+    void loadSources();
+  }, [placement, sourceOverride?.enabled]);
+
+  async function setSourceName(sourceName: string) {
+    setSavingSource(true);
+    try {
+      const result = await api.setObsSourceName(sourceName);
+      setSourceOverride(result.sourceOverride);
+      notify(`OBS source set to ${result.sourceOverride.sourceName}`);
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not set the OBS source",
+        "error",
+      );
+    } finally {
+      setSavingSource(false);
+    }
+  }
 
   useEffect(() => {
     if (!controls.length) return;
@@ -70,7 +122,18 @@ function useObsControls(
     }
   }
 
-  return { controls, status, sending, send };
+  return {
+    controls,
+    status,
+    sourceOverride,
+    sources,
+    loadingSources,
+    savingSource,
+    sending,
+    send,
+    loadSources,
+    setSourceName,
+  };
 }
 
 function ObsControlButtons({
@@ -121,8 +184,25 @@ export function ObsControls({
   notify: (text: string, kind?: "info" | "error") => void;
   disabled?: boolean;
 }) {
-  const { controls, status, sending, send } = useObsControls("obs", notify);
-  if (!controls.length) return null;
+  const {
+    controls,
+    status,
+    sourceOverride,
+    sources,
+    loadingSources,
+    savingSource,
+    sending,
+    send,
+    loadSources,
+    setSourceName,
+  } = useObsControls("obs", notify);
+  if (!controls.length && !sourceOverride?.enabled) return null;
+  const sourceOptions = [
+    "current",
+    "interact",
+    ...sources.filter((source) => !["current", "interact"].includes(source.toLowerCase())),
+  ];
+  const selectedSource = sourceOverride?.sourceName ?? "current";
   return (
     <section className="panel wide-panel obs-controls-panel">
       <div className="panel-heading">
@@ -132,6 +212,37 @@ export function ObsControls({
         </div>
         {status?.streaming && <span className="badge live">Streaming</span>}
       </div>
+      {sourceOverride?.enabled && (
+        <div className="obs-live-source-row">
+          <label>
+            OBS source
+            <select
+              value={selectedSource}
+              onChange={(event) => void setSourceName(event.target.value)}
+              disabled={savingSource}
+              title="Browser source used by OpenLP page turns and OBS controls"
+            >
+              {sourceOptions.map((source) => (
+                <option key={source} value={source}>
+                  {source}
+                </option>
+              ))}
+              {!sourceOptions.some(
+                (source) => source.toLowerCase() === selectedSource.toLowerCase(),
+              ) && <option value={selectedSource}>{selectedSource} (not in current list)</option>}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="button ghost small"
+            onClick={() => void loadSources()}
+            disabled={loadingSources}
+            title="Read browser source names from OBS"
+          >
+            {loadingSources ? "Loading…" : "Refresh sources"}
+          </button>
+        </div>
+      )}
       <ObsControlButtons
         controls={controls}
         status={status}

@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { obsSettingsInputSchema } from "@sm/shared";
+import { obsSettingsInputSchema, obsSourceNameSchema } from "@sm/shared";
 import { requireAuth, requirePermission } from "../auth.js";
 import { getIntegrationSettings, isObsEnabled } from "../integrations.js";
 import { saveSharedSettingsToGit } from "../git-store.js";
@@ -12,7 +12,11 @@ import {
   sendObsControl,
   testObsConnection,
 } from "../obs-control.js";
-import { getObsSettings, saveObsSettings } from "../obs-settings.js";
+import {
+  getObsSettings,
+  saveObsSettings,
+  saveObsSourceName,
+} from "../obs-settings.js";
 
 async function requireObs(
   _request: FastifyRequest,
@@ -69,7 +73,7 @@ export async function obsRoutes(app: FastifyInstance): Promise<void> {
 
   app.get(
     "/api/obs/sources",
-    { preHandler: [requireAuth, requirePermission("settings"), requireObs] },
+    { preHandler: [requireAuth, requireObs] },
     async (_request, reply) => {
       try {
         return { sources: await listObsBrowserSources(), status: getObsStatus() };
@@ -89,9 +93,38 @@ export async function obsRoutes(app: FastifyInstance): Promise<void> {
     status: await refreshObsStatus(),
   }));
 
-  app.get("/api/obs/controls", { preHandler: [requireAuth, requireObs] }, async () => ({
-    controls: listObsPublicControls(),
-  }));
+  app.get("/api/obs/controls", { preHandler: [requireAuth, requireObs] }, async () => {
+    const settings = getObsSettings();
+    return {
+      controls: listObsPublicControls(),
+      sourceOverride: {
+        enabled: settings.sourceNameOverride,
+        sourceName: settings.sourceName,
+      },
+    };
+  });
+
+  app.put(
+    "/api/obs/source-name",
+    { preHandler: [requireAuth, requirePermission("live"), requireObs] },
+    async (request, reply) => {
+      const parsed = obsSourceNameSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "Invalid OBS source name" });
+      }
+      const settings = getObsSettings();
+      if (!settings.sourceNameOverride) {
+        return reply.code(400).send({ error: "Enable OBS source-name override first" });
+      }
+      const saved = saveObsSourceName(parsed.data.sourceName);
+      return {
+        sourceOverride: {
+          enabled: saved.sourceNameOverride,
+          sourceName: saved.sourceName,
+        },
+      };
+    },
+  );
 
   app.post(
     "/api/obs/controls/:id/send",

@@ -1567,6 +1567,11 @@ export interface ObsPublicControl {
   streamAction: ObsStreamAction | null;
 }
 
+export interface ObsSourceOverride {
+  enabled: boolean;
+  sourceName: string;
+}
+
 export interface GitSettings {
   autoSave: boolean;
   autoPush: boolean;
@@ -3610,6 +3615,10 @@ export const obsControlSchema = z.object({
   label: z.string().trim().min(1).max(120),
   command: obsCommandStanzaSchema,
   placement: z.enum(["obs", "transport", "both"]).default("obs"),
+});
+
+export const obsSourceNameSchema = z.object({
+  sourceName: z.string().trim().min(1).max(200),
 });
 
 export const obsSettingsInputSchema = z.object({

@@ -244,10 +244,13 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 In that mode <strong>Previous</strong> and <strong>Next</strong> are sent to the
                 OBS <code>obs-browser-hid</code> source as <code>Left</code> and <code>Right</code>{" "}
                 key presses instead of changing the live page queue. Enable OBS as a Local or
-                Shared external adapter, then configure the host, password, page instructions,
-                optional source-name override and extra command buttons under{" "}
-                <strong>Settings → OBS Control</strong>. Each extra button can appear in the OBS
-                controls panel, the Transport, or both, and can be reordered by dragging.
+                Shared external adapter, then configure the host, password, page instructions and
+                extra command buttons under <strong>Settings → OBS Control</strong>. Enable the
+                source-name override there to show the source selector with the{" "}
+                <strong>OBS controls</strong> on the Live page; it lists{" "}
+                <code>current</code>, <code>interact</code> and browser sources read from OBS.
+                Each extra button can appear in the OBS controls panel, the Transport, or both,
+                and can be reordered by dragging.
               </li>
               <li>
                 <strong>Next ½</strong> scrolls fullscreen and lower-third outputs up by half a page
