@@ -3004,6 +3004,16 @@ body.resizing-live-queue {
   gap: 16px;
 }
 
+.read-only-fieldset.panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+
+.read-only-fieldset.panel.live-transport-panel {
+  padding: 14px 16px;
+}
+
 .read-only-fieldset.is-read-only {
   opacity: 0.84;
 }
