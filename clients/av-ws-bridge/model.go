@@ -37,8 +37,8 @@ type MidiEvent struct {
 	Type      string   `json:"type"`
 	Channel   int      `json:"channel,omitempty"`
 	Status    int      `json:"status"`
-	Number    int      `json:"number,omitempty"`
-	Value     int      `json:"value,omitempty"`
+	Number    *int     `json:"number,omitempty"`
+	Value     *int     `json:"value,omitempty"`
 	Data      []int    `json:"data,omitempty"`
 	Raw       []int    `json:"raw,omitempty"`
 	Chord     []string `json:"chord,omitempty"`
@@ -147,13 +147,11 @@ func formatMidiEvent(event MidiEvent) string {
 	if event.Channel != 0 {
 		parts = append(parts, fmt.Sprintf("ch=%d", event.Channel))
 	}
-	if event.Number != 0 || event.Type == "noteOn" || event.Type == "noteOff" {
-		parts = append(parts, fmt.Sprintf("number=%d", event.Number))
+	if event.Number != nil {
+		parts = append(parts, fmt.Sprintf("number=%d", *event.Number))
 	}
-	if event.Value != 0 || event.Type == "noteOn" || event.Type == "noteOff" ||
-		event.Type == "controlChange" || event.Type == "pitchBend" ||
-		event.Type == "channelPressure" || event.Type == "polyAftertouch" {
-		parts = append(parts, fmt.Sprintf("value=%d", event.Value))
+	if event.Value != nil {
+		parts = append(parts, fmt.Sprintf("value=%d", *event.Value))
 	}
 	if event.ChordName != "" {
 		parts = append(parts, "chord="+event.ChordName)

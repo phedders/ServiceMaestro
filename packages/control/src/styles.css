@@ -8422,6 +8422,22 @@ body.resizing-live-queue {
   gap: 6px;
 }
 
+.midi-match-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.midi-match-field select {
+  flex: 0 0 auto;
+}
+
+.midi-match-field input {
+  flex: 1;
+  min-width: 0;
+}
+
 .mqtt-control-grid .span-2 {
   grid-column: span 2;
 }

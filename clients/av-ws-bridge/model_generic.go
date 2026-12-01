@@ -67,7 +67,11 @@ func rawInts(data []byte) []int {
 	return raw
 }
 
-func (m *GenericModel) emit(kind string, status, channel, number, value int, data []byte) {
+func intPointer(value int) *int {
+	return &value
+}
+
+func (m *GenericModel) emit(kind string, status, channel int, number, value *int, data []byte) {
 	m.record(MidiEvent{
 		Type:      kind,
 		Channel:   channel,
@@ -87,7 +91,10 @@ func chordButton(event MidiEvent) (press, release bool, key, label string) {
 	case "noteOff":
 		release = true
 	case "controlChange":
-		switch event.Value {
+		if event.Value == nil {
+			return false, false, "", ""
+		}
+		switch *event.Value {
 		case 127:
 			press = true
 		case 0:
@@ -98,12 +105,15 @@ func chordButton(event MidiEvent) (press, release bool, key, label string) {
 	default:
 		return false, false, "", ""
 	}
+	if event.Number == nil {
+		return false, false, "", ""
+	}
 	if event.Type == "noteOn" || event.Type == "noteOff" {
-		key = fmt.Sprintf("note:%d:%d", event.Channel, event.Number)
-		label = fmt.Sprintf("Note %d (ch %d)", event.Number, event.Channel)
+		key = fmt.Sprintf("note:%d:%d", event.Channel, *event.Number)
+		label = fmt.Sprintf("Note %d (ch %d)", *event.Number, event.Channel)
 	} else {
-		key = fmt.Sprintf("cc:%d:%d", event.Channel, event.Number)
-		label = fmt.Sprintf("CC %d (ch %d)", event.Number, event.Channel)
+		key = fmt.Sprintf("cc:%d:%d", event.Channel, *event.Number)
+		label = fmt.Sprintf("CC %d (ch %d)", *event.Number, event.Channel)
 	}
 	return press, release, key, label
 }
@@ -178,7 +188,7 @@ func (m *GenericModel) ParseMIDI(data []byte) bool {
 			}
 			message := m.pending[:end+1]
 			copy := append([]byte(nil), message...)
-			m.emit("sysex", int(status), 0, 0, 0, copy)
+			m.emit("sysex", int(status), 0, nil, nil, copy)
 			m.pending = m.pending[end+1:]
 			m.running = 0
 			continue
@@ -197,20 +207,20 @@ func (m *GenericModel) ParseMIDI(data []byte) bool {
 			if kind == "" {
 				kind = "other"
 			}
-			m.emit(kind, int(status), 0, 0, 0, append([]byte(nil), message...))
+			m.emit(kind, int(status), 0, nil, nil, append([]byte(nil), message...))
 			m.pending = m.pending[1:]
 			continue
 		}
 
 		if hasStatus && status == 0xf7 {
-			m.emit("sysexEnd", int(status), 0, 0, 0, append([]byte(nil), m.pending[:1]...))
+			m.emit("sysexEnd", int(status), 0, nil, nil, append([]byte(nil), m.pending[:1]...))
 			m.pending = m.pending[1:]
 			m.running = 0
 			continue
 		}
 
 		if hasStatus && status == 0xf6 {
-			m.emit("tuneRequest", int(status), 0, 0, 0, append([]byte(nil), m.pending[:1]...))
+			m.emit("tuneRequest", int(status), 0, nil, nil, append([]byte(nil), m.pending[:1]...))
 			m.pending = m.pending[1:]
 			m.running = 0
 			continue
@@ -252,55 +262,55 @@ func (m *GenericModel) ParseMIDI(data []byte) bool {
 		}
 		kind := "other"
 		channel := 0
-		number := 0
-		value := 0
+		var number *int
+		var value *int
 		switch status & 0xf0 {
 		case 0x80:
 			kind = "noteOff"
 			channel = int(status&0x0f) + 1
-			number = int(dataOnly[0])
-			value = int(dataOnly[1])
+			number = intPointer(int(dataOnly[0]))
+			value = intPointer(int(dataOnly[1]))
 		case 0x90:
 			kind = "noteOn"
 			channel = int(status&0x0f) + 1
-			number = int(dataOnly[0])
-			value = int(dataOnly[1])
-			if value == 0 {
+			number = intPointer(int(dataOnly[0]))
+			value = intPointer(int(dataOnly[1]))
+			if *value == 0 {
 				kind = "noteOff"
 			}
 		case 0xa0:
 			kind = "polyAftertouch"
 			channel = int(status&0x0f) + 1
-			number = int(dataOnly[0])
-			value = int(dataOnly[1])
+			number = intPointer(int(dataOnly[0]))
+			value = intPointer(int(dataOnly[1]))
 		case 0xb0:
 			kind = "controlChange"
 			channel = int(status&0x0f) + 1
-			number = int(dataOnly[0])
-			value = int(dataOnly[1])
+			number = intPointer(int(dataOnly[0]))
+			value = intPointer(int(dataOnly[1]))
 		case 0xc0:
 			kind = "programChange"
 			channel = int(status&0x0f) + 1
-			number = int(dataOnly[0])
+			number = intPointer(int(dataOnly[0]))
 		case 0xd0:
 			kind = "channelPressure"
 			channel = int(status&0x0f) + 1
-			value = int(dataOnly[0])
+			value = intPointer(int(dataOnly[0]))
 		case 0xe0:
 			kind = "pitchBend"
 			channel = int(status&0x0f) + 1
-			value = int(dataOnly[0]) | (int(dataOnly[1]) << 7)
+			value = intPointer(int(dataOnly[0]) | (int(dataOnly[1]) << 7))
 		case 0xf0:
 			switch status {
 			case 0xf1:
 				kind = "mtcQuarterFrame"
-				value = int(dataOnly[0])
+				value = intPointer(int(dataOnly[0]))
 			case 0xf2:
 				kind = "songPosition"
-				value = int(dataOnly[0]) | (int(dataOnly[1]) << 7)
+				value = intPointer(int(dataOnly[0]) | (int(dataOnly[1]) << 7))
 			case 0xf3:
 				kind = "songSelect"
-				value = int(dataOnly[0])
+				value = intPointer(int(dataOnly[0]))
 			default:
 				kind = "other"
 			}

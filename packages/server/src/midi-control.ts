@@ -4,6 +4,7 @@ import type {
   MidiDeviceInfo,
   MidiEvent,
   MidiMapping,
+  MidiMatchValue,
   MidiStatus,
 } from "@sm/shared";
 import { COOKIE_NAME } from "./config.js";
@@ -175,12 +176,21 @@ export function normalizeMidiEvent(raw: unknown): MidiEvent | null {
   };
 }
 
+function matchesMidiMatchValue(
+  expected: MidiMatchValue | undefined,
+  actual: number | undefined,
+): boolean {
+  if (expected === null || expected === undefined) return true;
+  if (expected === "none") return actual === undefined;
+  return expected === actual;
+}
+
 export function matchesMidiMapping(mapping: MidiMapping, event: MidiEvent): boolean {
   if (!mapping.enabled) return false;
   if (mapping.eventType !== "any" && mapping.eventType !== event.type) return false;
-  if (mapping.channel !== null && mapping.channel !== event.channel) return false;
-  if (mapping.number !== null && mapping.number !== event.number) return false;
-  if (mapping.value !== null && mapping.value !== event.value) return false;
+  if (!matchesMidiMatchValue(mapping.channel, event.channel)) return false;
+  if (!matchesMidiMatchValue(mapping.number, event.number)) return false;
+  if (!matchesMidiMatchValue(mapping.value, event.value)) return false;
   if (mapping.chordName && mapping.chordName !== event.chordName) return false;
   return true;
 }

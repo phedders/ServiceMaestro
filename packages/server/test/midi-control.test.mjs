@@ -84,6 +84,7 @@ test("discovers a bridge controller and receives MIDI and chord events", () => {
             { type: "noteOn", channel: 1, number: 36, value: 127, status: 144, raw: [144, 36, 127] },
             { type: "noteOn", channel: 1, number: 38, value: 127, status: 144, raw: [144, 38, 127] },
             { type: "noteOff", channel: 1, number: 36, value: 0, status: 128, raw: [128, 36, 0] },
+            { type: "programChange", channel: 1, number: 0, status: 192, raw: [192, 0] },
             { type: "chord", chord: ["note:1:36", "note:1:38"], chordName: "Note 36 (ch 1) + Note 38 (ch 1)" },
           ],
         }));
@@ -140,6 +141,20 @@ test("discovers a bridge controller and receives MIDI and chord events", () => {
       bodyTemplate: '{"type":"next"}',
     };
     const chordEvent = status.events.find((event) => event.type === "chord");
+    const programEvent = status.events.find((event) => event.type === "programChange");
+    const programMapping = {
+      ...mapping,
+      eventType: "programChange",
+      chordName: null,
+      number: 0,
+      value: null,
+    };
+    const programMatchesZero = matchesMidiMapping(programMapping, programEvent);
+    const programMatchesAny = matchesMidiMapping({ ...programMapping, number: null }, programEvent);
+    const programRejectsOne = matchesMidiMapping({ ...programMapping, number: 1 }, programEvent);
+    const programMatchesNoValue = matchesMidiMapping({ ...programMapping, value: "none" }, programEvent);
+    const programRejectsNoNumber = matchesMidiMapping({ ...programMapping, number: "none" }, programEvent);
+    const programRejectsValueZero = matchesMidiMapping({ ...programMapping, value: 0 }, programEvent);
     await new Promise((resolve) => setTimeout(resolve, 100));
     const matched = matchesMidiMapping(mapping, chordEvent);
     const unmatched = matchesMidiMapping({ ...mapping, chordName: "other" }, chordEvent);
@@ -158,6 +173,14 @@ test("discovers a bridge controller and receives MIDI and chord events", () => {
       status,
       matched,
       unmatched,
+      programNumber: programEvent?.number,
+      programHasValue: programEvent?.value !== undefined,
+      programMatchesZero,
+      programMatchesAny,
+      programRejectsOne,
+      programMatchesNoValue,
+      programRejectsNoNumber,
+      programRejectsValueZero,
       allowedLive,
       blockedMidi,
       blockedTraversal,
@@ -187,12 +210,21 @@ test("discovers a bridge controller and receives MIDI and chord events", () => {
   assert.equal(data.connected.connected, true);
   assert.equal(data.connected.deviceConnected, true);
   assert.equal(data.status.connected, true);
-  assert.equal(data.status.events.length, 4);
+  assert.equal(data.status.events.length, 5);
   assert.equal(data.status.events[0].type, "noteOn");
-  assert.equal(data.status.events[3].type, "chord");
-  assert.equal(data.status.events[3].chordName, "Note 36 (ch 1) + Note 38 (ch 1)");
+  assert.equal(data.status.events[3].type, "programChange");
+  assert.equal(data.status.events[4].type, "chord");
+  assert.equal(data.status.events[4].chordName, "Note 36 (ch 1) + Note 38 (ch 1)");
   assert.equal(data.matched, true);
   assert.equal(data.unmatched, false);
+  assert.equal(data.programNumber, 0);
+  assert.equal(data.programHasValue, false);
+  assert.equal(data.programMatchesZero, true);
+  assert.equal(data.programMatchesAny, true);
+  assert.equal(data.programRejectsOne, false);
+  assert.equal(data.programMatchesNoValue, true);
+  assert.equal(data.programRejectsNoNumber, false);
+  assert.equal(data.programRejectsValueZero, false);
   assert.equal(data.allowedLive, true);
   assert.equal(data.blockedMidi, false);
   assert.equal(data.blockedTraversal, false);

@@ -14,9 +14,11 @@ import {
   type MidiDeviceInfo,
   type MidiEvent,
   type MidiMapping,
+  type MidiMatchValue,
 } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
+import { MidiMatchField } from "../components/MidiMatchField";
 import { SaveButton } from "../components/SaveButton";
 import { changeList } from "../form-changes";
 
@@ -61,24 +63,21 @@ function newMapping(event?: MidiEvent): MidiMapping {
   };
 }
 
-function optionalNumber(value: string): number | null {
-  if (!value.trim()) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? Math.trunc(parsed) : null;
-}
-
 function eventSummary(event: {
   type: string;
-  channel?: number;
-  number?: number;
-  value?: number;
+  channel?: MidiMatchValue;
+  number?: MidiMatchValue;
+  value?: MidiMatchValue;
   chordName?: string;
 }): string {
   if (event.type === "chord") return event.chordName ?? "Chord";
   const parts: string[] = [event.type];
-  if (event.channel) parts.push(`ch ${event.channel}`);
-  if (event.number !== undefined) parts.push(`#${event.number}`);
-  if (event.value !== undefined) parts.push(`value ${event.value}`);
+  if (typeof event.channel === "number") parts.push(`ch ${event.channel}`);
+  else if (event.channel === "none") parts.push("ch none");
+  if (typeof event.number === "number") parts.push(`#${event.number}`);
+  else if (event.number === "none") parts.push("#none");
+  if (typeof event.value === "number") parts.push(`value ${event.value}`);
+  else if (event.value === "none") parts.push("value none");
   return parts.join(" · ");
 }
 
@@ -246,8 +245,9 @@ function GenericDeviceEditor({
         <div>
           <h4>API mappings</h4>
           <p className="muted">
-            Blank channel, number or value matches any value. Chord mappings can match the ordered
-            chord name.
+            Each channel, number and value can match <strong>Any</strong>,{" "}
+            <strong>No value</strong> (the event must not include that field), or an exact number.
+            0 is a real MIDI value. Chord mappings can match the ordered chord name.
           </p>
         </div>
         <button
@@ -270,9 +270,9 @@ function GenericDeviceEditor({
                   <span className="muted">
                     {eventSummary({
                       type: mapping.eventType,
-                      channel: mapping.channel ?? undefined,
-                      number: mapping.number ?? undefined,
-                      value: mapping.value ?? undefined,
+                      channel: mapping.channel,
+                      number: mapping.number,
+                      value: mapping.value,
                       chordName: mapping.chordName ?? undefined,
                     })}
                   </span>
@@ -326,45 +326,27 @@ function GenericDeviceEditor({
                     ))}
                   </select>
                 </label>
-                <label>
-                  Channel
-                  <input
-                    type="number"
-                    min={1}
-                    max={16}
-                    value={mapping.channel ?? ""}
-                    placeholder="Any"
-                    onChange={(event) =>
-                      updateMapping(mapping.id, { channel: optionalNumber(event.target.value) })
-                    }
-                  />
-                </label>
-                <label>
-                  Number
-                  <input
-                    type="number"
-                    min={0}
-                    max={16383}
-                    value={mapping.number ?? ""}
-                    placeholder="Any"
-                    onChange={(event) =>
-                      updateMapping(mapping.id, { number: optionalNumber(event.target.value) })
-                    }
-                  />
-                </label>
-                <label>
-                  Value
-                  <input
-                    type="number"
-                    min={0}
-                    max={16383}
-                    value={mapping.value ?? ""}
-                    placeholder="Any"
-                    onChange={(event) =>
-                      updateMapping(mapping.id, { value: optionalNumber(event.target.value) })
-                    }
-                  />
-                </label>
+                <MidiMatchField
+                  label="Channel"
+                  min={1}
+                  max={16}
+                  value={mapping.channel}
+                  onChange={(channel) => updateMapping(mapping.id, { channel })}
+                />
+                <MidiMatchField
+                  label="Number"
+                  min={0}
+                  max={16383}
+                  value={mapping.number}
+                  onChange={(number) => updateMapping(mapping.id, { number })}
+                />
+                <MidiMatchField
+                  label="Value"
+                  min={0}
+                  max={16383}
+                  value={mapping.value}
+                  onChange={(value) => updateMapping(mapping.id, { value })}
+                />
                 <label>
                   Chord name
                   <input

@@ -1803,14 +1803,20 @@ export interface MidiDeviceInfo {
   state?: Record<string, unknown>;
 }
 
+/**
+ * Exact MIDI value, "none" to require the field to be absent, or null to match any.
+ * A numeric 0 is a real MIDI value and is distinct from an absent field.
+ */
+export type MidiMatchValue = number | "none" | null;
+
 export interface MidiMapping {
   id: string;
   enabled: boolean;
   label: string;
   eventType: "any" | MidiEventType;
-  channel: number | null;
-  number: number | null;
-  value: number | null;
+  channel: MidiMatchValue;
+  number: MidiMatchValue;
+  value: MidiMatchValue;
   chordName: string | null;
   method: MqttHttpMethod;
   path: string;
@@ -3835,14 +3841,23 @@ export const obsSourceNameSchema = z.object({
   sourceName: z.string().trim().min(1).max(200),
 });
 
+const midiChannelMatchSchema = z
+  .union([z.number().int().min(1).max(16), z.literal("none")])
+  .nullable()
+  .default(null);
+const midiValueMatchSchema = z
+  .union([z.number().int().min(0).max(16383), z.literal("none")])
+  .nullable()
+  .default(null);
+
 export const midiMappingSchema = z.object({
   id: z.string().trim().min(1).max(100),
   enabled: z.boolean().default(true),
   label: z.string().trim().min(1).max(200),
   eventType: z.enum(MIDI_MAPPING_EVENT_TYPES).default("any"),
-  channel: z.number().int().min(1).max(16).nullable().default(null),
-  number: z.number().int().min(0).max(16383).nullable().default(null),
-  value: z.number().int().min(0).max(16383).nullable().default(null),
+  channel: midiChannelMatchSchema,
+  number: midiValueMatchSchema,
+  value: midiValueMatchSchema,
   chordName: z.string().trim().max(300).nullable().default(null),
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("POST"),
   path: z

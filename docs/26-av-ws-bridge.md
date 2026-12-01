@@ -446,12 +446,13 @@ Device types:
 - `generic` — no fixed Live controls. The settings panel shows received MIDI events and chord events;
   use **Map** or **Add mapping** to send a matching event to a Service Maestro API endpoint.
 
-Generic mappings match event type, optional channel, number, value and chord name. Blank fields
-match any value. The target method, API path and JSON body are editable and support placeholders
-such as `{{event}}`, `{{type}}`, `{{channel}}`, `{{number}}`, `{{value}}`, `{{chord}}`,
-`{{chordName}}` and `{{raw}}`. Mappings use an internal admin session and cannot target
-authentication, user, integration, MQTT, MIDI, security, activity, Git, settings or transfer
-endpoints.
+Generic mappings match event type, channel, number, value and chord name. Each numeric field can
+match **Any**, **No value** (the event must not include that field) or an exact number; `0` is a
+real MIDI value and is distinct from an absent field. The target method, API path and JSON body are
+editable and support placeholders such as `{{event}}`, `{{type}}`, `{{channel}}`, `{{number}}`,
+`{{value}}`, `{{chord}}`, `{{chordName}}` and `{{raw}}`. Mappings use an internal admin session and
+cannot target authentication, user, integration, MQTT, MIDI, security, activity, Git, settings or
+transfer endpoints.
 
 The AV Bridge adapter supports Off, Local and Shared modes. Connections, devices, X32 slider
 configuration and mappings follow shared settings; bridge tokens stay local.
@@ -481,10 +482,11 @@ The standalone **MIDI controller** adapter remains available for a single generi
 Bridge adapter can also manage generic devices and their event mappings directly.
 
 The page shows the latest MIDI events, including chords with their ordered names. Use **Map** on an
-event to create an API mapping. A mapping matches event type, optional channel, number and value,
-and optional chord name; blank fields match any value. The target method, API path and JSON body
-are editable and support placeholders such as `{{event}}`, `{{type}}`, `{{channel}}`,
-`{{number}}`, `{{value}}`, `{{chord}}`, `{{chordName}}` and `{{raw}}`.
+event to create an API mapping. A mapping matches event type, channel, number, value and optional
+chord name. Each numeric field can match **Any**, **No value** (the event must not include that
+field) or an exact number; `0` is a real MIDI value and is distinct from an absent field. The target
+method, API path and JSON body are editable and support placeholders such as `{{event}}`,
+`{{type}}`, `{{channel}}`, `{{number}}`, `{{value}}`, `{{chord}}`, `{{chordName}}` and `{{raw}}`.
 
 Mappings use an internal admin session and cannot target authentication, user, integration, MQTT,
 MIDI, security, activity, Git, settings or transfer endpoints.

@@ -13,16 +13,23 @@ func TestGenericForwardsMidiEvents(t *testing.T) {
 	if len(events) != 4 {
 		t.Fatalf("events = %d: %+v", len(events), events)
 	}
-	if events[0].Type != "noteOn" || events[0].Channel != 1 || events[0].Number != 36 || events[0].Value != 127 {
+	if events[0].Type != "noteOn" || events[0].Channel != 1 ||
+		events[0].Number == nil || *events[0].Number != 36 ||
+		events[0].Value == nil || *events[0].Value != 127 {
 		t.Fatalf("unexpected note event: %+v", events[0])
 	}
-	if events[1].Type != "controlChange" || events[1].Number != 20 || events[1].Value != 64 {
+	if events[1].Type != "controlChange" ||
+		events[1].Number == nil || *events[1].Number != 20 ||
+		events[1].Value == nil || *events[1].Value != 64 {
 		t.Fatalf("unexpected CC event: %+v", events[1])
 	}
-	if events[2].Type != "programChange" || events[2].Number != 5 {
+	if events[2].Type != "programChange" || events[2].Number == nil || *events[2].Number != 5 {
 		t.Fatalf("unexpected program event: %+v", events[2])
 	}
-	if events[3].Type != "pitchBend" || events[3].Value != 8192 {
+	if events[2].Value != nil {
+		t.Fatalf("program change should not have a value: %+v", events[2])
+	}
+	if events[3].Type != "pitchBend" || events[3].Value == nil || *events[3].Value != 8192 {
 		t.Fatalf("unexpected pitch event: %+v", events[3])
 	}
 	if len(model.TakeMidiEvents()) != 0 {
@@ -125,4 +132,19 @@ func TestChocolateAliasUsesGenericModel(t *testing.T) {
 		}
 	}
 	t.Fatal("generic model is not registered")
+}
+
+func TestGenericPreservesZeroProgramChange(t *testing.T) {
+	model := &GenericModel{}
+	model.ParseMIDI([]byte{0xc0, 0x00})
+	events := model.TakeMidiEvents()
+	if len(events) != 1 {
+		t.Fatalf("events = %+v", events)
+	}
+	if events[0].Type != "programChange" || events[0].Number == nil || *events[0].Number != 0 {
+		t.Fatalf("program change zero = %+v", events[0])
+	}
+	if events[0].Value != nil {
+		t.Fatalf("program change should not have a value: %+v", events[0])
+	}
 }
