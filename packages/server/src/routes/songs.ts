@@ -207,10 +207,12 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
     const query = params.q?.trim();
     const requestedLimit = Number(params.limit);
     const requestedOffset = Number(params.offset);
+    // No limit parameter means "show the whole library". Callers that need
+    // paging (for example the musicians list) still pass an explicit limit.
     const limit =
       Number.isInteger(requestedLimit) && requestedLimit > 0
         ? Math.min(2000, requestedLimit)
-        : 500;
+        : -1;
     const offset =
       Number.isInteger(requestedOffset) && requestedOffset > 0 ? requestedOffset : 0;
     const rows = query

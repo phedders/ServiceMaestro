@@ -38,6 +38,13 @@ test("song lists support limit and offset pagination", () => {
     db.prepare(
       "INSERT INTO songs (id, title, lyrics, archived_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
     ).run("song-archived", "Archived", "Old lyrics", now, now, now);
+    const bulk = db.prepare(
+      "INSERT INTO songs (id, title, lyrics, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+    );
+    for (let index = 0; index < 505; index += 1) {
+      const suffix = String(index).padStart(3, "0");
+      bulk.run("song-bulk-" + suffix, "Bulk " + suffix, "Bulk lyrics", now, now);
+    }
 
     const app = Fastify();
     await app.register(songRoutes);
@@ -53,7 +60,7 @@ test("song lists support limit and offset pagination", () => {
       all: (await get("/api/songs")).map((song) => song.id),
       firstPage: (await get("/api/songs?limit=2&offset=0")).map((song) => song.id),
       secondPage: (await get("/api/songs?limit=2&offset=2")).map((song) => song.id),
-      beyondEnd: (await get("/api/songs?limit=2&offset=10")).map((song) => song.id),
+      beyondEnd: (await get("/api/songs?limit=2&offset=10000")).map((song) => song.id),
     }));
   `;
 
@@ -71,8 +78,11 @@ test("song lists support limit and offset pagination", () => {
   assert.equal(result.status, 0, result.stderr);
   const data = JSON.parse(result.stdout);
 
-  assert.deepEqual(data.all, ["song-a", "song-b", "song-c"]);
+  assert.equal(data.all.length, 508);
+  assert.deepEqual(data.all.slice(0, 2), ["song-a", "song-b"]);
+  assert.ok(data.all.includes("song-c"));
+  assert.ok(data.all.includes("song-bulk-504"));
   assert.deepEqual(data.firstPage, ["song-a", "song-b"]);
-  assert.deepEqual(data.secondPage, ["song-c"]);
+  assert.deepEqual(data.secondPage, ["song-bulk-000", "song-bulk-001"]);
   assert.deepEqual(data.beyondEnd, []);
 });
