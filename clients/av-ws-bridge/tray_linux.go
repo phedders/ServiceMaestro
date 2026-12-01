@@ -60,10 +60,17 @@ func healthURL(listen string) string {
 	return "http://" + address + "/health"
 }
 
-func firmwarePageURL(listen, token string) string {
+func firmwarePageURL(listen, token, deviceID string) string {
 	target := strings.TrimSuffix(healthURL(listen), "/health") + "/firmware"
+	query := url.Values{}
+	if deviceID != "" {
+		query.Set("device", deviceID)
+	}
 	if token != "" {
-		target += "?token=" + url.QueryEscape(token)
+		query.Set("token", token)
+	}
+	if encoded := query.Encode(); encoded != "" {
+		target += "?" + encoded
 	}
 	return target
 }
@@ -119,7 +126,7 @@ func pickFirmwareFile() (string, error) {
 func promptFirmware(bridge *Bridge, listen, token string) {
 	path, err := pickFirmwareFile()
 	if errors.Is(err, errNoFilePicker) {
-		if err := openURL(firmwarePageURL(listen, token)); err != nil {
+		if err := openURL(firmwarePageURL(listen, token, bridge.id)); err != nil {
 			log.Printf("open firmware page: %v", err)
 		}
 		return
@@ -130,73 +137,99 @@ func promptFirmware(bridge *Bridge, listen, token string) {
 	}
 	go func() {
 		if err := bridge.sendFirmwareFile(path); err != nil {
-			log.Printf("firmware update failed: %v", err)
+			log.Printf("firmware update for %s failed: %v", bridge.id, err)
 			return
 		}
-		log.Printf("firmware update sent from %s", path)
+		log.Printf("firmware update sent to %s from %s", bridge.id, path)
 	}()
 }
 
-func statusMenu(bridge *Bridge, model Model, channel int, baud int, listen string, token string, refresh func()) *systray.Menu {
-	menu := systray.NewMenu()
-	menu.Add("AV-WS-Bridge", func() {}).SetDisabled(true)
-	menu.Add("Model: "+model.Description(), func() {}).SetDisabled(true)
-	menu.Add("MIDI: "+bridge.transportDescription(), func() {}).SetDisabled(true)
-	menu.Add(fmt.Sprintf("Channel: %d", channel), func() {}).SetDisabled(true)
-	menu.AddSeparator()
+func firmwareLabel(bridge *Bridge) string {
+	firmware := bridge.firmwareStatus()
+	if firmware.Active {
+		percent := 0
+		if firmware.TotalBytes > 0 {
+			percent = firmware.SentBytes * 100 / firmware.TotalBytes
+		}
+		return fmt.Sprintf("Update firmware… (sending %d%%)", percent)
+	}
+	if firmware.Error != "" {
+		return "Update firmware… (last update failed)"
+	}
+	return "Update firmware…"
+}
 
-	devices := systray.NewMenu()
-	devices.Add("Current: "+bridge.transportDescription(), func() {}).SetDisabled(true)
-	devices.AddSeparator()
-	for _, device := range discoverDevices() {
+func midiDeviceMenu(bridge *Bridge, baud int, refresh func(), available []MidiDevice) *systray.Menu {
+	menu := systray.NewMenu()
+	menu.Add("Current: "+bridge.transportDescription(), func() {}).SetDisabled(true)
+	menu.AddSeparator()
+	for _, device := range available {
 		spec := device.Spec
-		item := devices.Add(device.Label, func() {
+		item := menu.Add(device.Label, func() {
 			if err := bridge.connectTransport(spec, baud); err != nil {
-				log.Printf("connect MIDI device %s: %v", spec, err)
+				log.Printf("connect MIDI device %s for %s: %v", spec, bridge.id, err)
 				return
 			}
-			log.Printf("connected MIDI device %s", spec)
+			log.Printf("connected MIDI device %s to %s", spec, bridge.id)
 			refresh()
 		})
 		if spec == bridge.transportDescription() {
 			item.SetChecked(true)
 		}
 	}
-	devices.AddSeparator()
-	devices.Add("Rescan devices", func() {
-		refresh()
-	})
-	menu.AddSubmenu("Connected devices", devices)
+	menu.AddSeparator()
+	menu.Add("Rescan devices", refresh)
+	return menu
+}
 
-	services := systray.NewMenu()
-	addresses := bridge.clientAddresses()
-	services.Add(fmt.Sprintf("WebSocket clients: %d", len(addresses)), func() {}).SetDisabled(true)
-	if len(addresses) == 0 {
-		services.Add("No control connections", func() {}).SetDisabled(true)
-	} else {
-		for _, address := range addresses {
-			services.Add(address, func() {}).SetDisabled(true)
-		}
-	}
-	services.AddSeparator()
-	services.Add("Health: "+healthURL(listen), func() {}).SetDisabled(true)
-	menu.AddSubmenu("Connected services", services)
-
-	firmware := bridge.firmwareStatus()
-	firmwareLabel := "Update firmware…"
-	if firmware.Active {
-		percent := 0
-		if firmware.TotalBytes > 0 {
-			percent = firmware.SentBytes * 100 / firmware.TotalBytes
-		}
-		firmwareLabel = fmt.Sprintf("Firmware: sending %d%%", percent)
-	} else if firmware.Error != "" {
-		firmwareLabel = "Update firmware… (last update failed)"
-	}
-	menu.Add(firmwareLabel, func() {
+func deviceMenu(bridge *Bridge, baud int, listen string, token string, refresh func(), available []MidiDevice) *systray.Menu {
+	menu := systray.NewMenu()
+	menu.Add("Model: "+bridge.model.Description(), func() {}).SetDisabled(true)
+	menu.Add("MIDI: "+bridge.transportDescription(), func() {}).SetDisabled(true)
+	menu.Add(fmt.Sprintf("Channel: %d", bridge.channel), func() {}).SetDisabled(true)
+	menu.Add("WebSocket: /ws/"+bridge.id, func() {}).SetDisabled(true)
+	menu.Add(fmt.Sprintf("Clients: %d", bridge.clientCount()), func() {}).SetDisabled(true)
+	menu.AddSubmenu("MIDI device", midiDeviceMenu(bridge, baud, refresh, available))
+	menu.AddSeparator()
+	menu.Add(firmwareLabel(bridge), func() {
 		go promptFirmware(bridge, listen, token)
 	})
+	return menu
+}
 
+func servicesMenu(hub *Hub) *systray.Menu {
+	menu := systray.NewMenu()
+	for _, bridge := range hub.all() {
+		device := systray.NewMenu()
+		addresses := bridge.clientAddresses()
+		device.Add(fmt.Sprintf("Clients: %d", len(addresses)), func() {}).SetDisabled(true)
+		if len(addresses) == 0 {
+			device.Add("No control connections", func() {}).SetDisabled(true)
+		}
+		for _, address := range addresses {
+			device.Add(address, func() {}).SetDisabled(true)
+		}
+		menu.AddSubmenu(bridge.id, device)
+	}
+	return menu
+}
+
+func statusMenu(hub *Hub, baud int, listen string, token string, refresh func()) *systray.Menu {
+	menu := systray.NewMenu()
+	menu.Add("AV-WS-Bridge", func() {}).SetDisabled(true)
+	menu.Add(fmt.Sprintf("Devices: %d", len(hub.all())), func() {}).SetDisabled(true)
+	menu.Add("Default: "+hub.defaultID, func() {}).SetDisabled(true)
+	menu.AddSeparator()
+
+	available := discoverDevices()
+	for _, bridge := range hub.all() {
+		label := bridge.id + " — " + bridge.model.Description()
+		menu.AddSubmenu(label, deviceMenu(bridge, baud, listen, token, refresh, available))
+	}
+
+	menu.AddSeparator()
+	menu.AddSubmenu("Connected services", servicesMenu(hub))
+	menu.Add("Health: "+healthURL(listen), func() {}).SetDisabled(true)
 	menu.AddSeparator()
 	menu.Add("Quit AV-WS-Bridge", func() {
 		os.Exit(0)
@@ -204,16 +237,16 @@ func statusMenu(bridge *Bridge, model Model, channel int, baud int, listen strin
 	return menu
 }
 
-func startTray(bridge *Bridge, model Model, channel int, baud int, listen string, token string) {
+func startTray(hub *Hub, baud int, listen string, token string) {
 	tray := systray.New().
 		SetAppName("AV-WS-Bridge").
 		SetIcon(trayIcon()).
-		SetTooltip("AV-WS-Bridge · " + model.Description()).
-		SetMenu(statusMenu(bridge, model, channel, baud, listen, token, func() {}))
+		SetTooltip(fmt.Sprintf("AV-WS-Bridge · %d device(s)", len(hub.all()))).
+		SetMenu(statusMenu(hub, baud, listen, token, func() {}))
 
 	var refresh func()
 	refresh = func() {
-		tray.SetMenu(statusMenu(bridge, model, channel, baud, listen, token, refresh))
+		tray.SetMenu(statusMenu(hub, baud, listen, token, refresh))
 	}
 	refresh()
 	tray.Show()

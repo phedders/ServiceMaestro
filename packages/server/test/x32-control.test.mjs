@@ -23,6 +23,7 @@ test("connects to the AV-WS-Bridge X32 and sends fader commands", () => {
       await import(base + "x32-control.js");
 
     const requests = [];
+    const paths = [];
     let state = {
       faders: { dca1: 95, ch1: 100 },
       mutes: { dca1: false },
@@ -32,12 +33,13 @@ test("connects to the AV-WS-Bridge X32 and sends fader commands", () => {
     await new Promise((resolve) => wss.once("listening", resolve));
     const port = wss.address().port;
     wss.on("connection", (ws, request) => {
+      paths.push(request.url);
       const token = new URL(request.url, "http://localhost").searchParams.get("token");
       if (token !== "bridge-token") {
         ws.close(4001, "bad token");
         return;
       }
-      ws.send(JSON.stringify({ type: "hello", version: "0.3.0", model: "x32", modelDescription: "Behringer X32 / M32 (MIDI)", midiSource: "/dev/snd/midiC2D0", midiChannel: 1 }));
+      ws.send(JSON.stringify({ type: "hello", version: "0.4.0", model: "x32", modelDescription: "Behringer X32 / M32 (MIDI)", midiSource: "/dev/snd/midiC2D0", midiChannel: 1 }));
       ws.send(JSON.stringify({ type: "state", state }));
       ws.on("message", (raw) => {
         const message = JSON.parse(raw.toString());
@@ -63,7 +65,7 @@ test("connects to the AV-WS-Bridge X32 and sends fader commands", () => {
       x32: "local",
     });
     saveX32Settings({
-      url: "ws://127.0.0.1:" + port,
+      url: "ws://127.0.0.1:" + port + "/ws/x32",
       token: "bridge-token",
     });
     const connected = await refreshX32Status();
@@ -76,7 +78,7 @@ test("connects to the AV-WS-Bridge X32 and sends fader commands", () => {
     resetX32Connection();
     await new Promise((resolve) => wss.close(resolve));
 
-    console.log(JSON.stringify({ connected, requests, beforeReset }));
+    console.log(JSON.stringify({ connected, requests, paths, beforeReset }));
   `;
 
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
@@ -99,6 +101,7 @@ test("connects to the AV-WS-Bridge X32 and sends fader commands", () => {
   assert.equal(data.connected.model, "x32");
   assert.equal(data.connected.modelDescription, "Behringer X32 / M32 (MIDI)");
   assert.equal(data.connected.midiSource, "/dev/snd/midiC2D0");
+  assert.equal(data.paths[0].startsWith("/ws/x32"), true);
   assert.equal(data.requests.length, 3);
   assert.deepEqual(
     data.requests.map((request) => request.command),

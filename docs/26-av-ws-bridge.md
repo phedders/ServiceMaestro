@@ -3,7 +3,8 @@
 `clients/av-ws-bridge` is a small static Go binary that runs on the computer connected to AV
 hardware. It exposes a WebSocket API for Service Maestro and sends MIDI control messages. The
 current models are the Roland V-1HD vision mixer and Behringer X32/M32 audio desk; new devices can
-be added behind the same WebSocket API.
+be added behind the same WebSocket API. One bridge process can connect several devices at the same
+time, each with its own MIDI transport and WebSocket endpoint.
 
 The hardware and Service Maestro server do not need to be on the same network.
 
@@ -14,8 +15,8 @@ v1hd  Roland V-1HD standard MIDI mode
 x32   Behringer X32 / M32 audio desk
 ```
 
-Use `-model v1hd` or `-model x32` and `-list-models` to list models. Future devices should
-implement the same Go `Model` interface and register a new model name.
+Use `-model v1hd` or `-model x32` for a single device and `-list-models` to list models. Future
+devices should implement the same Go `Model` interface and register a new model name.
 
 ## V-1HD controls
 
@@ -93,27 +94,37 @@ TCP MIDI relay:
 Windows and macOS builds support `serial:` and `tcp://` transports. Linux also supports direct
 ALSA raw MIDI devices.
 
-X32 instance on a second port:
+V-1HD and X32 in one bridge process:
 
 ```sh
-./av-ws-bridge -listen 0.0.0.0:9124 -model x32 -midi /dev/snd/midiC2D0 -token 'x32-secret'
+./av-ws-bridge -listen 0.0.0.0:9123 -token 'shared-secret' \
+  -device 'id=v1hd,model=v1hd,midi=/dev/snd/midiC1D0,channel=1' \
+  -device 'id=x32,model=x32,midi=/dev/snd/midiC2D0'
 ```
 
-Run separate bridge instances when connecting both a vision mixer and an audio desk. Each model
-uses one MIDI transport; use explicit `-midi` device paths when both are connected to the same
-computer.
+`-device` is repeatable and accepts:
 
-WebSocket endpoint:
+- `id` — URL-safe device name, defaulting to the model name
+- `model` — `v1hd` or `x32`
+- `midi` — `auto`, raw ALSA path, `serial:<device>` or `tcp://host:port`
+- `channel` — V-1HD MIDI channel, default 1
+- `baud` — optional per-device serial baud rate
+
+When no `-device` is given, the legacy `-model`, `-midi`, `-channel` and `-baud` flags create one
+device with the id `default`. The first configured device is the default device.
+
+Endpoints:
 
 ```text
-ws://client-computer:9123/ws?token=shared-secret
+ws://client-computer:9123/ws              default device
+ws://client-computer:9123/ws/v1hd         device by id
+ws://client-computer:9123/ws/x32          device by id
+http://client-computer:9123/health        aggregate bridge health
+http://client-computer:9123/devices       device list and state
 ```
 
-Health endpoint:
-
-```text
-http://client-computer:9123/health
-```
+Use `?token=shared-secret` on WebSocket, firmware and status requests when a token is configured.
+Device IDs appear in `hello`, health and the `/devices` response.
 
 
 ## Linux desktop tray
@@ -153,16 +164,19 @@ install -Dm644 packaging/av-ws-bridge/av-ws-bridge-autostart.desktop ~/.config/a
 install -Dm644 packaging/av-ws-bridge/av-ws-bridge.svg ~/.local/share/icons/hicolor/scalable/apps/av-ws-bridge.svg
 ```
 
-Update the desktop `Exec` path if the binary is not on `PATH`.
+Update the desktop `Exec` path if the binary is not on `PATH`. For multiple devices, replace the
+single `-model`/`-midi` flags in the desktop or autostart file with repeated `-device` options.
 
 ## Firmware update over SysEx
 
-The bridge can send firmware images as MIDI System Exclusive messages. Select **Update firmware…**
-from the tray menu to choose a file, or open:
+The bridge can send firmware images as MIDI System Exclusive messages. Select a device's
+**Update firmware…** from the tray menu to choose a file, or open:
 
 ```text
-http://client-computer:9123/firmware?token=shared-secret
+http://client-computer:9123/firmware?device=x32&token=shared-secret
 ```
+
+Without `device`, the default device's firmware page is used.
 
 The page prompts for a firmware file and shows upload and send progress. The token is required when
 `-token` is configured.
@@ -185,10 +199,12 @@ the `/firmware/status` endpoint.
 Headless update from the command line:
 
 ```sh
-./av-ws-bridge -model v1hd -midi auto -firmware update.syx
+./av-ws-bridge -device 'id=x32,model=x32,midi=/dev/snd/midiC2D0' \
+  -firmware update.syx -firmware-device x32
 ```
 
-The command sends the file and exits. Do not power off the mixer while messages are being sent.
+The command sends the file and exits. Without `-firmware-device`, the default device is used. Do not
+power off the mixer while messages are being sent.
 
 ## WebSocket commands
 
@@ -234,7 +250,11 @@ broadcasts contain the monitored values:
 ## Service Maestro configuration
 
 Enable **AV Bridge** under Settings → External adapters, then set the bridge WebSocket URL and
-token under Settings → AV Bridge. The Live page then shows:
+token under Settings → AV Bridge. With multi-device mode, use the V-1HD endpoint:
+
+```text
+ws://client-computer:9123/ws/v1hd
+``` The Live page then shows:
 
 - Bank A and Bank B input buttons
 - Transformer A/B buttons
@@ -248,12 +268,16 @@ first supported model is `v1hd`.
 ### X32 adapter and dynamic sliders
 
 Enable **X32** under Settings → External adapters, then set the X32 bridge WebSocket URL and token
-under Settings → X32.
+under Settings → X32. With multi-device mode, use the X32 endpoint on the same bridge:
+
+```text
+ws://client-computer:9123/ws/x32
+```
 
 The Live page shows an X32 panel. Its add-slider row selects a target type and number; the current
 selection is saved in the browser so each operator can choose their own DCA, channel, matrix, bus,
 aux, FX or main faders. Sliders monitor incoming X32 MIDI and send fader changes back to the desk.
 Each slider also has a mute button. Use **Remove** to drop a slider from the panel.
 
-The X32 adapter supports Off, Local and Shared modes in the same way as AV Bridge. Use a separate
-bridge instance and URL for X32 when also using a V-1HD bridge.
+The X32 adapter supports Off, Local and Shared modes in the same way as AV Bridge. One bridge
+process can serve both adapters using `/ws/v1hd` and `/ws/x32`.

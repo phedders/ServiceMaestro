@@ -385,7 +385,9 @@ func (b *Bridge) handleFirmwarePage(w http.ResponseWriter, r *http.Request, toke
 	switch r.Method {
 	case http.MethodGet:
 		w.Header().Set("content-type", "text/html; charset=utf-8")
-		_, _ = io.WriteString(w, strings.ReplaceAll(firmwarePageHTML, "{{MODEL}}", html.EscapeString(b.model.Description())))
+		page := strings.ReplaceAll(firmwarePageHTML, "{{MODEL}}", html.EscapeString(b.model.Description()))
+		page = strings.ReplaceAll(page, "{{DEVICE}}", html.EscapeString(b.id))
+		_, _ = io.WriteString(w, page)
 	case http.MethodPost:
 		b.handleFirmwareUpload(w, r)
 	default:
@@ -472,7 +474,7 @@ pre { white-space: pre-wrap; color: #9fb0c8; }
 <body>
 <main>
 <h1>AV-WS-Bridge firmware</h1>
-<p>Connected model: {{MODEL}}</p>
+<p>Device: {{DEVICE}} · Connected model: {{MODEL}}</p>
 <div class="panel">
 <form id="form">
 <input id="file" name="firmware" type="file" accept=".syx,.mid,.midi,.bin" required>
@@ -484,8 +486,13 @@ pre { white-space: pre-wrap; color: #9fb0c8; }
 <p class="warn">Do not power off the mixer while messages are being sent.</p>
 </main>
 <script>
-const token = new URLSearchParams(location.search).get('token') || '';
-const query = token ? '?token=' + encodeURIComponent(token) : '';
+const source = new URLSearchParams(location.search);
+const token = source.get('token') || '';
+const device = source.get('device') || '';
+const queryParams = new URLSearchParams();
+if (device) queryParams.set('device', device);
+if (token) queryParams.set('token', token);
+const query = queryParams.toString() ? '?' + queryParams.toString() : '';
 const form = document.getElementById('form');
 const send = document.getElementById('send');
 const file = document.getElementById('file');

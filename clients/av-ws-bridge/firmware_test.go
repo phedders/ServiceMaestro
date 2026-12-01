@@ -89,7 +89,7 @@ func TestRejectsRawBinaryFirmware(t *testing.T) {
 
 func TestFirmwareSender(t *testing.T) {
 	transport := &captureTransport{}
-	bridge := newBridge(transport, 1, &V1HDModel{})
+	bridge := newBridge("default", transport, 1, &V1HDModel{})
 	messages := [][]byte{
 		{0xf0, 0x41, 0x10, 0x01, 0xf7},
 		{0xf0, 0x41, 0x10, 0x02, 0xf7},
@@ -119,7 +119,7 @@ func TestFirmwareSender(t *testing.T) {
 
 func TestFirmwareUploadHandler(t *testing.T) {
 	transport := &captureTransport{}
-	bridge := newBridge(transport, 1, &V1HDModel{})
+	bridge := newBridge("default", transport, 1, &V1HDModel{})
 
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
@@ -152,7 +152,7 @@ func TestFirmwareUploadHandler(t *testing.T) {
 }
 
 func TestFirmwareToken(t *testing.T) {
-	bridge := newBridge(&captureTransport{}, 1, &V1HDModel{})
+	bridge := newBridge("default", &captureTransport{}, 1, &V1HDModel{})
 	request := httptest.NewRequest(http.MethodGet, "/firmware", nil)
 	response := httptest.NewRecorder()
 	bridge.handleFirmwarePage(response, request, "secret")

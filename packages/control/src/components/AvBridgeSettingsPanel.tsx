@@ -99,7 +99,8 @@ export function AvBridgeSettingsPanel({
           <h2>AV Bridge</h2>
           <p className="muted">
             Connect to the AV-WS-Bridge WebSocket. The bridge talks to the mixer over MIDI;
-            this server can run in another room.
+            this server can run in another room. When one bridge hosts several devices, use its
+            <code>/ws/v1hd</code> endpoint.
           </p>
         </div>
         <span className={`badge ${status?.connected ? "live" : ""}`}>
@@ -124,7 +125,7 @@ export function AvBridgeSettingsPanel({
           <input
             value={form.url}
             onChange={(event) => update({ url: event.target.value })}
-            placeholder="ws://client-room-pc:9123/ws"
+            placeholder="ws://client-room-pc:9123/ws/v1hd"
             title="WebSocket URL exposed by the AV-WS-Bridge"
           />
         </label>

@@ -96,7 +96,7 @@ function bridgeUrl(): string {
   if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") {
     throw new Error("AV-WS-Bridge URL must use ws:// or wss://");
   }
-  if (!parsed.pathname.endsWith("/ws")) {
+  if (!/\/ws(?:\/|$)/.test(parsed.pathname)) {
     parsed.pathname = `${parsed.pathname.replace(/\/$/, "")}/ws`;
   }
   if (settings.token) parsed.searchParams.set("token", settings.token);

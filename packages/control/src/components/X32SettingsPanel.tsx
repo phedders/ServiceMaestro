@@ -98,9 +98,9 @@ export function X32SettingsPanel({
         <div>
           <h2>Behringer X32 audio desk</h2>
           <p className="muted">
-            Connect to an AV-WS-Bridge running with <code>-model x32</code>. Fader, mute and pan
-            changes made on the desk are monitored over MIDI; Live page sliders can control selected
-            channels, DCAs and matrices.
+            Connect to an AV-WS-Bridge x32 device endpoint such as <code>/ws/x32</code>. Fader, mute
+            and pan changes made on the desk are monitored over MIDI; Live page sliders can control
+            selected channels, DCAs and matrices.
           </p>
         </div>
         <span className={`badge ${status?.connected ? "live" : ""}`}>
@@ -125,7 +125,7 @@ export function X32SettingsPanel({
           <input
             value={form.url}
             onChange={(event) => update({ url: event.target.value })}
-            placeholder="ws://client-room-pc:9124/ws"
+            placeholder="ws://client-room-pc:9123/ws/x32"
             title="WebSocket URL exposed by the AV-WS-Bridge X32 instance"
           />
         </label>

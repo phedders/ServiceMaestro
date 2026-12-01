@@ -2,5 +2,5 @@
 
 package main
 
-func startTray(_ *Bridge, _ Model, _ int, _ int, _ string, _ string) {
+func startTray(_ *Hub, _ int, _ string, _ string) {
 }

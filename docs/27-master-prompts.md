@@ -147,7 +147,9 @@ acceptance specifications. Do not remove or regress capabilities from earlier pr
 
 > Build the static Go `AV-WS-Bridge` with a WebSocket server, health/firmware endpoints, MIDI
 > transports (Linux ALSA raw MIDI, serial and TCP relay), JSON command/ack/state protocol, device
-> discovery and Linux StatusNotifierItem tray. Implement the V-1HD model (bank select/program
+> discovery, Linux StatusNotifierItem tray and concurrent multi-device support. Allow repeated
+> `-device id=...,model=...,midi=...` definitions, per-device `/ws/<id>` endpoints, a default
+> `/ws` endpoint, aggregate health and `/devices`; keep the one-device legacy flags working. Implement the V-1HD model (bank select/program
 > change inputs, transformer A/B, A-B fader and output fade) and the X32/M32 model (MIDI ch 1/2/3
 > faders/mutes/pans for channels, auxes, FX, buses, matrices, mains and DCAs, running-status-safe
 > monitoring). Add SysEx firmware uploads from a native picker/browser page/CLI, progress and locking.

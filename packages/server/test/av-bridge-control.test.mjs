@@ -23,6 +23,7 @@ test("connects to the AV-WS-Bridge and sends mixer commands", () => {
       await import(base + "av-bridge-control.js");
 
     const requests = [];
+    const paths = [];
     let state = {
       inputA: 1,
       inputB: 2,
@@ -35,12 +36,13 @@ test("connects to the AV-WS-Bridge and sends mixer commands", () => {
     await new Promise((resolve) => wss.once("listening", resolve));
     const port = wss.address().port;
     wss.on("connection", (ws, request) => {
+      paths.push(request.url);
       const token = new URL(request.url, "http://localhost").searchParams.get("token");
       if (token !== "bridge-token") {
         ws.close(4001, "bad token");
         return;
       }
-      ws.send(JSON.stringify({ type: "hello", version: "0.2.0", model: "v1hd", modelDescription: "Roland V-1HD (MIDI)", midiSource: "/dev/snd/midiC1D0", midiChannel: 1 }));
+      ws.send(JSON.stringify({ type: "hello", version: "0.4.0", model: "v1hd", modelDescription: "Roland V-1HD (MIDI)", midiSource: "/dev/snd/midiC1D0", midiChannel: 1 }));
       ws.send(JSON.stringify({ type: "state", state }));
       ws.on("message", (raw) => {
         const message = JSON.parse(raw.toString());
@@ -69,7 +71,7 @@ test("connects to the AV-WS-Bridge and sends mixer commands", () => {
       avBridge: "local",
     });
     saveAvBridgeSettings({
-      url: "ws://127.0.0.1:" + port,
+      url: "ws://127.0.0.1:" + port + "/ws/v1hd",
       token: "bridge-token",
     });
     const connected = await refreshAvBridgeStatus();
@@ -83,7 +85,7 @@ test("connects to the AV-WS-Bridge and sends mixer commands", () => {
     resetAvBridgeConnection();
     await new Promise((resolve) => wss.close(resolve));
 
-    console.log(JSON.stringify({ connected, requests, beforeReset }));
+    console.log(JSON.stringify({ connected, requests, paths, beforeReset }));
   `;
 
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
@@ -106,6 +108,7 @@ test("connects to the AV-WS-Bridge and sends mixer commands", () => {
   assert.equal(data.connected.model, "v1hd");
   assert.equal(data.connected.modelDescription, "Roland V-1HD (MIDI)");
   assert.equal(data.connected.midiSource, "/dev/snd/midiC1D0");
+  assert.equal(data.paths[0].startsWith("/ws/v1hd"), true);
   assert.equal(data.requests.length, 4);
   assert.deepEqual(
     data.requests.map((request) => request.command),
