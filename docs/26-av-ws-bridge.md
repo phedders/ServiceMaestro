@@ -147,7 +147,7 @@ This produces:
 - `AV-WS-Bridge-<version>-windows-amd64.zip`
 - `AV-WS-Bridge-<version>-macos-arm64.zip`
 - `AV-WS-Bridge-<version>-macos-amd64.zip`
-- `SHA256SUMS`
+- `AV-WS-Bridge-<version>-SHA256SUMS`
 
 The Debian and RPM packages install the `av-ws-bridge` binary, application launcher, icon and
 system-wide autostart entry. Release builds are attached to GitHub releases; the Linux amd64

@@ -62,7 +62,7 @@ jobs:
             dist/av-ws-bridge/av-ws-bridge-linux-*
             dist/av-ws-bridge/av-ws-bridge-windows-*
             dist/av-ws-bridge/av-ws-bridge-darwin-*
-            dist/av-ws-bridge/SHA256SUMS
+            dist/av-ws-bridge/*SHA256SUMS
           if-no-files-found: error
 
       - name: Attach packages to release
@@ -83,4 +83,4 @@ jobs:
             dist/av-ws-bridge/av-ws-bridge-linux-*
             dist/av-ws-bridge/av-ws-bridge-windows-*
             dist/av-ws-bridge/av-ws-bridge-darwin-*
-            dist/av-ws-bridge/SHA256SUMS
+            dist/av-ws-bridge/*SHA256SUMS
