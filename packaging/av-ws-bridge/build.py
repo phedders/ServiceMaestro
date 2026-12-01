@@ -341,10 +341,10 @@ def build_zip(
     return archive
 
 
-def write_checksums(output: Path, packages: list[Path], version: str) -> Path:
+def write_checksums(output: Path, files: list[Path], version: str) -> Path:
     checksum = output / f"AV-WS-Bridge-{version}-SHA256SUMS"
     lines = []
-    for path in sorted(packages, key=lambda item: item.name):
+    for path in sorted(files, key=lambda item: item.name):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         lines.append(f"{digest}  {path.name}")
     checksum.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -401,8 +401,9 @@ def main() -> int:
         if "zip" in formats:
             for target in ZIP_TARGETS:
                 packages.append(build_zip(work, output, target, binaries[target], version))
-        if packages:
-            packages.append(write_checksums(output, packages, version))
+        checksum_files = list(binaries.values()) + packages
+        if checksum_files:
+            packages.append(write_checksums(output, checksum_files, version))
         print("\nBuilt:")
         for package in packages:
             print(f"  {package} ({package.stat().st_size / (1024 * 1024):.1f} MiB)")
