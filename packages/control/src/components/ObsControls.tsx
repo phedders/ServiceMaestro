@@ -156,17 +156,36 @@ function ObsControlButtons({
     <div className={`obs-control-grid ${compact ? "compact" : ""}`}>
       {controls.map((control) => {
         const liveStream = Boolean(status?.streaming && control.streamAction);
+        const sceneState =
+          control.sceneName && status
+            ? status.programScene === control.sceneName
+              ? "program"
+              : status.studioMode && status.previewScene === control.sceneName
+                ? "preview"
+                : null
+            : null;
+        const variant = liveStream
+          ? "obs-stream-live"
+          : sceneState === "program"
+            ? "obs-scene-program"
+            : sceneState === "preview"
+              ? "obs-scene-preview"
+              : "ghost";
         return (
           <button
             key={control.id}
             type="button"
-            className={`button small ${liveStream ? "obs-stream-live" : "ghost"}`}
+            className={`button small ${variant}`}
             disabled={disabled || sending === control.id}
             onClick={() => send(control)}
             title={
               liveStream
                 ? `${control.label} — OBS is currently streaming`
-                : `Send ${control.label} to OBS`
+                : sceneState === "program"
+                  ? `${control.label} — current OBS program scene`
+                  : sceneState === "preview"
+                    ? `${control.label} — current OBS preview scene`
+                    : `Send ${control.label} to OBS`
             }
           >
             {sending === control.id ? "Sending…" : control.label}

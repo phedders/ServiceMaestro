@@ -241,7 +241,7 @@ test("sends OBS page and custom commands with optional source override", () => {
   assert.equal(result.status, 0, result.stderr);
   const data = JSON.parse(result.stdout);
 
-  assert.equal(data.requests.length, 15);
+  assert.equal(data.requests.length, 17);
   assert.deepEqual(data.sources, ["alpha", "SM Main", "Zulu"]);
   assert.deepEqual(data.sceneList.scenes, ["Scene A", "Scene B"]);
   assert.equal(data.sceneList.studioMode, true);
@@ -260,18 +260,25 @@ test("sends OBS page and custom commands with optional source override", () => {
     [{ sceneName: "Scene B" }],
   );
   assert.equal(data.streamStatus.streaming, true);
+  assert.equal(data.streamStatus.studioMode, false);
+  assert.equal(data.streamStatus.programScene, "Scene A");
+  assert.equal(data.streamStatus.previewScene, "Scene B");
   assert.equal(data.obsSystemInfo.mode, "local");
   assert.equal(data.obsSystemInfo.connected, true);
   assert.equal(data.obsSystemInfo.streaming, true);
   assert.equal(data.obsSystemInfo.host, data.status.host);
   assert.deepEqual(data.disabledControls, []);
   assert.deepEqual(
-    data.controls.map((control) => [control.label, control.streamAction]),
+    data.controls.map((control) => [
+      control.label,
+      control.streamAction,
+      control.sceneName,
+    ]),
     [
-      ["Space", null],
-      ["Version", null],
-      ["Stream", "toggle"],
-      ["Scene B", null],
+      ["Space", null, null],
+      ["Version", null, null],
+      ["Stream", "toggle", null],
+      ["Scene B", null, "Scene B"],
     ],
   );
   const vendorCalls = data.requests.filter(

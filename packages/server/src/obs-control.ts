@@ -30,6 +30,10 @@ let lastConnectedAt: string | null = null;
 let webSocketVersion: string | null = null;
 let obsVersion: string | null = null;
 let streaming = false;
+let studioMode = false;
+let programScene: string | null = null;
+let previewScene: string | null = null;
+let sceneStateKnown = false;
 let sequence = 0;
 const pending = new Map<string, PendingRequest>();
 
@@ -44,6 +48,11 @@ function setError(error: unknown): void {
 function closeSocket(message?: string): void {
   if (message) lastError = message;
   connected = false;
+  streaming = false;
+  studioMode = false;
+  programScene = null;
+  previewScene = null;
+  sceneStateKnown = false;
   socket = null;
   for (const [id, request] of pending) {
     clearTimeout(request.timer);
@@ -135,13 +144,26 @@ function handleMessage(raw: RawData, ws: WebSocket): void {
     return;
   }
   if (frame.op === 5) {
+    const eventData =
+      data.eventData && typeof data.eventData === "object"
+        ? (data.eventData as Record<string, unknown>)
+        : {};
     if (data.eventType === "StreamStateChanged") {
-      const eventData =
-        data.eventData && typeof data.eventData === "object"
-          ? (data.eventData as Record<string, unknown>)
-          : {};
       if (typeof eventData.outputActive === "boolean") {
         streaming = eventData.outputActive;
+      }
+    } else if (data.eventType === "CurrentProgramSceneChanged") {
+      if (typeof eventData.sceneName === "string") {
+        programScene = eventData.sceneName;
+      }
+    } else if (data.eventType === "CurrentPreviewSceneChanged") {
+      if (typeof eventData.sceneName === "string") {
+        previewScene = eventData.sceneName;
+      }
+    } else if (data.eventType === "StudioModeStateChanged") {
+      if (typeof eventData.studioModeEnabled === "boolean") {
+        studioMode = eventData.studioModeEnabled;
+        if (!studioMode) previewScene = null;
       }
     }
     return;
@@ -361,6 +383,7 @@ export function listObsPublicControls(): ObsPublicControl[] {
       label: control.label,
       placement: control.placement,
       streamAction: streamActionFor(control.command),
+      sceneName: control.action === "scene" ? control.sceneName : null,
     }));
 }
 
@@ -370,6 +393,7 @@ export async function refreshObsStatus(): Promise<ObsStatus> {
   try {
     const result = await callObs("GetStreamStatus");
     if (typeof result.outputActive === "boolean") streaming = result.outputActive;
+    if (!sceneStateKnown) await listObsScenes();
   } catch (error) {
     setError(error);
   }
@@ -391,18 +415,17 @@ export async function listObsScenes(): Promise<ObsSceneList> {
         .filter((name): name is string => typeof name === "string" && Boolean(name.trim()))
         .map((name) => name.trim())
     : [];
-  return {
-    scenes,
-    studioMode: studio.studioModeEnabled === true,
-    programScene:
-      typeof list.currentProgramSceneName === "string"
-        ? list.currentProgramSceneName
-        : null,
-    previewScene:
-      typeof list.currentPreviewSceneName === "string"
-        ? list.currentPreviewSceneName
-        : null,
-  };
+  studioMode = studio.studioModeEnabled === true;
+  programScene =
+    typeof list.currentProgramSceneName === "string"
+      ? list.currentProgramSceneName
+      : null;
+  previewScene =
+    typeof list.currentPreviewSceneName === "string"
+      ? list.currentPreviewSceneName
+      : null;
+  sceneStateKnown = true;
+  return { scenes, studioMode, programScene, previewScene };
 }
 
 export async function selectObsScene(sceneName: string): Promise<void> {
@@ -450,6 +473,9 @@ export function getObsStatus(): ObsStatus {
     configured: Boolean(settings.host.trim()),
     connected,
     streaming,
+    studioMode,
+    programScene,
+    previewScene,
     host: settings.host,
     protocol: settings.protocol,
     lastError,

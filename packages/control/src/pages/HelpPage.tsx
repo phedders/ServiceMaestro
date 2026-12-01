@@ -319,7 +319,8 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 Each extra button can appear in the OBS controls panel, the Transport, or both,
                 and can be reordered by dragging. Scene buttons can be added from the OBS scene
                 list: in Studio Mode they select the preview scene, otherwise they switch the
-                program scene directly.
+                program scene directly. Scene buttons are coloured red for the program scene and
+                green for the preview scene, updating live from OBS scene events.
               </li>
               <li>
                 <strong>Next ½</strong> scrolls fullscreen and lower-third outputs up by half a page

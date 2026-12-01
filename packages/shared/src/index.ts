@@ -1569,6 +1569,9 @@ export interface ObsStatus {
   configured: boolean;
   connected: boolean;
   streaming: boolean;
+  studioMode: boolean;
+  programScene: string | null;
+  previewScene: string | null;
   host: string;
   protocol: ObsProtocol;
   lastError: string | null;
@@ -1582,6 +1585,7 @@ export interface ObsPublicControl {
   label: string;
   placement: ObsControlPlacement;
   streamAction: ObsStreamAction | null;
+  sceneName: string | null;
 }
 
 export interface ObsSourceOverride {
