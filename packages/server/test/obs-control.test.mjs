@@ -48,6 +48,7 @@ test("sends OBS page and custom commands with optional source override", () => {
       return createHash("sha256").update(secret + CHALLENGE).digest("base64");
     })();
     const requests = [];
+    let identifyEventSubscriptions;
     let studioMode = true;
     const wss = new WebSocketServer({ host: "127.0.0.1", port: 0 });
     await new Promise((resolve) => wss.once("listening", resolve));
@@ -64,6 +65,7 @@ test("sends OBS page and custom commands with optional source override", () => {
       ws.on("message", (raw) => {
         const frame = JSON.parse(raw.toString());
         if (frame.op === 1) {
+          identifyEventSubscriptions = frame.d.eventSubscriptions;
           if (frame.d.authentication !== expected) {
             ws.close(4009, "Authentication failed");
             return;
@@ -211,6 +213,7 @@ test("sends OBS page and custom commands with optional source override", () => {
     console.log(
       JSON.stringify({
         requests,
+        identifyEventSubscriptions,
         status,
         streamStatus,
         obsSystemInfo,
@@ -242,6 +245,7 @@ test("sends OBS page and custom commands with optional source override", () => {
   const data = JSON.parse(result.stdout);
 
   assert.equal(data.requests.length, 17);
+  assert.equal(data.identifyEventSubscriptions, undefined);
   assert.deepEqual(data.sources, ["alpha", "SM Main", "Zulu"]);
   assert.deepEqual(data.sceneList.scenes, ["Scene A", "Scene B"]);
   assert.equal(data.sceneList.studioMode, true);

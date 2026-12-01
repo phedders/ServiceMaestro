@@ -118,8 +118,9 @@ function handleMessage(raw: RawData, ws: WebSocket): void {
       webSocketVersion = hello.obsWebSocketVersion;
     }
     const settings = getObsRuntimeSettings();
-    // EventSubscription.All = 0. Output events include StreamStateChanged.
-    const identify: Record<string, unknown> = { rpcVersion: 1, eventSubscriptions: 0 };
+    // Omitting eventSubscriptions uses EventSubscription.All. Explicitly
+    // sending 0 disables events, which would leave scene/stream state stale.
+    const identify: Record<string, unknown> = { rpcVersion: 1 };
     const auth = hello.authentication;
     if (auth?.challenge && auth.salt) {
       if (!settings.password) {
@@ -430,11 +431,15 @@ export async function listObsScenes(): Promise<ObsSceneList> {
 
 export async function selectObsScene(sceneName: string): Promise<void> {
   const studio = await callObs("GetStudioModeEnabled");
-  if (studio.studioModeEnabled === true) {
+  studioMode = studio.studioModeEnabled === true;
+  if (studioMode) {
     await callObs("SetCurrentPreviewScene", { sceneName });
+    previewScene = sceneName;
     return;
   }
   await callObs("SetCurrentProgramScene", { sceneName });
+  programScene = sceneName;
+  previewScene = null;
 }
 
 export async function sendObsPage(direction: -1 | 1): Promise<void> {
