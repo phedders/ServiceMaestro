@@ -14,7 +14,6 @@ import {
   type MidiDeviceInfo,
   type MidiEvent,
   type MidiMapping,
-  type MidiMatchValue,
 } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
@@ -61,24 +60,6 @@ function newMapping(event?: MidiEvent): MidiMapping {
     path: "/api/live/command",
     bodyTemplate: '{"type":"next"}',
   };
-}
-
-function eventSummary(event: {
-  type: string;
-  channel?: MidiMatchValue;
-  number?: MidiMatchValue;
-  value?: MidiMatchValue;
-  chordName?: string;
-}): string {
-  if (event.type === "chord") return event.chordName ?? "Chord";
-  const parts: string[] = [event.type];
-  if (typeof event.channel === "number") parts.push(`ch ${event.channel}`);
-  else if (event.channel === "none") parts.push("ch none");
-  if (typeof event.number === "number") parts.push(`#${event.number}`);
-  else if (event.number === "none") parts.push("#none");
-  if (typeof event.value === "number") parts.push(`value ${event.value}`);
-  else if (event.value === "none") parts.push("value none");
-  return parts.join(" · ");
 }
 
 function X32SliderEditor({
@@ -194,7 +175,7 @@ function GenericDeviceEditor({
     });
   }
 
-  const events = [...(status?.events ?? [])].reverse().slice(0, 40);
+  const events = [...(status?.events ?? [])].reverse().slice(0, 10);
   return (
     <div className="avbridge-device-config">
       <p className="muted">
@@ -261,23 +242,11 @@ function GenericDeviceEditor({
       {device.mappings.length === 0 ? (
         <p className="muted">No API mappings yet.</p>
       ) : (
-        <div className="mqtt-control-list">
+        <div className="av-mapping-list">
           {device.mappings.map((mapping) => (
-            <article className="mqtt-control-editor" key={mapping.id}>
-              <div className="mqtt-control-editor-head">
-                <div>
-                  <strong>{mapping.label || "Untitled mapping"}</strong>
-                  <span className="muted">
-                    {eventSummary({
-                      type: mapping.eventType,
-                      channel: mapping.channel,
-                      number: mapping.number,
-                      value: mapping.value,
-                      chordName: mapping.chordName ?? undefined,
-                    })}
-                  </span>
-                </div>
-                <label className="checkbox">
+            <article className="av-mapping" key={mapping.id}>
+              <div className="av-mapping-row">
+                <label className="checkbox av-mapping-enabled" title="Enable this mapping">
                   <input
                     type="checkbox"
                     checked={mapping.enabled}
@@ -285,118 +254,120 @@ function GenericDeviceEditor({
                       updateMapping(mapping.id, { enabled: event.target.checked })
                     }
                   />
-                  Enabled
+                  On
                 </label>
-                <button
-                  type="button"
-                  className="button ghost small"
-                  onClick={() =>
-                    update({
-                      mappings: device.mappings.filter((entry) => entry.id !== mapping.id),
+                <input
+                  className="av-mapping-label"
+                  aria-label="Mapping label"
+                  placeholder="Label"
+                  value={mapping.label}
+                  onChange={(event) =>
+                    updateMapping(mapping.id, { label: event.target.value })
+                  }
+                />
+                <select
+                  className="av-mapping-event"
+                  aria-label="Event type"
+                  title="Event type"
+                  value={mapping.eventType}
+                  onChange={(event) =>
+                    updateMapping(mapping.id, {
+                      eventType: event.target.value as MidiMapping["eventType"],
                     })
                   }
                 >
-                  Remove
-                </button>
-              </div>
-              <div className="mqtt-control-grid">
-                <label>
-                  Label
-                  <input
-                    value={mapping.label}
-                    onChange={(event) =>
-                      updateMapping(mapping.id, { label: event.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  Event type
-                  <select
-                    value={mapping.eventType}
-                    onChange={(event) =>
-                      updateMapping(mapping.id, {
-                        eventType: event.target.value as MidiMapping["eventType"],
-                      })
-                    }
-                  >
-                    {MIDI_MAPPING_EVENT_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  {MIDI_MAPPING_EVENT_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
                 <MidiMatchField
-                  label="Channel"
+                  compact
+                  label="Ch"
                   min={1}
                   max={16}
                   value={mapping.channel}
                   onChange={(channel) => updateMapping(mapping.id, { channel })}
                 />
                 <MidiMatchField
-                  label="Number"
+                  compact
+                  label="Num"
                   min={0}
                   max={16383}
                   value={mapping.number}
                   onChange={(number) => updateMapping(mapping.id, { number })}
                 />
                 <MidiMatchField
-                  label="Value"
+                  compact
+                  label="Val"
                   min={0}
                   max={16383}
                   value={mapping.value}
                   onChange={(value) => updateMapping(mapping.id, { value })}
                 />
-                <label>
-                  Chord name
-                  <input
-                    value={mapping.chordName ?? ""}
-                    placeholder="Any chord"
-                    onChange={(event) =>
-                      updateMapping(mapping.id, {
-                        chordName: event.target.value.trim() || null,
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  Method
-                  <select
-                    value={mapping.method}
-                    onChange={(event) =>
-                      updateMapping(mapping.id, {
-                        method: event.target.value as MidiMapping["method"],
-                      })
-                    }
-                  >
-                    <option value="POST">POST</option>
-                    <option value="GET">GET</option>
-                    <option value="PUT">PUT</option>
-                    <option value="PATCH">PATCH</option>
-                    <option value="DELETE">DELETE</option>
-                  </select>
-                </label>
-                <label className="span-2">
-                  API path
-                  <input
-                    value={mapping.path}
-                    onChange={(event) =>
-                      updateMapping(mapping.id, { path: event.target.value })
-                    }
-                    placeholder="/api/live/command"
-                  />
-                </label>
-                <label className="span-2">
-                  JSON body template
-                  <textarea
-                    value={mapping.bodyTemplate}
-                    onChange={(event) =>
-                      updateMapping(mapping.id, { bodyTemplate: event.target.value })
-                    }
-                    rows={2}
-                    placeholder='{"type":"next"}'
-                  />
-                </label>
+                <input
+                  className="av-mapping-chord"
+                  aria-label="Chord name"
+                  placeholder="Chord"
+                  value={mapping.chordName ?? ""}
+                  onChange={(event) =>
+                    updateMapping(mapping.id, {
+                      chordName: event.target.value.trim() || null,
+                    })
+                  }
+                />
+                <button
+                  type="button"
+                  className="button ghost small av-mapping-remove"
+                  aria-label="Remove mapping"
+                  title="Remove mapping"
+                  onClick={() =>
+                    update({
+                      mappings: device.mappings.filter((entry) => entry.id !== mapping.id),
+                    })
+                  }
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="av-mapping-row">
+                <select
+                  className="av-mapping-method"
+                  aria-label="Method"
+                  title="Method"
+                  value={mapping.method}
+                  onChange={(event) =>
+                    updateMapping(mapping.id, {
+                      method: event.target.value as MidiMapping["method"],
+                    })
+                  }
+                >
+                  <option value="POST">POST</option>
+                  <option value="GET">GET</option>
+                  <option value="PUT">PUT</option>
+                  <option value="PATCH">PATCH</option>
+                  <option value="DELETE">DELETE</option>
+                </select>
+                <input
+                  className="av-mapping-path"
+                  aria-label="API path"
+                  placeholder="/api/live/command"
+                  value={mapping.path}
+                  onChange={(event) =>
+                    updateMapping(mapping.id, { path: event.target.value })
+                  }
+                />
+                <textarea
+                  className="av-mapping-body"
+                  aria-label="JSON body template"
+                  rows={1}
+                  placeholder='{"type":"next"}'
+                  value={mapping.bodyTemplate}
+                  onChange={(event) =>
+                    updateMapping(mapping.id, { bodyTemplate: event.target.value })
+                  }
+                />
               </div>
             </article>
           ))}
