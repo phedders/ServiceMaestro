@@ -672,6 +672,8 @@ export default function LivePage({
         </button>
       </div>
 
+      <ObsControls notify={notify} />
+
       <ReadOnlyFieldset className="panel wide-panel">
         <div className="panel-heading">
           <h2>Quick text</h2>
@@ -681,7 +683,6 @@ export default function LivePage({
       </ReadOnlyFieldset>
 
       <MqttControls placement="live" notify={notify} />
-      <ObsControls notify={notify} />
 
       <ReadOnlyFieldset className="panel wide-panel">
         <div className="panel-heading">
