@@ -27,6 +27,9 @@ export function ObsSettingsPanel({
   const [status, setStatus] = useState<ObsStatus | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [sources, setSources] = useState<string[]>([]);
+  const [loadingSources, setLoadingSources] = useState(false);
+  const [sourcesError, setSourcesError] = useState("");
 
   function apply(settings: ObsSettings, nextStatus?: ObsStatus) {
     setSaved(settings);
@@ -34,10 +37,37 @@ export function ObsSettingsPanel({
     if (nextStatus) setStatus(nextStatus);
   }
 
+  async function loadSources(host = form?.host ?? "") {
+    if (!host.trim()) {
+      setSources([]);
+      setSourcesError("");
+      return;
+    }
+    setLoadingSources(true);
+    setSourcesError("");
+    try {
+      const result = await api.obsSources();
+      setSources(result.sources);
+      setStatus(result.status);
+    } catch (error) {
+      setSources([]);
+      setSourcesError(
+        error instanceof ApiError
+          ? error.message
+          : "Could not read the OBS browser source list",
+      );
+    } finally {
+      setLoadingSources(false);
+    }
+  }
+
   useEffect(() => {
     api
       .obsSettings()
-      .then((result) => apply(result.settings, result.status))
+      .then((result) => {
+        apply(result.settings, result.status);
+        void loadSources(result.settings.host);
+      })
       .catch((error) =>
         notify(error instanceof ApiError ? error.message : "Could not load OBS settings", "error"),
       );
@@ -236,15 +266,49 @@ export function ObsSettingsPanel({
           />
           Override source name
         </label>
-        <label>
+        <label className="obs-source-name">
           Source name
-          <input
-            value={form.sourceName}
-            onChange={(event) => update({ sourceName: event.target.value })}
-            placeholder="current"
-            disabled={!form.sourceNameOverride}
-            title="Replaces sourceName “current” in page-turn and custom commands"
-          />
+          <span className="obs-source-row">
+            <select
+              value={form.sourceName}
+              onChange={(event) => update({ sourceName: event.target.value })}
+              disabled={!form.sourceNameOverride}
+              title="Replaces sourceName “current” in page-turn and custom commands"
+            >
+              <option value="current">current — first browser source in the program scene</option>
+              <option value="interact">
+                interact — browser source with an interact window open
+              </option>
+              {sources
+                .filter((source) => !["current", "interact"].includes(source.toLowerCase()))
+                .map((source) => (
+                  <option key={source} value={source}>
+                    {source}
+                  </option>
+                ))}
+              {form.sourceName &&
+                !["current", "interact", ...sources].some(
+                  (source) => source.toLowerCase() === form.sourceName.toLowerCase(),
+                ) && (
+                  <option value={form.sourceName}>{form.sourceName} (not in current list)</option>
+                )}
+            </select>
+            <button
+              type="button"
+              className="button ghost small"
+              onClick={() => void loadSources()}
+              disabled={loadingSources || !form.host.trim()}
+              title="Read browser source names from OBS"
+            >
+              {loadingSources ? "Loading…" : "Refresh sources"}
+            </button>
+          </span>
+          {sourcesError && <span className="hint danger-text">{sourcesError}</span>}
+          {!sourcesError && sources.length > 0 && (
+            <span className="hint">
+              {sources.length} browser source{sources.length === 1 ? "" : "s"} found in OBS.
+            </span>
+          )}
         </label>
       </div>
 

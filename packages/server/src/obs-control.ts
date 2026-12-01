@@ -300,6 +300,24 @@ async function sendStanza(
   return callObs(request.requestType, request.requestData);
 }
 
+export async function listObsBrowserSources(): Promise<string[]> {
+  const result = await callObs("GetInputList", {
+    inputKind: "browser_source",
+  });
+  const inputs = Array.isArray(result.inputs) ? result.inputs : [];
+  const names = inputs
+    .map((input) =>
+      input && typeof input === "object"
+        ? (input as Record<string, unknown>).inputName
+        : null,
+    )
+    .filter((name): name is string => typeof name === "string" && Boolean(name.trim()))
+    .map((name) => name.trim());
+  return [...new Set(names)].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" }),
+  );
+}
+
 export async function sendObsPage(direction: -1 | 1): Promise<void> {
   const settings = getObsRuntimeSettings();
   const label = direction < 0 ? "Page Previous" : "Page Next";

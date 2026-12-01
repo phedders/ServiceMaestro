@@ -8511,6 +8511,27 @@ body.resizing-live-queue {
   flex: 1;
 }
 
+.obs-source-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.obs-source-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.obs-source-row .button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.obs-source-name .hint {
+  display: block;
+  margin-top: 4px;
+}
+
 .obs-settings-actions {
   justify-content: flex-start;
   margin-top: 12px;

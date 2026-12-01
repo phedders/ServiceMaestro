@@ -3,6 +3,7 @@ import { obsSettingsInputSchema } from "@sm/shared";
 import { requireAuth, requirePermission } from "../auth.js";
 import {
   getObsStatus,
+  listObsBrowserSources,
   resetObsConnection,
   sendObsControl,
   testObsConnection,
@@ -42,6 +43,24 @@ export async function obsRoutes(app: FastifyInstance): Promise<void> {
       } catch (error) {
         return reply.code(502).send({
           error: error instanceof Error ? error.message : "Could not connect to OBS",
+          status: getObsStatus(),
+        });
+      }
+    },
+  );
+
+  app.get(
+    "/api/obs/sources",
+    { preHandler: [requireAuth, requirePermission("settings")] },
+    async (_request, reply) => {
+      try {
+        return { sources: await listObsBrowserSources(), status: getObsStatus() };
+      } catch (error) {
+        return reply.code(502).send({
+          error:
+            error instanceof Error
+              ? error.message
+              : "Could not read the OBS browser source list",
           status: getObsStatus(),
         });
       }

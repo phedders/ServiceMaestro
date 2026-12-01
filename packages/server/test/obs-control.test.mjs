@@ -22,6 +22,7 @@ test("sends OBS page and custom commands with optional source override", () => {
     const base = process.env.SM_MODULE_BASE;
     const { saveObsSettings } = await import(base + "obs-settings.js");
     const {
+      listObsBrowserSources,
       resetObsConnection,
       sendObsControl,
       sendObsPage,
@@ -66,6 +67,15 @@ test("sends OBS page and custom commands with optional source override", () => {
         let responseData = {};
         if (frame.d.requestType === "GetVersion") {
           responseData = { obsVersion: "33.0.1", obsWebSocketVersion: "5.7.6" };
+        }
+        if (frame.d.requestType === "GetInputList") {
+          responseData = {
+            inputs: [
+              { inputName: "Zulu", inputKind: "browser_source" },
+              { inputName: "alpha", inputKind: "browser_source" },
+              { inputName: "SM Main", inputKind: "browser_source" },
+            ],
+          };
         }
         ws.send(JSON.stringify({
           op: 7,
@@ -129,11 +139,12 @@ test("sends OBS page and custom commands with optional source override", () => {
     } catch (error) {
       disabledError = error.message;
     }
+    const sources = await listObsBrowserSources();
     const status = await testObsConnection();
     resetObsConnection();
     await new Promise((resolve) => wss.close(resolve));
 
-    console.log(JSON.stringify({ requests, status, disabledError }));
+    console.log(JSON.stringify({ requests, status, sources, disabledError }));
   `;
 
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
@@ -154,7 +165,8 @@ test("sends OBS page and custom commands with optional source override", () => {
   assert.equal(result.status, 0, result.stderr);
   const data = JSON.parse(result.stdout);
 
-  assert.equal(data.requests.length, 6);
+  assert.equal(data.requests.length, 7);
+  assert.deepEqual(data.sources, ["alpha", "SM Main", "Zulu"]);
   const vendorCalls = data.requests.filter(
     (request) => request.requestType === "CallVendorRequest",
   );
