@@ -23,6 +23,8 @@ test("sends OBS page and custom commands with optional source override", () => {
     const { saveObsSettings } = await import(base + "obs-settings.js");
     const {
       listObsBrowserSources,
+      listObsPublicControls,
+      refreshObsStatus,
       resetObsConnection,
       sendObsControl,
       sendObsPage,
@@ -77,6 +79,9 @@ test("sends OBS page and custom commands with optional source override", () => {
             ],
           };
         }
+        if (frame.d.requestType === "GetStreamStatus") {
+          responseData = { outputActive: true, outputReconnecting: false };
+        }
         ws.send(JSON.stringify({
           op: 7,
           d: {
@@ -122,6 +127,12 @@ test("sends OBS page and custom commands with optional source override", () => {
           command: JSON.stringify({ requestType: "GetVersion", requestData: {} }),
         },
         {
+          id: "stream",
+          enabled: true,
+          label: "Stream",
+          command: JSON.stringify({ requestType: "ToggleStream", requestData: {} }),
+        },
+        {
           id: "disabled",
           enabled: false,
           label: "Disabled",
@@ -141,10 +152,14 @@ test("sends OBS page and custom commands with optional source override", () => {
     }
     const sources = await listObsBrowserSources();
     const status = await testObsConnection();
+    const streamStatus = await refreshObsStatus();
+    const controls = listObsPublicControls();
     resetObsConnection();
     await new Promise((resolve) => wss.close(resolve));
 
-    console.log(JSON.stringify({ requests, status, sources, disabledError }));
+    console.log(
+      JSON.stringify({ requests, status, streamStatus, sources, controls, disabledError }),
+    );
   `;
 
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
@@ -165,8 +180,17 @@ test("sends OBS page and custom commands with optional source override", () => {
   assert.equal(result.status, 0, result.stderr);
   const data = JSON.parse(result.stdout);
 
-  assert.equal(data.requests.length, 7);
+  assert.equal(data.requests.length, 8);
   assert.deepEqual(data.sources, ["alpha", "SM Main", "Zulu"]);
+  assert.equal(data.streamStatus.streaming, true);
+  assert.deepEqual(
+    data.controls.map((control) => [control.label, control.streamAction]),
+    [
+      ["Space", null],
+      ["Version", null],
+      ["Stream", "toggle"],
+    ],
+  );
   const vendorCalls = data.requests.filter(
     (request) => request.requestType === "CallVendorRequest",
   );

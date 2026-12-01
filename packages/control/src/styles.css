@@ -8471,6 +8471,18 @@ body.resizing-live-queue {
   width: 100%;
 }
 
+.obs-control-grid .button.obs-stream-live {
+  border-color: #ff5d5d;
+  background: #b91c1c;
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 40, 40, 0.2), 0 0 14px rgba(255, 30, 30, 0.35);
+}
+
+.obs-control-grid .button.obs-stream-live:hover:not(:disabled) {
+  border-color: #ff9a9a;
+  background: #dc2626;
+}
+
 .obs-settings-grid {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) minmax(220px, 1fr);
@@ -8549,6 +8561,18 @@ body.resizing-live-queue {
 
 .obs-command-heading h3 {
   margin: 0;
+}
+
+.obs-example-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.obs-example-actions .muted {
+  font-size: 11px;
+  margin-right: 2px;
 }
 
 .obs-command-list {

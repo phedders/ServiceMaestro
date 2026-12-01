@@ -520,6 +520,7 @@ export const api = {
       body: JSON.stringify(settings),
     }),
   testObsConnection: () => request<{ status: ObsStatus }>("/api/obs/test", { method: "POST" }),
+  obsStatus: () => request<{ status: ObsStatus }>("/api/obs/status"),
   obsSources: () =>
     request<{ sources: string[]; status: ObsStatus }>("/api/obs/sources"),
   obsControls: () =>

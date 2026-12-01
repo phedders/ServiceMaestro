@@ -109,6 +109,43 @@ export function ObsSettingsPanel({
     );
   }
 
+  function addExample(kind: "studio-transition" | "stream") {
+    const example =
+      kind === "stream"
+        ? {
+            label: "Start / stop stream",
+            command: JSON.stringify(
+              { requestType: "ToggleStream", requestData: {} },
+              null,
+              2,
+            ),
+          }
+        : {
+            label: "Studio transition",
+            command: JSON.stringify(
+              { requestType: "TriggerStudioModeTransition", requestData: {} },
+              null,
+              2,
+            ),
+          };
+    setForm((current) =>
+      current
+        ? {
+            ...current,
+            commands: [
+              ...current.commands,
+              {
+                id: `obs-${crypto.randomUUID()}`,
+                enabled: true,
+                label: example.label,
+                command: example.command,
+              },
+            ],
+          }
+        : current,
+    );
+  }
+
   function removeCommand(id: string) {
     setForm((current) =>
       current
@@ -341,9 +378,28 @@ export function ObsSettingsPanel({
             Enabled commands appear as buttons in a grid below the MQTT controls on the Live page.
           </p>
         </div>
-        <button type="button" className="button ghost small" onClick={addCommand}>
-          + Add command
-        </button>
+        <div className="obs-example-actions">
+          <span className="muted">Examples:</span>
+          <button
+            type="button"
+            className="button ghost small"
+            onClick={() => addExample("studio-transition")}
+            title="Add a button that fires TriggerStudioModeTransition"
+          >
+            + Studio transition
+          </button>
+          <button
+            type="button"
+            className="button ghost small"
+            onClick={() => addExample("stream")}
+            title="Add a Start/Stop stream button; it turns red while OBS is streaming and asks before stopping"
+          >
+            + Stream start/stop
+          </button>
+          <button type="button" className="button ghost small" onClick={addCommand}>
+            + Custom command
+          </button>
+        </div>
       </div>
       <div className="obs-command-list">
         {form.commands.map((command) => (

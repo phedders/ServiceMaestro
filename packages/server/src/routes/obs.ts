@@ -4,6 +4,8 @@ import { requireAuth, requirePermission } from "../auth.js";
 import {
   getObsStatus,
   listObsBrowserSources,
+  listObsPublicControls,
+  refreshObsStatus,
   resetObsConnection,
   sendObsControl,
   testObsConnection,
@@ -67,10 +69,12 @@ export async function obsRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
+  app.get("/api/obs/status", { preHandler: requireAuth }, async () => ({
+    status: await refreshObsStatus(),
+  }));
+
   app.get("/api/obs/controls", { preHandler: requireAuth }, async () => ({
-    controls: getObsSettings().commands
-      .filter((control) => control.enabled)
-      .map((control) => ({ id: control.id, label: control.label })),
+    controls: listObsPublicControls(),
   }));
 
   app.post(

@@ -1541,9 +1541,12 @@ export interface ObsSettingsInput extends Omit<ObsSettings, "hasPassword"> {
   clearPassword?: boolean;
 }
 
+export type ObsStreamAction = "toggle" | "start" | "stop";
+
 export interface ObsStatus {
   configured: boolean;
   connected: boolean;
+  streaming: boolean;
   host: string;
   protocol: ObsProtocol;
   lastError: string | null;
@@ -1555,6 +1558,7 @@ export interface ObsStatus {
 export interface ObsPublicControl {
   id: string;
   label: string;
+  streamAction: ObsStreamAction | null;
 }
 
 export interface GitSettings {

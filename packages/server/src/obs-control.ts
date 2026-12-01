@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import WebSocket, { type RawData } from "ws";
-import type { ObsSettingsInput, ObsStatus } from "@sm/shared";
-import { getObsRuntimeSettings } from "./obs-settings.js";
+import type {
+  ObsPublicControl,
+  ObsSettingsInput,
+  ObsStatus,
+  ObsStreamAction,
+} from "@sm/shared";
+import { getObsRuntimeSettings, getObsSettings } from "./obs-settings.js";
 
 interface PendingRequest {
   resolve: (value: Record<string, unknown>) => void;
@@ -22,6 +27,7 @@ let lastError: string | null = null;
 let lastConnectedAt: string | null = null;
 let webSocketVersion: string | null = null;
 let obsVersion: string | null = null;
+let streaming = false;
 let sequence = 0;
 const pending = new Map<string, PendingRequest>();
 
@@ -56,6 +62,7 @@ export function resetObsConnection(): void {
   lastError = null;
   webSocketVersion = null;
   obsVersion = null;
+  streaming = false;
 }
 
 function authString(password: string, challenge: string, salt: string): string {
@@ -100,7 +107,8 @@ function handleMessage(raw: RawData, ws: WebSocket): void {
       webSocketVersion = hello.obsWebSocketVersion;
     }
     const settings = getObsRuntimeSettings();
-    const identify: Record<string, unknown> = { rpcVersion: 1 };
+    // EventSubscription.All = 0. Output events include StreamStateChanged.
+    const identify: Record<string, unknown> = { rpcVersion: 1, eventSubscriptions: 0 };
     const auth = hello.authentication;
     if (auth?.challenge && auth.salt) {
       if (!settings.password) {
@@ -122,6 +130,18 @@ function handleMessage(raw: RawData, ws: WebSocket): void {
     connected = true;
     lastError = null;
     lastConnectedAt = new Date().toISOString();
+    return;
+  }
+  if (frame.op === 5) {
+    if (data.eventType === "StreamStateChanged") {
+      const eventData =
+        data.eventData && typeof data.eventData === "object"
+          ? (data.eventData as Record<string, unknown>)
+          : {};
+      if (typeof eventData.outputActive === "boolean") {
+        streaming = eventData.outputActive;
+      }
+    }
     return;
   }
   if (frame.op !== 7) return;
@@ -318,6 +338,40 @@ export async function listObsBrowserSources(): Promise<string[]> {
   );
 }
 
+function streamActionFor(command: string): ObsStreamAction | null {
+  try {
+    const parsed = JSON.parse(command) as Record<string, unknown>;
+    if (parsed.requestType === "ToggleStream") return "toggle";
+    if (parsed.requestType === "StartStream") return "start";
+    if (parsed.requestType === "StopStream") return "stop";
+  } catch {
+    // Invalid commands are rejected when saved/sent rather than listed.
+  }
+  return null;
+}
+
+export function listObsPublicControls(): ObsPublicControl[] {
+  return getObsSettings().commands
+    .filter((control) => control.enabled)
+    .map((control) => ({
+      id: control.id,
+      label: control.label,
+      streamAction: streamActionFor(control.command),
+    }));
+}
+
+export async function refreshObsStatus(): Promise<ObsStatus> {
+  const settings = getObsRuntimeSettings();
+  if (!settings.host.trim()) return getObsStatus();
+  try {
+    const result = await callObs("GetStreamStatus");
+    if (typeof result.outputActive === "boolean") streaming = result.outputActive;
+  } catch (error) {
+    setError(error);
+  }
+  return getObsStatus();
+}
+
 export async function sendObsPage(direction: -1 | 1): Promise<void> {
   const settings = getObsRuntimeSettings();
   const label = direction < 0 ? "Page Previous" : "Page Next";
@@ -348,6 +402,7 @@ export function getObsStatus(): ObsStatus {
   return {
     configured: Boolean(settings.host.trim()),
     connected,
+    streaming,
     host: settings.host,
     protocol: settings.protocol,
     lastError,
