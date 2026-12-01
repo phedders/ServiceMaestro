@@ -101,7 +101,7 @@ test("live page commands are forwarded to OBS while the transport toggle is acti
       0,
       "text",
       "Presentation",
-      "First page\\\\nSecond line\\\\nThird line\\\\nFourth line",
+      "First page\\nSecond line\\nThird line\\nFourth line\\nFifth line\\nSixth line",
     );
     live.start("setlist-obs", "live");
 
@@ -131,6 +131,28 @@ test("live page commands are forwarded to OBS while the transport toggle is acti
     const local = await command({ type: "page", delta: 1 });
     const afterLocal = live.getState();
 
+    const remote = async (direction) => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/live/r-" + direction,
+        headers: { cookie },
+      });
+      return {
+        status: response.statusCode,
+        body: JSON.parse(response.body),
+      };
+    };
+    const obsTarget = await command({ type: "rClickerTarget", value: "obs" });
+    const rNextObs = await remote("next");
+    const afterRNextObs = live.getState();
+    const rPrevObs = await remote("prev");
+    const afterRPrevObs = live.getState();
+    const smTarget = await command({ type: "rClickerTarget", value: "sm" });
+    const rPrevSm = await remote("prev");
+    const afterRPrevSm = live.getState();
+    const rNextSm = await remote("next");
+    const afterRNextSm = live.getState();
+
     live.stop();
     resetObsConnection();
     await app.close();
@@ -150,6 +172,12 @@ test("live page commands are forwarded to OBS while the transport toggle is acti
         pageIndex: afterLocal.pageIndex,
         obsForward: afterLocal.obsForward,
       },
+      obsTarget: obsTarget.body.state.rClickerTarget,
+      rNextObs: { status: rNextObs.status, pageIndex: afterRNextObs.pageIndex },
+      rPrevObs: { status: rPrevObs.status, pageIndex: afterRPrevObs.pageIndex },
+      smTarget: smTarget.body.state.rClickerTarget,
+      rPrevSm: { status: rPrevSm.status, pageIndex: afterRPrevSm.pageIndex },
+      rNextSm: { status: rNextSm.status, pageIndex: afterRNextSm.pageIndex },
       requests,
     }));
   `;
@@ -176,19 +204,32 @@ test("live page commands are forwarded to OBS while the transport toggle is acti
   assert.equal(data.forwardedStatus, 200);
   assert.equal(data.afterForward.obsForward, true);
   assert.equal(data.afterForward.pageIndex, data.before.pageIndex);
-  assert.equal(data.requests.length, 1);
-  assert.equal(data.requests[0].requestType, "CallVendorRequest");
-  assert.equal(data.requests[0].requestData.vendorName, "obs-browser-hid");
-  assert.equal(data.requests[0].requestData.requestType, "SendKey");
-  assert.deepEqual(data.requests[0].requestData.requestData, {
-    sourceName: "current",
-    key: "Right",
-  });
-
   assert.equal(data.off, false);
   assert.equal(data.localStatus, 200);
   assert.equal(data.afterLocal.obsForward, false);
-  assert.equal(data.requests.length, 1);
+  assert.equal(data.afterLocal.pageIndex, 1);
+
+  assert.equal(data.obsTarget, "obs");
+  assert.equal(data.rNextObs.status, 200);
+  assert.equal(data.rNextObs.pageIndex, 1);
+  assert.equal(data.rPrevObs.status, 200);
+  assert.equal(data.rPrevObs.pageIndex, 1);
+  assert.equal(data.smTarget, "sm");
+  assert.equal(data.rPrevSm.status, 200);
+  assert.equal(data.rPrevSm.pageIndex, 0);
+  assert.equal(data.rNextSm.status, 200);
+  assert.equal(data.rNextSm.pageIndex, 1);
+
+  assert.equal(data.requests.length, 3);
+  for (const request of data.requests) {
+    assert.equal(request.requestType, "CallVendorRequest");
+    assert.equal(request.requestData.vendorName, "obs-browser-hid");
+    assert.equal(request.requestData.requestType, "SendKey");
+    assert.equal(request.requestData.requestData.sourceName, "current");
+  }
+  assert.equal(data.requests[0].requestData.requestData.key, "Right");
+  assert.equal(data.requests[1].requestData.requestData.key, "Right");
+  assert.equal(data.requests[2].requestData.requestData.key, "Left");
 
   fs.rmSync(dir, { recursive: true, force: true });
 });

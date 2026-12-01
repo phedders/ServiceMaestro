@@ -138,7 +138,8 @@ acceptance specifications. Do not remove or regress capabilities from earlier pr
 > topic subscriptions, incoming command mappings with source-client filters, payload templates and
 > protected-path blocking, outgoing status information and configurable live/menu controls. Add OBS
 > as an Off/Local/Shared adapter using obs-websocket: host/protocol/password, page previous/next
-> stanzas, custom command buttons with OBS/Transport/Both placement, optional source-name override
+> stanzas, a remote-clicker SM/OBS routing toggle for the `r-prev`/`r-next` endpoints, custom
+> command buttons with OBS/Transport/Both placement, optional source-name override
 > with source selector, scene list preview/program switching, stream controls with confirmation,
 > and live program/preview scene colouring. Add an AV Bridge adapter that manages multiple
 > AV-WS-Bridge connections and multiple discovered devices per connection, with per-device V-1HD

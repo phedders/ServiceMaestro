@@ -103,6 +103,7 @@ export function idleState(): LiveState {
     queuedOutOfDatePages: [],
     stagePreview: false,
     obsForward: false,
+    rClickerTarget: "sm",
     mode: "idle",
     title: "",
     blank: false,
@@ -578,6 +579,7 @@ class LiveService {
       if (typeof state.bibleVerseNumbers !== "boolean") state.bibleVerseNumbers = true;
       if (typeof state.pagesOutOfDate !== "boolean") state.pagesOutOfDate = false;
       if (typeof state.obsForward !== "boolean") state.obsForward = false;
+      if (state.rClickerTarget !== "obs") state.rClickerTarget = "sm";
       state.stagePreview = false;
       if (state.transition !== "scroll") state.transition = "fade";
       if (typeof state.halfPageMode !== "boolean") state.halfPageMode = false;
@@ -642,6 +644,7 @@ class LiveService {
       queuedOutOfDatePages: [],
       stagePreview: false,
       obsForward: false,
+      rClickerTarget: "sm",
       mode: first.kind,
       title: first.title,
       blank: true,
@@ -869,6 +872,17 @@ class LiveService {
       case "obsForward": {
         state.obsForward =
           typeof command.value === "boolean" ? command.value : !state.obsForward;
+        break;
+      }
+      case "rClickerTarget": {
+        state.rClickerTarget =
+          command.value === "obs"
+            ? "obs"
+            : command.value === "sm"
+              ? "sm"
+              : state.rClickerTarget === "sm"
+                ? "obs"
+                : "sm";
         break;
       }
       case "nextHalf": {

@@ -28,6 +28,7 @@ export function Transport({
     queuedSelection &&
     Boolean(live.queuedPages?.length);
   const previewHighlighted = previewAvailable && !live.stagePreview;
+  const rClickerTarget = live.rClickerTarget ?? "sm";
   const shownMaxLines =
     queuedSelection && live.queuedMaxLines != null ? live.queuedMaxLines : live.maxLines;
   const queuedKind =
@@ -116,6 +117,36 @@ export function Transport({
         >
           Forward to OBS-Browser
         </button>
+        <div
+          className="transport-segment"
+          role="group"
+          aria-label="Remote clicker destination"
+          title="Remote clicker endpoints: SM moves the live queue, OBS sends the configured OBS Page Previous/Next key (default Left/Right)"
+        >
+          <span className="transport-segment-label">R-Clicker 2</span>
+          <div className="segmented-buttons">
+            <button
+              type="button"
+              className={`button small ${rClickerTarget === "sm" ? "active" : ""}`}
+              disabled={!active}
+              aria-pressed={rClickerTarget === "sm"}
+              onClick={() => onCommand({ type: "rClickerTarget", value: "sm" })}
+              title="Map r-prev/r-next to Service Maestro previous/next"
+            >
+              SM
+            </button>
+            <button
+              type="button"
+              className={`button small ${rClickerTarget === "obs" ? "active" : ""}`}
+              disabled={!active}
+              aria-pressed={rClickerTarget === "obs"}
+              onClick={() => onCommand({ type: "rClickerTarget", value: "obs" })}
+              title="Map r-prev/r-next to the OBS Browser HID Left/Right keys"
+            >
+              OBS
+            </button>
+          </div>
+        </div>
       </div>
       <ObsTransportControls notify={notify} disabled={!active} />
       <div className="transport-row">

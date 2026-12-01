@@ -14,7 +14,7 @@ _sm_complete() {
     return 0
   fi
 
-  local commands="login logout status control api setlists songs start apply stop next prev page goto-page goto-item blank show transpose lines footer bible-verses quick-text autoplay items"
+  local commands="login logout status control api setlists songs start apply stop next prev r-next r-prev page goto-page goto-item blank show transpose lines footer bible-verses quick-text autoplay items"
   if [[ $COMP_CWORD -eq 1 ]]; then
     COMPREPLY=( $(compgen -W "$commands" -- "$cur") )
     return 0

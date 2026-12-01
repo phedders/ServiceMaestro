@@ -11,6 +11,7 @@ Examples:
   tools/sm setlists
   tools/sm start "Sunday morning"
   tools/sm next
+  tools/sm r-next
   tools/sm blank
   tools/sm control
   tools/sm api GET /api/live
@@ -718,6 +719,7 @@ def build_parser() -> argparse.ArgumentParser:
             "  sm setlists\n"
             "  sm start \"Sunday morning\"\n"
             "  sm next\n"
+            "  sm r-next\n"
             "  sm next-half\n"
             "  sm blank\n"
             "  sm api POST /api/live/command '{\"type\":\"page\",\"delta\":1}'\n"
@@ -783,6 +785,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("prev", help="Previous page / previous item at the boundary").set_defaults(
         handler="live"
     )
+    sub.add_parser(
+        "r-next",
+        help="Remote clicker next: SM or OBS depending on the transport toggle",
+    ).set_defaults(handler="remote-clicker", direction=1)
+    sub.add_parser(
+        "r-prev",
+        help="Remote clicker previous: SM or OBS depending on the transport toggle",
+    ).set_defaults(handler="remote-clicker", direction=-1)
     sub.add_parser(
         "next-half",
         aliases=["half-next"],
@@ -1033,6 +1043,13 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 if not rows:
                     print("No live session.")
+            return 0
+
+        if handler == "remote-clicker":
+            path = "/api/live/r-next" if args.direction > 0 else "/api/live/r-prev"
+            result = client.post(path)
+            state = result.get("state", result) if isinstance(result, dict) else {}
+            print_live_result(args, state)
             return 0
 
         if handler == "live":

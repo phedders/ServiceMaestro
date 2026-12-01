@@ -454,6 +454,11 @@ editable and support placeholders such as `{{event}}`, `{{type}}`, `{{channel}}`
 cannot target authentication, user, integration, MQTT, MIDI, security, activity, Git, settings or
 transfer endpoints.
 
+For a remote clicker, map buttons to `POST /api/live/r-next` and `POST /api/live/r-prev`. The Live
+transport **R-Clicker 2** toggle chooses whether those endpoints move the Service Maestro live
+queue or send the configured OBS Page Next/Previous keys (default Right/Left) through the OBS
+Browser HID source.
+
 The AV Bridge adapter supports Off, Local and Shared modes. Connections, devices, X32 slider
 configuration and mappings follow shared settings; bridge tokens stay local.
 

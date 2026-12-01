@@ -2074,6 +2074,8 @@ export interface LiveState {
   stagePreview: boolean;
   /** Forward page previous/next to the configured OBS browser source. */
   obsForward: boolean;
+  /** Destination for the remote clicker endpoints (`r-prev` / `r-next`). */
+  rClickerTarget: "sm" | "obs";
   mode:
     | "song"
     | "text"
@@ -3315,6 +3317,10 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("transition"), value: z.enum(["fade", "scroll"]) }),
   z.object({ type: z.literal("stagePreview") }),
   z.object({ type: z.literal("obsForward"), value: z.boolean().optional() }),
+  z.object({
+    type: z.literal("rClickerTarget"),
+    value: z.enum(["sm", "obs"]).optional(),
+  }),
   z.object({ type: z.literal("page"), delta: z.number().int().min(-50).max(50) }),
   z.object({ type: z.literal("goto"), itemIndex: z.number().int().min(0).optional(), pageIndex: z.number().int().min(0).optional() }),
   z.object({ type: z.literal("queueItem"), itemIndex: z.number().int().min(0) }),

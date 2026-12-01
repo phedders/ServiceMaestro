@@ -1496,6 +1496,26 @@ body.resizing-live-queue {
   font-size: 0.79rem;
 }
 
+.transport-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+}
+
+.transport-segment-label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.transport-row .transport-segment .button {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  font-size: 0.75rem;
+}
+
 .transport .stepper {
   gap: 5px;
   font-size: 0.72rem;

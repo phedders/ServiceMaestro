@@ -13,6 +13,7 @@ export const EMPTY_LIVE: LiveState = {
   queuedOutOfDatePages: [],
   stagePreview: false,
   obsForward: false,
+  rClickerTarget: "sm",
   mode: "idle",
   title: "",
   blank: false,

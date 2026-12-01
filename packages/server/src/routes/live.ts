@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import {
   liveCommandSchema,
   liveApplySchema,
@@ -12,6 +12,27 @@ import { requireAuth, requirePermission } from "../auth.js";
 import { live } from "../live.js";
 import { sendObsPage } from "../obs-control.js";
 import { isObsEnabled } from "../integrations.js";
+
+async function remoteClicker(direction: -1 | 1, reply: FastifyReply) {
+  const state = live.getState();
+  if (state.rClickerTarget === "obs") {
+    if (!isObsEnabled()) {
+      return reply.code(409).send({ error: "OBS is not enabled" });
+    }
+    try {
+      await sendObsPage(direction);
+    } catch (error) {
+      return reply.code(502).send({
+        error:
+          error instanceof Error
+            ? `OBS forward failed: ${error.message}`
+            : "OBS forward failed",
+      });
+    }
+    return { state: live.getState() };
+  }
+  return { state: live.command({ type: "page", delta: direction }) };
+}
 
 export async function liveRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/live", { preHandler: requireAuth }, async () => {
@@ -63,6 +84,18 @@ export async function liveRoutes(app: FastifyInstance): Promise<void> {
       }
       return { state: live.command(parsed.data) };
     },
+  );
+
+  app.post(
+    "/api/live/r-prev",
+    { preHandler: [requireAuth, requirePermission("live")] },
+    async (_request, reply) => remoteClicker(-1, reply),
+  );
+
+  app.post(
+    "/api/live/r-next",
+    { preHandler: [requireAuth, requirePermission("live")] },
+    async (_request, reply) => remoteClicker(1, reply),
   );
 
   app.post(

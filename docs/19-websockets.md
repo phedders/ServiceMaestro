@@ -123,6 +123,8 @@ messages to merge.
   "halfPageMode": false,
   "halfPageOffset": 0,
   "stagePreview": false,
+  "obsForward": false,
+  "rClickerTarget": "sm",
   "maxLines": 4,
   "transpose": 0,
   "footer": "",
@@ -169,6 +171,7 @@ Key fields:
 | `halfPageMode`, `halfPageOffset` | Half-page scroll preview state. `halfPageOffset = 1` shows the lower half of the current page and the top of the next; `0` shows the top half of the current page. |
 | `pagesOutOfDate` | True after a max-lines change until the operator reselects a page. |
 | `stagePreview`, `queuedItemIndex`, `queuedPages` | A queued item selected from the set list, and whether outputs with **Show previews** enabled are showing that queued item instead of the live pages. |
+| `obsForward`, `rClickerTarget` | OBS routing controls. `obsForward` sends ordinary page next/previous to OBS. `rClickerTarget` is `sm` or `obs` and chooses where `/api/live/r-next` and `/api/live/r-prev` go. |
 | `outOfDatePages`, `queuedOutOfDatePages` | Page indexes with a saved page edit waiting for a reload. Clicking the page reloads the edited content. |
 | `transpose`, `maxLines`, `footer` | Current live overrides. |
 | `bibleVerseNumbers` | Show or hide the superscript verse numbers on Bible paragraph pages. Defaults to `true`. |
@@ -236,6 +239,8 @@ Valid payloads:
 | `{ "type": "prev" }` | Go back one page, then into the previous item at the item boundary. |
 | `{ "type": "transition", "value": "scroll" }` | Set the fullscreen page-change transition to `fade` or `scroll`. |
 | `{ "type": "stagePreview" }` | Toggle the queued item from page 1 on outputs with Show previews enabled; the live pages and other outputs are unchanged. Only valid while the queued item is not live. |
+| `{ "type": "obsForward", "value": true }` | Route ordinary page next/previous commands to the configured OBS Browser HID source. Omit `value` to toggle. |
+| `{ "type": "rClickerTarget", "value": "obs" }` | Choose where the remote clicker endpoints send: `sm` for the live queue or `obs` for the configured OBS Page Next/Previous keys. Omit `value` to toggle. |
 | `{ "type": "nextHalf" }` | Scroll fullscreen/lower-third outputs up by half a page and reveal the top half of the next page. Repeating advances through the item in half-page steps; on the last page it scrolls that page's top half to the top, then a further press shows the full final page. Stage and chords outputs show the same half-step as a close pair of half sections at normal page size when they preview upcoming pages. |
 | `{ "type": "prevHalf" }` | Scroll back by half a page, reversing `nextHalf`. From the full last page it first shows the final page's half view; on earlier pages it shows the lower half of the previous page, and at the first page it returns to the normal full-page view. |
 | `{ "type": "page", "delta": 1 }` | Move by `-50…50` pages. A forward move commits a queued item first. Page boundaries follow the global **Live navigation** setting. |
@@ -290,9 +295,16 @@ The control UI uses these HTTP endpoints while listening to the socket for state
 | Endpoint | Body | Result |
 | --- | --- | --- |
 | `POST /api/live/command` | Same payload as `live:command` | `{ "state": LiveState }`, or `400` with validation issues |
+| `POST /api/live/r-next` | none | `{ "state": LiveState }` |
+| `POST /api/live/r-prev` | none | `{ "state": LiveState }` |
 | `POST /api/live/quick-text` | `{ "text": "…", "mode": "direct" }` | `{ "state": LiveState }`, or `400` for invalid text |
 
-Both require an authenticated session and live write permission. The HTTP responses return the new
+`r-next` and `r-prev` are stable remote-clicker entry points. When the Live transport
+**R-Clicker 2** toggle is set to **SM**, they move the live queue like page next/previous. When set
+to **OBS**, they send the configured OBS Page Next/Previous key (defaults: Right and Left) to the
+OBS Browser HID source instead.
+
+All require an authenticated session and live write permission. The HTTP responses return the new
 state directly, which makes them convenient for scripts that do not need the realtime stream. Unlike
 the socket events, HTTP rejects invalid payloads with a `400` response.
 
