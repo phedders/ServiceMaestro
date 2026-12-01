@@ -1,9 +1,11 @@
 package main
 
-import "testing"
+import (
+	"testing"
+)
 
-func TestChocolateForwardsMidiEvents(t *testing.T) {
-	model := &ChocolateModel{}
+func TestGenericForwardsMidiEvents(t *testing.T) {
+	model := &GenericModel{}
 	if model.ParseMIDI([]byte{0x90, 36, 127, 0xb0, 20, 64, 0xc0, 5, 0xe0, 0x00, 0x40}) {
 		t.Fatal("controller should not report state changes")
 	}
@@ -28,8 +30,8 @@ func TestChocolateForwardsMidiEvents(t *testing.T) {
 	}
 }
 
-func TestChocolateChordInPressOrder(t *testing.T) {
-	model := &ChocolateModel{}
+func TestGenericChordInPressOrder(t *testing.T) {
+	model := &GenericModel{}
 	model.ParseMIDI([]byte{
 		0x90, 36, 127,
 		0x90, 38, 127,
@@ -58,8 +60,8 @@ func TestChocolateChordInPressOrder(t *testing.T) {
 	}
 }
 
-func TestChocolateSingleButtonHasNoChord(t *testing.T) {
-	model := &ChocolateModel{}
+func TestGenericSingleButtonHasNoChord(t *testing.T) {
+	model := &GenericModel{}
 	model.ParseMIDI([]byte{0x90, 36, 127, 0x80, 36, 0})
 	events := model.TakeMidiEvents()
 	if len(events) != 2 {
@@ -72,8 +74,8 @@ func TestChocolateSingleButtonHasNoChord(t *testing.T) {
 	}
 }
 
-func TestChocolateControlChangeChord(t *testing.T) {
-	model := &ChocolateModel{}
+func TestGenericControlChangeChord(t *testing.T) {
+	model := &GenericModel{}
 	model.ParseMIDI([]byte{
 		0xb0, 20, 127,
 		0xb0, 21, 127,
@@ -89,8 +91,8 @@ func TestChocolateControlChangeChord(t *testing.T) {
 	}
 }
 
-func TestChocolateChordUsesPressOrder(t *testing.T) {
-	model := &ChocolateModel{}
+func TestGenericChordUsesPressOrder(t *testing.T) {
+	model := &GenericModel{}
 	model.ParseMIDI([]byte{
 		0x90, 40, 127,
 		0x90, 36, 127,
@@ -101,4 +103,26 @@ func TestChocolateChordUsesPressOrder(t *testing.T) {
 	if chord.ChordName != "Note 40 (ch 1) + Note 36 (ch 1)" {
 		t.Fatalf("chord name = %q", chord.ChordName)
 	}
+}
+
+func TestChocolateAliasUsesGenericModel(t *testing.T) {
+	model, err := newModel("chocolate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if model.Name() != "generic" {
+		t.Fatalf("alias model = %q", model.Name())
+	}
+	models := availableModels()
+	for _, name := range models {
+		if name == "chocolate" {
+			t.Fatal("chocolate should be an alias, not a listed model")
+		}
+	}
+	for _, name := range models {
+		if name == "generic" {
+			return
+		}
+	}
+	t.Fatal("generic model is not registered")
 }

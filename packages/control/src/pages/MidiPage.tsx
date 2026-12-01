@@ -174,7 +174,7 @@ export default function MidiPage({
       setDevices(result.devices);
       if (result.devices.length) {
         const preferred =
-          result.devices.find((device) => device.model === "chocolate") ??
+          result.devices.find((device) => device.model === "generic") ??
           result.devices[0];
         const current = settings.deviceId.trim();
         if (!current || !result.devices.some((device) => device.id === current)) {
@@ -231,7 +231,7 @@ export default function MidiPage({
   return (
     <div className="config-page midi-page">
       <p className="hint">
-        The MIDI controller adapter connects to an AV-WS-Bridge device such as the M-VAVE Chocolate.
+        The MIDI controller adapter connects to an AV-WS-Bridge generic MIDI controller, such as the M-VAVE Chocolate.
         Every MIDI event is shown here and can be mapped to a Service Maestro API endpoint. Chord
         events are generated when additional buttons are pressed before the first button is released.
       </p>
@@ -279,7 +279,7 @@ export default function MidiPage({
               list="midi-device-options"
               value={settings.deviceId}
               onChange={(event) => update({ deviceId: event.target.value })}
-              placeholder="chocolate"
+              placeholder="generic"
             />
             <datalist id="midi-device-options">
               {devices.map((device) => (

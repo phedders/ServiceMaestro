@@ -2,8 +2,9 @@
 
 `clients/av-ws-bridge` is a small static Go binary that runs on the computer connected to AV
 hardware. It exposes a WebSocket API for Service Maestro and sends MIDI control messages. The
-current models are the Roland V-1HD vision mixer, Behringer X32/M32 audio desk and M-VAVE Chocolate
-MIDI foot controller; new devices can be added behind the same WebSocket API. One bridge process can connect several devices at the same
+current models are the Roland V-1HD vision mixer, Behringer X32/M32 audio desk and a generic MIDI
+controller (for example the M-VAVE Chocolate foot controller); new devices can be added behind the
+same WebSocket API. One bridge process can connect several devices at the same
 time, each with its own MIDI transport and WebSocket endpoint.
 
 The hardware and Service Maestro server do not need to be on the same network.
@@ -11,9 +12,9 @@ The hardware and Service Maestro server do not need to be on the same network.
 ## Supported models
 
 ```text
-v1hd      Roland V-1HD standard MIDI mode
-x32       Behringer X32 / M32 audio desk
-chocolate M-VAVE Chocolate MIDI foot controller
+v1hd    Roland V-1HD standard MIDI mode
+x32     Behringer X32 / M32 audio desk
+generic Generic MIDI controller; forwards all MIDI events
 ```
 
 Use `-model v1hd` or `-model x32` for a single device and `-list-models` to list models. Future
@@ -35,14 +36,18 @@ The bridge maps the V-1HD Standard Mode MIDI implementation:
 Set the V-1HD MIDI receive source and channel in its menu to match the bridge. The default bridge
 channel is 1.
 
-## Chocolate controller
+## Generic MIDI controller
 
-The `chocolate` model is input-only and forwards every complete MIDI message to connected WebSocket
-clients as a `midi` message. It does not change mixer state.
+The `generic` model is input-only and forwards every complete MIDI message to connected WebSocket
+clients as a `midi` message. It does not change mixer state. Use it for the M-VAVE Chocolate or any
+other controller whose events should be discovered and mapped.
 
 ```sh
-./av-ws-bridge -device 'id=chocolate,model=chocolate,midi=/dev/snd/midiC3D0'
+./av-ws-bridge -device 'id=generic,model=generic,midi=/dev/snd/midiC3D0'
 ```
+
+`chocolate` remains accepted as an alias for existing configs. New configurations should use
+`generic`.
 
 The M-VAVE Chocolate can be used over its USB-C MIDI interface, its MIDI TRS output, or any
 Bluetooth MIDI bridge that exposes a MIDI transport to the computer (for example a serial or TCP
@@ -140,8 +145,8 @@ Example:
       "midi": "tcp://127.0.0.1:7000"
     },
     {
-      "id": "chocolate",
-      "model": "chocolate",
+      "id": "generic",
+      "model": "generic",
       "midi": "/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00"
     }
   ]
@@ -171,7 +176,7 @@ Linux with a class-compliant USB MIDI device:
 devices, or specify one. Prefer stable `/dev/snd/by-id/...` paths for repeatable connections:
 
 ```sh
-./av-ws-bridge -model chocolate -midi '/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00' -token 'shared-secret'
+./av-ws-bridge -model generic -midi '/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00' -token 'shared-secret'
 ```
 
 Serial MIDI adapter:
@@ -200,7 +205,7 @@ V-1HD and X32 in one bridge process:
 `-device` is repeatable and accepts:
 
 - `id` — URL-safe device name, defaulting to the model name
-- `model` — `v1hd` or `x32`
+- `model` — `v1hd`, `x32` or `generic`
 - `midi` — `auto`, raw ALSA path, `serial:<device>` or `tcp://host:port`
 - `channel` — V-1HD MIDI channel, default 1
 - `baud` — optional per-device serial baud rate
@@ -212,7 +217,7 @@ node rather than the raw `midiC*D*` node; the bridge resolves the card to its ra
 automatically and keeps the stable alias for reconnects.
 
 ```sh
-./av-ws-bridge -model chocolate \
+./av-ws-bridge -model generic \
   -device '/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00'
 ```
 
@@ -357,16 +362,16 @@ broadcasts contain the monitored values:
 
 ### MIDI controller events
 
-Chocolate devices broadcast every MIDI event, including generated chords:
+Generic controller devices broadcast every MIDI event, including generated chords:
 
 ```json
-{"type":"midi","device":"chocolate","events":[{"type":"noteOn","channel":1,"number":36,"value":127,"raw":[144,36,127]},{"type":"chord","chord":["note:1:36","note:1:38"],"chordName":"Note 36 (ch 1) + Note 38 (ch 1)"}]}
+{"type":"midi","device":"generic","events":[{"type":"noteOn","channel":1,"number":36,"value":127,"raw":[144,36,127]},{"type":"chord","chord":["note:1:36","note:1:38"],"chordName":"Note 36 (ch 1) + Note 38 (ch 1)"}]}
 ```
 
 Connection changes are broadcast as:
 
 ```json
-{"type":"connection","device":"chocolate","connected":true,"error":""}
+{"type":"connection","device":"generic","connected":true,"error":""}
 ```
 
 ## Service Maestro configuration
@@ -407,7 +412,7 @@ process can serve both adapters using `/ws/v1hd` and `/ws/x32`.
 ### MIDI controller adapter
 
 Enable **MIDI controller** under Settings → External adapters. In the MIDI controller page set the
-AV-WS-Bridge HTTP base URL, the bridge token, and discover/select the Chocolate device.
+AV-WS-Bridge HTTP base URL, the bridge token, and discover/select the generic controller device.
 
 The page shows the latest MIDI events, including chords with their ordered names. Use **Map** on an
 event to create an API mapping. A mapping matches event type, optional channel, number and value,

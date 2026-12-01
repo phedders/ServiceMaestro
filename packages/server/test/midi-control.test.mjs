@@ -44,11 +44,11 @@ test("discovers a bridge controller and receives MIDI and chord events", () => {
       if (request.url.startsWith("/devices")) {
         response.setHeader("content-type", "application/json");
         response.end(JSON.stringify({
-          defaultDevice: "chocolate",
+          defaultDevice: "generic",
           devices: [{
-            device: "chocolate",
-            model: "chocolate",
-            modelDescription: "M-VAVE Chocolate MIDI Foot Controller (BT 4)",
+            device: "generic",
+            model: "generic",
+            modelDescription: "Generic MIDI controller (all MIDI events)",
             connected: true,
             midiSource: "/dev/snd/midiC3D0",
             midiChannel: 1,
@@ -62,24 +62,24 @@ test("discovers a bridge controller and receives MIDI and chord events", () => {
     });
     const wss = new WebSocketServer({ server });
     wss.on("connection", (ws, request) => {
-      if (!request.url.startsWith("/ws/chocolate")) {
+      if (!request.url.startsWith("/ws/generic")) {
         ws.close(4004, "wrong device");
         return;
       }
       ws.send(JSON.stringify({
         type: "hello",
-        device: "chocolate",
+        device: "generic",
         connected: true,
-        version: "0.6.0",
-        model: "chocolate",
-        modelDescription: "M-VAVE Chocolate MIDI Foot Controller (BT 4)",
+        version: "0.7.0",
+        model: "generic",
+        modelDescription: "Generic MIDI controller (all MIDI events)",
         midiSource: "/dev/snd/midiC3D0",
         midiChannel: 1,
       }));
       setTimeout(() => {
         ws.send(JSON.stringify({
           type: "midi",
-          device: "chocolate",
+          device: "generic",
           events: [
             { type: "noteOn", channel: 1, number: 36, value: 127, status: 144, raw: [144, 36, 127] },
             { type: "noteOn", channel: 1, number: 38, value: 127, status: 144, raw: [144, 38, 127] },
@@ -104,7 +104,7 @@ test("discovers a bridge controller and receives MIDI and chord events", () => {
     });
     saveMidiSettings({
       bridgeUrl,
-      deviceId: "chocolate",
+      deviceId: "generic",
       token: "bridge-token",
       mappings: [{
         id: "chord-map",
@@ -182,8 +182,8 @@ test("discovers a bridge controller and receives MIDI and chord events", () => {
   const data = JSON.parse(result.stdout);
 
   assert.equal(data.discovered.length, 1);
-  assert.equal(data.discovered[0].id, "chocolate");
-  assert.equal(data.discovered[0].model, "chocolate");
+  assert.equal(data.discovered[0].id, "generic");
+  assert.equal(data.discovered[0].model, "generic");
   assert.equal(data.connected.connected, true);
   assert.equal(data.connected.deviceConnected, true);
   assert.equal(data.status.connected, true);

@@ -1083,7 +1083,7 @@ export default function SettingsPage({
                     key: "midi",
                     label: "MIDI controller",
                     description:
-                      "Discover M-VAVE Chocolate foot-controller events and map them to Service Maestro API endpoints.",
+                      "Discover generic MIDI controller events, including chords, and map them to Service Maestro API endpoints.",
                   },
                 ] as const
               ).map((adapter) => (

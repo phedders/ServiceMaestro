@@ -34,11 +34,11 @@ func TestParseDeviceConfig(t *testing.T) {
 	if _, err := parseDeviceConfig("model=x32,id=bad/id", 31250, "v1hd"); err == nil {
 		t.Fatal("invalid id should fail")
 	}
-	pathDevice, err := parseDeviceConfig("/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00", 31250, "chocolate")
+	pathDevice, err := parseDeviceConfig("/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00", 31250, "generic")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pathDevice.Model != "chocolate" || pathDevice.MIDI != "/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00" {
+	if pathDevice.Model != "generic" || pathDevice.MIDI != "/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00" {
 		t.Fatalf("unexpected path device: %+v", pathDevice)
 	}
 	if pathDevice.ID != "usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00" {
@@ -182,14 +182,14 @@ func TestDeviceConfigsRawPaths(t *testing.T) {
 	configs, err := deviceConfigs([]string{
 		"/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00",
 		"/dev/snd/by-id/usb-Other_Pedal_1234-00",
-	}, DeviceConfig{Model: "chocolate"}, 31250)
+	}, DeviceConfig{Model: "generic"}, 31250)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(configs) != 2 {
 		t.Fatalf("configs = %d", len(configs))
 	}
-	if configs[0].Model != "chocolate" || configs[1].Model != "chocolate" {
+	if configs[0].Model != "generic" || configs[1].Model != "generic" {
 		t.Fatalf("models = %+v", configs)
 	}
 	if configs[0].ID == configs[1].ID {

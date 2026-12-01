@@ -16,7 +16,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-const version = "0.6.0"
+const version = "0.7.0"
 
 type Bridge struct {
 	id              string
@@ -424,7 +424,7 @@ func main() {
 	midi := flag.String("midi", "auto", "auto, /dev/snd/by-id/..., /dev/snd/midiC*D*, tcp://host:port or serial:<device>")
 	baud := flag.Int("baud", 31250, "serial MIDI baud rate")
 	channel := flag.Int("channel", 1, "MIDI channel 1-16 for V-1HD models")
-	modelName := flag.String("model", "v1hd", "device model (v1hd or x32)")
+	modelName := flag.String("model", "v1hd", "device model (v1hd, x32 or generic)")
 	devicesFlag := deviceFlags{}
 	flag.Var(&devicesFlag, "device", "device path or id=...,model=...,midi=... (repeatable; bare paths use -model)")
 	configFile := flag.String("config", "", "config file (default ~/.config/AV-WS-Bridge/config.json)")

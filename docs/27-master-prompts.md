@@ -158,7 +158,7 @@ acceptance specifications. Do not remove or regress capabilities from earlier pr
 > serial or TCP loss. Implement the V-1HD model (bank select/program
 > change inputs, transformer A/B, A-B fader and output fade) and the X32/M32 model (MIDI ch 1/2/3
 > faders/mutes/pans for channels, auxes, FX, buses, matrices, mains and DCAs, running-status-safe
-> monitoring). Add a `chocolate` input model for the M-VAVE Chocolate foot controller that forwards
+> monitoring). Add a `generic` input model for MIDI foot controllers such as the M-VAVE Chocolate that forwards
 > all MIDI events and emits ordered chord events for overlapping presses. Add SysEx firmware uploads
 > from a native picker/browser page/CLI, progress and locking.
 > Add cross-platform static builds, desktop/autostart files, docs, and Service Maestro AV Bridge and

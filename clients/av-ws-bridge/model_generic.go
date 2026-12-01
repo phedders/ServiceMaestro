@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-type ChocolateModel struct {
+type GenericModel struct {
 	pending     []byte
 	running     byte
 	events      []MidiEvent
@@ -18,30 +18,30 @@ type ChocolateModel struct {
 }
 
 func init() {
-	registerModel("chocolate", func() Model {
-		return &ChocolateModel{}
+	registerModel("generic", func() Model {
+		return &GenericModel{}
 	})
 }
 
-func (m *ChocolateModel) Name() string {
-	return "chocolate"
+func (m *GenericModel) Name() string {
+	return "generic"
 }
 
-func (m *ChocolateModel) Description() string {
-	return "M-VAVE Chocolate MIDI Foot Controller (BT 4)"
+func (m *GenericModel) Description() string {
+	return "Generic MIDI controller (all MIDI events)"
 }
 
-func (m *ChocolateModel) Commands() []string {
+func (m *GenericModel) Commands() []string {
 	return []string{"raw"}
 }
 
-func (m *ChocolateModel) Snapshot() map[string]any {
+func (m *GenericModel) Snapshot() map[string]any {
 	return map[string]any{}
 }
 
-func (m *ChocolateModel) Command(message WsMessage, _ byte) ([]byte, error) {
+func (m *GenericModel) Command(message WsMessage, _ byte) ([]byte, error) {
 	if message.Command != "raw" || len(message.Bytes) == 0 {
-		return nil, fmt.Errorf("chocolate controller accepts only raw outgoing MIDI")
+		return nil, fmt.Errorf("generic MIDI controller accepts only raw outgoing MIDI")
 	}
 	out := make([]byte, len(message.Bytes))
 	for index, value := range message.Bytes {
@@ -53,7 +53,7 @@ func (m *ChocolateModel) Command(message WsMessage, _ byte) ([]byte, error) {
 	return out, nil
 }
 
-func (m *ChocolateModel) TakeMidiEvents() []MidiEvent {
+func (m *GenericModel) TakeMidiEvents() []MidiEvent {
 	events := m.events
 	m.events = nil
 	return events
@@ -67,7 +67,7 @@ func rawInts(data []byte) []int {
 	return raw
 }
 
-func (m *ChocolateModel) emit(kind string, status, channel, number, value int, data []byte) {
+func (m *GenericModel) emit(kind string, status, channel, number, value int, data []byte) {
 	m.record(MidiEvent{
 		Type:      kind,
 		Channel:   channel,
@@ -108,7 +108,7 @@ func chordButton(event MidiEvent) (press, release bool, key, label string) {
 	return press, release, key, label
 }
 
-func (m *ChocolateModel) record(event MidiEvent) {
+func (m *GenericModel) record(event MidiEvent) {
 	m.events = append(m.events, event)
 	press, release, key, label := chordButton(event)
 	if press {
@@ -149,7 +149,7 @@ func (m *ChocolateModel) record(event MidiEvent) {
 	m.chordSeen = nil
 }
 
-func (m *ChocolateModel) ParseMIDI(data []byte) bool {
+func (m *GenericModel) ParseMIDI(data []byte) bool {
 	if len(data) == 0 {
 		return false
 	}

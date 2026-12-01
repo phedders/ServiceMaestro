@@ -84,6 +84,9 @@ func availableModels() []string {
 
 func newModel(name string) (Model, error) {
 	key := strings.ToLower(strings.TrimSpace(name))
+	if key == "chocolate" {
+		key = "generic"
+	}
 	factory, ok := modelFactories[key]
 	if !ok {
 		return nil, fmt.Errorf("unknown vision mixer model %q; available models: %s", name, strings.Join(availableModels(), ", "))
