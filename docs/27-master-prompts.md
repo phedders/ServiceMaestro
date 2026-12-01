@@ -149,7 +149,7 @@ acceptance specifications. Do not remove or regress capabilities from earlier pr
 ## 12. AV-WS-Bridge hardware bridge
 
 > Build the static Go `AV-WS-Bridge` with a WebSocket server, health/firmware endpoints, MIDI
-> transports (Linux ALSA raw MIDI, serial and TCP relay), JSON command/ack/state protocol, device
+> transports (Linux ALSA raw MIDI, PipeWire MIDI, serial and TCP relay), JSON command/ack/state protocol, device
 > discovery, Linux StatusNotifierItem tray and concurrent multi-device support. Allow repeated
 > `-device id=...,model=...,midi=...` definitions, per-device `/ws/<id>` endpoints, a default
 > `/ws` endpoint, aggregate health and `/devices`; keep the one-device legacy flags working. Load

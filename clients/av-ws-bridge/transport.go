@@ -16,7 +16,23 @@ type Transport interface {
 func openTransport(spec string, baud int) (Transport, error) {
 	value := strings.TrimSpace(spec)
 	if value == "" || value == "auto" {
-		return openRawTransport("")
+		transport, err := openRawTransport("")
+		if err == nil {
+			return transport, nil
+		}
+		if len(pipeWireDevices()) > 0 {
+			return openPipeWireTransport("")
+		}
+		return nil, err
+	}
+	if value == "pipewire" || value == "pw" {
+		return openPipeWireTransport("")
+	}
+	if strings.HasPrefix(value, "pipewire:") {
+		return openPipeWireTransport(strings.TrimPrefix(value, "pipewire:"))
+	}
+	if strings.HasPrefix(value, "pw:") {
+		return openPipeWireTransport(strings.TrimPrefix(value, "pw:"))
 	}
 	if strings.HasPrefix(value, "tcp://") {
 		return openTCPTransport(strings.TrimPrefix(value, "tcp://"))
@@ -33,5 +49,5 @@ func openTransport(spec string, baud int) (Transport, error) {
 		}
 		return openRawTransport(value)
 	}
-	return nil, fmt.Errorf("unsupported MIDI transport %q; use auto, /dev/snd/midiC*D*, tcp://host:port or serial:<device>", spec)
+	return nil, fmt.Errorf("unsupported MIDI transport %q; use auto, pipewire[:source], /dev/snd/by-id/..., /dev/snd/midiC*D*, tcp://host:port or serial:<device>", spec)
 }

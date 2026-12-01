@@ -28,6 +28,7 @@ func discoverDevices() []MidiDevice {
 			})
 		}
 	}
+	devices = append(devices, pipeWireDevices()...)
 	sort.Slice(devices, func(i, j int) bool {
 		return devices[i].Label < devices[j].Label
 	})

@@ -39,7 +39,7 @@ test("connects to the AV-WS-Bridge X32 and sends fader commands", () => {
         ws.close(4001, "bad token");
         return;
       }
-      ws.send(JSON.stringify({ type: "hello", version: "0.7.1", model: "x32", modelDescription: "Behringer X32 / M32 (MIDI)", midiSource: "/dev/snd/midiC2D0", midiChannel: 1 }));
+      ws.send(JSON.stringify({ type: "hello", version: "0.8.0", model: "x32", modelDescription: "Behringer X32 / M32 (MIDI)", midiSource: "/dev/snd/midiC2D0", midiChannel: 1 }));
       ws.send(JSON.stringify({ type: "state", state }));
       ws.on("message", (raw) => {
         const message = JSON.parse(raw.toString());

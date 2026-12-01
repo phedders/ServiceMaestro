@@ -197,8 +197,9 @@ Linux with a class-compliant USB MIDI device:
 ./av-ws-bridge-linux-amd64 -listen 0.0.0.0:9123 -model v1hd -midi auto -token 'shared-secret'
 ```
 
-`-midi auto` chooses the first raw ALSA MIDI device. Use `-list` to print available raw MIDI
-devices, or specify one. Prefer stable `/dev/snd/by-id/...` paths for repeatable connections:
+`-midi auto` chooses the first raw ALSA MIDI device and falls back to PipeWire when no raw
+device is available. Use `-list` to print available ALSA, serial and PipeWire devices, or specify
+one. Prefer stable `/dev/snd/by-id/...` paths for repeatable ALSA connections:
 
 ```sh
 ./av-ws-bridge -model generic -midi '/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00' -token 'shared-secret'
@@ -217,7 +218,28 @@ TCP MIDI relay:
 ```
 
 Windows and macOS builds support `serial:` and `tcp://` transports. Linux also supports direct
-ALSA raw MIDI devices.
+ALSA raw MIDI devices and PipeWire MIDI.
+
+### PipeWire MIDI
+
+Linux can use PipeWire MIDI sources, including Bluetooth MIDI devices exposed through PipeWire's
+MIDI bridge. Select the first preferred PipeWire source automatically:
+
+```sh
+./av-ws-bridge -model generic -midi pipewire
+```
+
+Or select a specific `pw-link -o` source:
+
+```sh
+./av-ws-bridge -model generic \
+  -midi 'pipewire:Midi-Bridge:MIDI Pedal: Bluetooth (capture)'
+```
+
+`-list` includes PipeWire sources and their stable port names. The tray device menu also lists them.
+PipeWire MIDI input requires `pw-link`, `aconnect` and `aseqdump` (normally from `pipewire-utils`
+and `alsa-utils`). PipeWire sources are currently read-only; use an ALSA raw, serial or TCP
+transport when the bridge needs to send MIDI back to the device.
 
 V-1HD and X32 in one bridge process:
 
@@ -231,7 +253,7 @@ V-1HD and X32 in one bridge process:
 
 - `id` — URL-safe device name, defaulting to the model name
 - `model` — `v1hd`, `x32` or `generic`
-- `midi` — `auto`, raw ALSA path, `serial:<device>` or `tcp://host:port`
+- `midi` — `auto`, `pipewire[:source]`, raw ALSA path, `serial:<device>` or `tcp://host:port`
 - `channel` — V-1HD MIDI channel, default 1
 - `baud` — optional per-device serial baud rate
 
@@ -283,6 +305,9 @@ The tray menu shows:
 - **Quit AV-WS-Bridge**
 
 Use `-tray=false` for headless/server use.
+
+On Linux, the tray device list includes PipeWire MIDI sources such as Bluetooth MIDI pedals. Selecting
+one stores a `pipewire:` device specification.
 
 Desktop files are included in `packaging/av-ws-bridge/`:
 

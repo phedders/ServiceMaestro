@@ -63,7 +63,7 @@ test("connects multiple AV-WS-Bridge connections and devices", () => {
           ws.close(4001, "bad token");
           return;
         }
-        ws.send(JSON.stringify({ type: "hello", device, connected: true, version: "0.7.1", model, modelDescription, midiSource: "/dev/snd/test", midiChannel: 1 }));
+        ws.send(JSON.stringify({ type: "hello", device, connected: true, version: "0.8.0", model, modelDescription, midiSource: "/dev/snd/test", midiChannel: 1 }));
         ws.send(JSON.stringify({ type: "state", state }));
         ws.on("message", (raw) => {
           const message = JSON.parse(raw.toString());
