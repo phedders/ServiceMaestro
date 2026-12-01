@@ -64,6 +64,7 @@ import { churchsuiteRoutes } from "./routes/churchsuite.js";
 import { integrationRoutes } from "./routes/integrations.js";
 import { mqttRoutes } from "./routes/mqtt.js";
 import { obsRoutes } from "./routes/obs.js";
+import { v1hdRoutes } from "./routes/v1hd.js";
 import { layoutRoutes } from "./routes/layout.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { imageRoutes } from "./routes/images.js";
@@ -186,6 +187,7 @@ export async function buildApp(
   await app.register(integrationRoutes);
   await app.register(mqttRoutes);
   await app.register(obsRoutes);
+  await app.register(v1hdRoutes);
   await app.register(layoutRoutes);
   await app.register(settingsRoutes);
   await app.register(imageRoutes);

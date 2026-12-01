@@ -6,6 +6,7 @@ export interface AdapterAvailability {
   churchSuiteEnabled: boolean;
   mqttEnabled: boolean;
   obsEnabled: boolean;
+  v1hdEnabled: boolean;
   modes: IntegrationSettings;
   refresh: () => Promise<void>;
 }
@@ -15,7 +16,8 @@ const AdapterContext = createContext<AdapterAvailability>({
   churchSuiteEnabled: false,
   mqttEnabled: false,
   obsEnabled: false,
-  modes: { songSelect: "off", churchSuite: "off", mqtt: "off", obs: "off" },
+  v1hdEnabled: false,
+  modes: { songSelect: "off", churchSuite: "off", mqtt: "off", obs: "off", v1hd: "off" },
   refresh: async () => undefined,
 });
 

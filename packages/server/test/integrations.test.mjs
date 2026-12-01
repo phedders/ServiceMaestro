@@ -61,6 +61,7 @@ test("adapter availability is persisted and removes disabled SongSelect provider
     churchSuite: "local",
     mqtt: "off",
     obs: "off",
+    v1hd: "off",
   });
   assert.deepEqual(data.initialProviderIds, ["songselect"]);
   assert.deepEqual(data.disabledProviders, []);
@@ -70,12 +71,14 @@ test("adapter availability is persisted and removes disabled SongSelect provider
     churchSuite: "off",
     mqtt: "shared",
     obs: "off",
+    v1hd: "off",
   });
   assert.deepEqual(data.restored, {
     songSelect: "local",
     churchSuite: "local",
     mqtt: "off",
     obs: "off",
+    v1hd: "off",
   });
 });
 
@@ -126,11 +129,13 @@ test("migrates legacy adapter enable flags to local/off modes", () => {
     churchSuite: "local",
     mqtt: "local",
     obs: "off",
+    v1hd: "off",
   });
   assert.deepEqual(data.saved, {
     songSelect: "shared",
     churchSuite: "off",
     mqtt: "local",
     obs: "off",
+    v1hd: "off",
   });
 });

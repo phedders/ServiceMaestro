@@ -1411,6 +1411,7 @@ export interface IntegrationSettings {
   churchSuite: AdapterMode;
   mqtt: AdapterMode;
   obs: AdapterMode;
+  v1hd: AdapterMode;
 }
 
 export type MqttProtocol = "" | "mqtt" | "mqtts" | "ws" | "wss";
@@ -1488,6 +1489,7 @@ export interface SharedAdapterSettings {
   churchSuite?: boolean;
   mqtt?: Omit<MqttSettings, "hasPassword" | "clientId"> | null;
   obs?: Omit<ObsSettings, "hasPassword"> | null;
+  v1hd?: Omit<V1HdSettings, "hasToken"> | null;
 }
 
 export type ObsProtocol = "ws" | "wss";
@@ -1550,6 +1552,46 @@ export interface ObsPublicControl {
 export interface ObsSourceOverride {
   enabled: boolean;
   sourceName: string;
+}
+
+export type V1HdBank = "A" | "B";
+
+export interface V1HdState {
+  inputA: number;
+  inputB: number;
+  transformerA: boolean;
+  transformerB: boolean;
+  fader: number;
+  outputFade: number;
+}
+
+export interface V1HdSettings {
+  url: string;
+  hasToken: boolean;
+}
+
+export interface V1HdSettingsInput extends Omit<V1HdSettings, "hasToken"> {
+  token?: string;
+  clearToken?: boolean;
+}
+
+export interface V1HdStatus {
+  configured: boolean;
+  connected: boolean;
+  url: string;
+  lastError: string | null;
+  lastConnectedAt: string | null;
+  midiSource: string | null;
+  midiChannel: number | null;
+  state: V1HdState;
+}
+
+export interface V1HdCommand {
+  command: "input" | "transformer" | "fader" | "outputFade";
+  bank?: V1HdBank;
+  input?: number;
+  active?: boolean;
+  value?: number;
 }
 
 export interface ObsSceneList {
@@ -3416,6 +3458,7 @@ export const integrationSettingsSchema = z.object({
   churchSuite: adapterModeSchema,
   mqtt: adapterModeSchema,
   obs: adapterModeSchema.default("off"),
+  v1hd: adapterModeSchema.default("off"),
 });
 
 const mqttTopicPartSchema = z
@@ -3541,6 +3584,47 @@ export const obsSourceNameSchema = z.object({
   sourceName: z.string().trim().min(1).max(200),
 });
 
+export const v1hdSettingsInputSchema = z.object({
+  url: z.string().trim().max(500).default(""),
+  token: z.string().max(500).optional(),
+  clearToken: z.boolean().optional(),
+});
+
+export const v1hdCommandSchema = z
+  .object({
+    command: z.enum(["input", "transformer", "fader", "outputFade"]),
+    bank: z.enum(["A", "B"]).optional(),
+    input: z.number().int().min(1).max(4).optional(),
+    active: z.boolean().optional(),
+    value: z.number().int().min(0).max(127).optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.command === "input" && (!value.bank || !value.input)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "input commands need bank A/B and input 1-4",
+        path: ["input"],
+      });
+    }
+    if (value.command === "transformer" && (!value.bank || value.active === undefined)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "transformer commands need bank A/B and active",
+        path: ["active"],
+      });
+    }
+    if (
+      (value.command === "fader" || value.command === "outputFade") &&
+      value.value === undefined
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "slider commands need a value 0-127",
+        path: ["value"],
+      });
+    }
+  });
+
 export const obsSettingsInputSchema = z.object({
   host: z.string().trim().max(300).default(""),
   protocol: z.enum(["ws", "wss"]).default("ws"),
@@ -3562,6 +3646,10 @@ export const sharedAdapterSettingsSchema = z.object({
     .optional(),
   obs: obsSettingsInputSchema
     .omit({ password: true, clearPassword: true })
+    .nullable()
+    .optional(),
+  v1hd: v1hdSettingsInputSchema
+    .omit({ token: true, clearToken: true })
     .nullable()
     .optional(),
 });

@@ -37,6 +37,7 @@ import {
 import { getIntegrationSettings } from "./integrations.js";
 import { getMqttSettings } from "./mqtt-settings.js";
 import { getObsSettings } from "./obs-settings.js";
+import { getV1HdSettings } from "./v1hd-settings.js";
 import { getObsStatus } from "./obs-control.js";
 import { getAppSettings } from "./settings.js";
 
@@ -252,6 +253,7 @@ function options(): SystemInfoOption[] {
   const adapters = getIntegrationSettings();
   const mqtt = getMqttSettings();
   const obs = getObsSettings();
+  const v1hd = getV1HdSettings();
   const settings = getAppSettings();
   const gitRemotes = Object.values(GIT_REPOS).filter((repo) => repo.remote).length;
   const encryption = SECRET_KEY.trim()
@@ -298,6 +300,7 @@ function options(): SystemInfoOption[] {
     adapterOption("ChurchSuite", adapters.churchSuite),
     adapterOption("MQTT", adapters.mqtt),
     adapterOption("OBS", adapters.obs),
+    adapterOption("V-1HD", adapters.v1hd),
     {
       label: "Song approval",
       value:
@@ -355,6 +358,13 @@ function options(): SystemInfoOption[] {
       label: "OBS WebSocket",
       value: obs.host.trim() ? obs.host : "Not configured",
       state: obs.host.trim() ? "on" : "info",
+    });
+  }
+  if (adapters.v1hd !== "off") {
+    list.push({
+      label: "V-1HD bridge",
+      value: v1hd.url.trim() ? v1hd.url : "Not configured",
+      state: v1hd.url.trim() ? "on" : "info",
     });
   }
   list.push(

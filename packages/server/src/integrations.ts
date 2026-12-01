@@ -5,16 +5,19 @@ const SONG_SELECT_KEY = "adapter_songselect_mode";
 const CHURCH_SUITE_KEY = "adapter_churchsuite_mode";
 const MQTT_KEY = "adapter_mqtt_mode";
 const OBS_KEY = "adapter_obs_mode";
+const V1HD_KEY = "adapter_v1hd_mode";
 const LEGACY_SONG_SELECT_KEY = "adapter_songselect_enabled";
 const LEGACY_CHURCH_SUITE_KEY = "adapter_churchsuite_enabled";
 const LEGACY_MQTT_KEY = "adapter_mqtt_enabled";
 const LEGACY_OBS_KEY = "adapter_obs_enabled";
+const LEGACY_V1HD_KEY = "adapter_v1hd_enabled";
 
 const DEFAULTS: IntegrationSettings = {
   songSelect: "local",
   churchSuite: "local",
   mqtt: "off",
   obs: "off",
+  v1hd: "off",
 };
 
 function readValue(key: string): string | undefined {
@@ -58,6 +61,7 @@ export function getIntegrationSettings(): IntegrationSettings {
     ),
     mqtt: readMode(MQTT_KEY, LEGACY_MQTT_KEY, DEFAULTS.mqtt),
     obs: readMode(OBS_KEY, LEGACY_OBS_KEY, DEFAULTS.obs),
+    v1hd: readMode(V1HD_KEY, LEGACY_V1HD_KEY, DEFAULTS.v1hd),
   };
 }
 
@@ -72,6 +76,7 @@ export function saveIntegrationSettings(settings: IntegrationSettings): Integrat
     write.run(CHURCH_SUITE_KEY, settings.churchSuite, now);
     write.run(MQTT_KEY, settings.mqtt, now);
     write.run(OBS_KEY, settings.obs ?? DEFAULTS.obs, now);
+    write.run(V1HD_KEY, settings.v1hd ?? DEFAULTS.v1hd, now);
   });
   apply();
   return getIntegrationSettings();
@@ -91,6 +96,10 @@ export function isMqttEnabled(): boolean {
 
 export function isObsEnabled(): boolean {
   return getIntegrationSettings().obs !== "off";
+}
+
+export function isV1HdEnabled(): boolean {
+  return getIntegrationSettings().v1hd !== "off";
 }
 
 export function isAdapterShared(adapter: keyof IntegrationSettings): boolean {

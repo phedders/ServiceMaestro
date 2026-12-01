@@ -28,6 +28,8 @@ import { getIntegrationSettings } from "./integrations.js";
 import { getMqttSettings, saveMqttSettings } from "./mqtt-settings.js";
 import { getObsSettings, saveObsSettings } from "./obs-settings.js";
 import { resetObsConnection } from "./obs-control.js";
+import { getV1HdSettings, saveV1HdSettings } from "./v1hd-settings.js";
+import { resetV1HdConnection } from "./v1hd-control.js";
 
 export const SHARED_SETTINGS_RELATIVE_PATH = path.join("settings", "shared.json");
 export const LEGACY_FONT_SETTINGS_RELATIVE_PATH = path.join("settings", "fonts.json");
@@ -80,11 +82,14 @@ export function localSharedAdapterSettings(): SharedAdapterSettings {
   } = mqtt;
   const obs = getObsSettings();
   const { hasPassword: _obsHasPassword, ...obsSettings } = obs;
+  const v1hd = getV1HdSettings();
+  const { hasToken: _v1hdHasToken, ...v1hdSettings } = v1hd;
   return {
     ...(modes.songSelect === "shared" ? { songSelect: true } : {}),
     ...(modes.churchSuite === "shared" ? { churchSuite: true } : {}),
     ...(modes.mqtt === "shared" ? { mqtt: mqttSettings } : {}),
     ...(modes.obs === "shared" ? { obs: obsSettings } : {}),
+    ...(modes.v1hd === "shared" ? { v1hd: v1hdSettings } : {}),
   };
 }
 
@@ -240,6 +245,13 @@ export function applySharedSettings(shared: SharedSettings): void {
       password: undefined,
     });
     resetObsConnection();
+  }
+  if (shared.adapters?.v1hd && getIntegrationSettings().v1hd === "shared") {
+    saveV1HdSettings({
+      ...shared.adapters.v1hd,
+      token: undefined,
+    });
+    resetV1HdConnection();
   }
 }
 
