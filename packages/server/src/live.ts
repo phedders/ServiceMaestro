@@ -1322,43 +1322,6 @@ class LiveService {
     return this.appendQuickItem(item);
   }
 
-  quickPresentation(embedUrl: string, title?: string): LiveState {
-    if (!this.active) throw new Error("Start a live session first");
-    const url = embedUrl.trim();
-    if (!/^https:\/\//i.test(url)) throw new Error("Presentation embeds must use HTTPS");
-    const record = this.active;
-    const item: SnapshotItem = {
-      kind: "presentation",
-      itemId: null,
-      songId: null,
-      title: title?.trim() || "Presentation",
-      content: url,
-      transpose: 0,
-      maxLines: record.state.maxLines,
-      verseOrder: null,
-      notes: null,
-    };
-    if (!record.transient) {
-      record.transientReturnItemIndex =
-        record.state.itemIndex >= 0 ? record.state.itemIndex : 0;
-    }
-    record.transient = item;
-    record.state.mode = "presentation";
-    record.state.title = item.title;
-    record.state.itemIndex = -1;
-    record.state.pageIndex = 0;
-    record.state.halfPageMode = false;
-    record.state.halfPageOffset = 0;
-    record.state.blank = false;
-    record.state.appendedItems = [];
-    this.renderCurrent();
-    record.state.version += 1;
-    record.state.updatedAt = now();
-    this.persist();
-    this.broadcast();
-    return this.getState();
-  }
-
   /**
    * Append a one-off text/image to the live page queue and make its first page
    * active. Existing set-list and appended pages stay in the queue.
@@ -1368,7 +1331,7 @@ class LiveService {
     if (!record) return idleState();
     const state = record.state;
 
-    // Leave a quick-song or presentation overlay without discarding the
+    // Leave a quick-song overlay without discarding the
     // underlying live page queue.
     if (record.transient) {
       const returnIndex = record.transientReturnItemIndex;

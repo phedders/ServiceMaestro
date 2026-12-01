@@ -74,8 +74,6 @@ import { stingerRoutes } from "./routes/stingers.js";
 import { songSelectRoutes } from "./routes/songselect.js";
 import { siteScrapingRoutes } from "./routes/site-scraping.js";
 import { outputRoutes } from "./routes/outputs.js";
-import { clickerRoutes } from "./routes/clicker.js";
-import { presentationRoutes } from "./routes/presentations.js";
 import { reportRoutes } from "./routes/reports.js";
 import { systemRoutes } from "./routes/system.js";
 import {
@@ -198,8 +196,6 @@ export async function buildApp(
   await app.register(songSelectRoutes);
   await app.register(siteScrapingRoutes);
   await app.register(outputRoutes);
-  await app.register(clickerRoutes);
-  await app.register(presentationRoutes);
   await app.register(reportRoutes);
   await app.register(systemRoutes);
 

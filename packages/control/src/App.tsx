@@ -41,8 +41,6 @@ import BackgroundsPage from "./pages/BackgroundsPage";
 import StingersPage from "./pages/StingersPage";
 import UsersPage from "./pages/UsersPage";
 import DeDupePage from "./pages/DeDupePage";
-import ClickerPage from "./pages/ClickerPage";
-import PresentationsPage from "./pages/PresentationsPage";
 import OutputsPage from "./pages/OutputsPage";
 import MqttPage from "./pages/MqttPage";
 import ArchivesPage from "./pages/ArchivesPage";
@@ -76,8 +74,6 @@ type Page =
   | "users"
   | "mqtt"
   | "archives"
-  | "clicker"
-  | "presentations"
   | "account"
   | "help";
 
@@ -676,20 +672,6 @@ export default function App() {
     }
   };
 
-  const quickPresentation = async (embedUrl: string, title?: string) => {
-    if (!canWriteLive) return;
-    try {
-      const result = await api.quickPresentation(embedUrl, title);
-      setLive(result.state);
-      notify("Presentation sent live");
-    } catch (error) {
-      notify(
-        error instanceof ApiError ? error.message : "Could not display presentation",
-        "error",
-      );
-    }
-  };
-
   const stopLive = async () => {
     try {
       const result = await api.stopLive();
@@ -786,10 +768,6 @@ export default function App() {
         return "MQTT";
       case "archives":
         return "Archives";
-      case "clicker":
-        return "Clicker";
-      case "presentations":
-        return "Presentations";
       case "account":
         return "My account";
       case "help":
@@ -885,8 +863,6 @@ export default function App() {
     "outputs",
     "settings",
     "archives",
-    "clicker",
-    "presentations",
     "account",
     "help",
   ];
@@ -910,8 +886,6 @@ export default function App() {
       "dedupe",
       "mqtt",
       "archives",
-      "clicker",
-      "presentations",
       "tarp",
       "account",
     ] as Page[]
@@ -1062,21 +1036,6 @@ export default function App() {
           "experimental",
           "Experimental",
           <>
-            <button
-              type="button"
-              className="nav-dropdown-link"
-              role="menuitem"
-              onClick={() => {
-                setPage("clicker");
-                close();
-              }}
-              title="Configure a USB clicker remote and map its buttons to live actions"
-            >
-              <span>Clicker</span>
-              <span className="nav-dropdown-external" aria-hidden="true">
-                ⌨
-              </span>
-            </button>
             {canReadModule("tarp") && (
             <button
               type="button"
@@ -1094,21 +1053,6 @@ export default function App() {
               </span>
             </button>
             )}
-            <button
-              type="button"
-              className="nav-dropdown-link"
-              role="menuitem"
-              onClick={() => {
-                setPage("presentations");
-                close();
-              }}
-              title="Embed public external presentations and open private ones in a window"
-            >
-              <span>Presentations</span>
-              <span className="nav-dropdown-external" aria-hidden="true">
-                ▷
-              </span>
-            </button>
           </>,
         )}
         <div className="nav-dropdown-separator" />
@@ -1780,22 +1724,6 @@ export default function App() {
           {page === "users" && <UsersPage user={user} notify={notify} />}
           {page === "archives" && canUseArchives && (
             <ArchivesPage user={user} notify={notify} />
-          )}
-          {page === "clicker" && (
-            <ClickerPage
-              live={live}
-              onCommand={command}
-              canWriteLive={canWriteLive}
-              notify={notify}
-            />
-          )}
-          {page === "presentations" && (
-            <PresentationsPage
-              notify={notify}
-              liveStatus={live.status}
-              canWriteLive={canWriteLive}
-              onShowLive={quickPresentation}
-            />
           )}
           {page === "mqtt" && user.role === "admin" && adapterContext.mqttEnabled && (
             <MqttPage notify={notify} />

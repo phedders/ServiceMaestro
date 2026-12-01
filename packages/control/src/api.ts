@@ -22,8 +22,6 @@ import type {
   ChurchSuitePlanSummary,
   ChurchSuiteSyncPreview,
   ChordProFilePreview,
-  ClickerConfig,
-  ClickerConfigInput,
   ControlTlsReport,
   DashboardLayout,
   DisplayConfig,
@@ -57,8 +55,6 @@ import type {
   MqttSettingsInput,
   MqttStatus,
   PasskeySummary,
-  PresentationsConfig,
-  PresentationsConfigInput,
   PublicUser,
   ReportExportFormat,
   Role,
@@ -225,19 +221,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ username, response }),
     }),
-  clicker: () => request<{ config: ClickerConfig | null }>("/api/clicker"),
-  saveClicker: (config: ClickerConfigInput) =>
-    request<{ config: ClickerConfig }>("/api/clicker", {
-      method: "PUT",
-      body: JSON.stringify(config),
-    }),
-  presentations: () => request<{ config: PresentationsConfig | null }>("/api/presentations"),
-  savePresentations: (config: PresentationsConfigInput) =>
-    request<{ config: PresentationsConfig }>("/api/presentations", {
-      method: "PUT",
-      body: JSON.stringify(config),
-    }),
-
   passkeys: () => request<{ passkeys: PasskeySummary[] }>("/api/auth/passkeys"),
   passkeyRegistrationOptions: () =>
     request<{ options: PublicKeyCredentialCreationOptionsJSON }>("/api/auth/passkeys/options", {
@@ -1029,11 +1012,6 @@ export const api = {
     request<{ state: LiveState }>("/api/live/quick-image", {
       method: "POST",
       body: JSON.stringify({ path, title }),
-    }),
-  quickPresentation: (embedUrl: string, title?: string) =>
-    request<{ state: LiveState }>("/api/live/quick-presentation", {
-      method: "POST",
-      body: JSON.stringify({ embedUrl, title }),
     }),
   stopLive: () => request<{ state: LiveState }>("/api/live/stop", { method: "POST" }),
   applyLive: (payload: { setlistId?: string; revisionId?: string; mode: "after-current" | "now" }) =>

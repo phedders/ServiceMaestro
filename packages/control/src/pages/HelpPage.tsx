@@ -822,38 +822,6 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
             </ul>
           </article>
 
-          <article className="help-card">
-            <h3>USB clicker</h3>
-            <ul className="help-list">
-              <li>
-                <strong>Menu → Experimental → Clicker</strong> captures keys from a USB presentation
-                remote and maps them to page, item, blank, transpose or line-count actions.
-              </li>
-              <li>
-                Mappings are saved per user. Use <strong>Enable clicker on this page for testing</strong>
-                to verify the remote before a service; normal keyboard keys can also trigger the
-                mapping while that test mode is active.
-              </li>
-            </ul>
-          </article>
-
-          <article className="help-card">
-            <h3>External presentations</h3>
-            <ul className="help-list">
-              <li>
-                <strong>Menu → Experimental → Presentations</strong> saves public HTTPS embed links
-                for Canva, Google Slides, PowerPoint or other iframe-friendly providers.
-              </li>
-              <li>
-                <strong>Show live</strong> displays the selected embed as a temporary presentation
-                page. Click inside the frame before using the keyboard or clicker.
-              </li>
-              <li>
-                Private SharePoint/OneDrive links often block embedding; open those in a new window
-                and sign in there instead.
-              </li>
-            </ul>
-          </article>
 
           <article className="help-card">
             <h3>Archives and duplicates</h3>
@@ -889,8 +857,8 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 <strong> Settings → Song approval</strong>.
               </li>
               <li>
-                Each user can register passkeys and save personal SongSelect, Clicker and
-                Presentation settings without changing another operator’s setup.
+                Each user can register passkeys and save personal SongSelect settings without
+                changing another operator’s setup.
               </li>
             </ul>
           </article>

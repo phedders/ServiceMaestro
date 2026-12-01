@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 
 const moduleBase = new URL("../dist/", import.meta.url).href;
 
-test("allows HTTPS presentation iframes without allowing external scripts", () => {
+test("allows HTTPS iframes without allowing external scripts", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-security-"));
   const emptyEnv = path.join(dir, "empty.env");
   const config = path.join(dir, "config.yaml");

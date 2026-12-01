@@ -468,7 +468,7 @@ export function songLinesDifferingApartFromSplits(
   );
 }
 
-export type ItemKind = "song" | "text" | "image" | "image_list" | "tarp" | "presentation";
+export type ItemKind = "song" | "text" | "image" | "image_list" | "tarp";
 export type ImageFit = "scale" | "actual" | "crop" | "stretch";
 
 export type PlaybackMode = "single" | "loop" | "bounce";
@@ -1401,80 +1401,6 @@ export interface AppSettings {
   openLpRemoteUrl: string | null;
 }
 
-export const CLICKER_ACTION_IDS = [
-  "none",
-  "next",
-  "prev",
-  "nextPage",
-  "prevPage",
-  "nextItem",
-  "previousItem",
-  "blank",
-  "transposeUp",
-  "transposeDown",
-  "maxLinesUp",
-  "maxLinesDown",
-] as const;
-
-export type ClickerAction = (typeof CLICKER_ACTION_IDS)[number];
-
-export const CLICKER_ACTIONS: Array<{ id: ClickerAction; label: string }> = [
-  { id: "none", label: "No action" },
-  { id: "next", label: "Next page or item" },
-  { id: "prev", label: "Previous page or item" },
-  { id: "nextPage", label: "Next page only" },
-  { id: "prevPage", label: "Previous page only" },
-  { id: "nextItem", label: "Next set-list item" },
-  { id: "previousItem", label: "Previous set-list item" },
-  { id: "blank", label: "Hide / show (blank)" },
-  { id: "transposeUp", label: "Transpose up" },
-  { id: "transposeDown", label: "Transpose down" },
-  { id: "maxLinesUp", label: "More lines per page" },
-  { id: "maxLinesDown", label: "Fewer lines per page" },
-];
-
-export interface ClickerButtonMapping {
-  id: string;
-  label: string;
-  action: ClickerAction;
-}
-
-export interface ClickerConfigInput {
-  name: string;
-  vendorId: number;
-  productId: number;
-  buttons: ClickerButtonMapping[];
-}
-
-export interface ClickerConfig extends ClickerConfigInput {
-  updatedAt: string;
-}
-
-export const PRESENTATION_PROVIDERS = [
-  "canva",
-  "powerpoint",
-  "google_slides",
-  "other",
-] as const;
-
-export type PresentationProvider = (typeof PRESENTATION_PROVIDERS)[number];
-
-export interface ExternalPresentation {
-  id: string;
-  name: string;
-  provider: PresentationProvider;
-  openUrl: string;
-  embedUrl: string;
-}
-
-export interface PresentationsConfigInput {
-  presentations: ExternalPresentation[];
-}
-
-export interface PresentationsConfig extends PresentationsConfigInput {
-  updatedAt: string;
-}
-
 export type AdapterMode = "off" | "local" | "shared";
 
 export interface IntegrationSettings {
@@ -1854,7 +1780,6 @@ export interface LiveState {
     | "image"
     | "image_list"
     | "tarp"
-    | "presentation"
     | "blank"
     | "idle";
   title: string;
@@ -3142,16 +3067,6 @@ export const quickImageSchema = z.object({
   title: z.string().trim().max(300).optional(),
 });
 
-export const quickPresentationSchema = z.object({
-  embedUrl: z
-    .string()
-    .trim()
-    .url()
-    .max(2000)
-    .refine((value) => /^https:\/\//i.test(value), "Presentation embeds must use HTTPS"),
-  title: z.string().trim().min(1).max(120).optional(),
-});
-
 export const startSessionSchema = z.object({
   setlistId: z.string().min(1),
   status: z.enum(["live", "rehearsal"]).default("live"),
@@ -3490,69 +3405,6 @@ export const appSettingsSchema = z.object({
   songApproval: z.enum(SONG_APPROVAL_MODES).default("not-required"),
   openLpRemoteUrl: z.string().trim().url().max(2000).nullable().default(null),
 });
-
-export const clickerConfigSchema = z
-  .object({
-    name: z.string().trim().min(1).max(80).default("USB clicker"),
-    vendorId: z.number().int().min(0).max(0xffff).default(0x046d),
-    productId: z.number().int().min(0).max(0xffff).default(0xc538),
-    buttons: z
-      .array(
-        z.object({
-          id: z.string().trim().min(1).max(120),
-          label: z.string().trim().min(1).max(80),
-          action: z.enum(CLICKER_ACTION_IDS),
-        }),
-      )
-      .max(64)
-      .default([]),
-  })
-  .superRefine((value, context) => {
-    const ids = new Set<string>();
-    for (const button of value.buttons) {
-      if (ids.has(button.id)) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `Duplicate clicker button: ${button.id}`,
-          path: ["buttons"],
-        });
-      }
-      ids.add(button.id);
-    }
-  });
-
-export const presentationUrlSchema = z
-  .string()
-  .trim()
-  .url()
-  .max(2000)
-  .refine((value) => /^https?:\/\//i.test(value), "Only HTTP(S) presentation URLs are allowed");
-
-export const externalPresentationSchema = z.object({
-  id: z.string().trim().min(1).max(120),
-  name: z.string().trim().min(1).max(120),
-  provider: z.enum(PRESENTATION_PROVIDERS),
-  openUrl: presentationUrlSchema,
-  embedUrl: presentationUrlSchema,
-});
-
-export const presentationsConfigSchema = z
-  .object({
-    presentations: z.array(externalPresentationSchema).max(50).default([]),
-  })
-  .superRefine((value, context) => {
-    const ids = new Set<string>();
-    for (const presentation of value.presentations) {
-      if (ids.has(presentation.id)) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `Duplicate presentation: ${presentation.id}`,
-          path: ["presentations"],
-        });
-      }
-      ids.add(presentation.id);
-    }
-  });
 
 export const adapterModeSchema = z.enum(["off", "local", "shared"]);
 

@@ -54,8 +54,7 @@ from the display and cog icons at the far right of the menu bar.
   Settings read access is hidden, so users can still change their password and manage passkeys.
 - A user should refresh or reconnect their control window after a permission change.
 - Users can register passkeys and manage their own password from the account panel.
-- Personal settings stay per user, including SongSelect credentials, clicker mappings and saved
-  external presentations.
+- Personal settings stay per user, including SongSelect credentials.
 - The activity log records sign-ins and live commands for troubleshooting. Its retention period is
   configurable.
 
@@ -82,6 +81,4 @@ highlighted as the recommended option; permanent delete is still available.
 ## 5. Related pages
 
 - [Tarp presentations](14-tarp.md)
-- [USB clicker remotes](17-clicker.md)
-- [External presentations](18-external-presentations.md)
 - [Display templates and text formats](13-display-templates.md)

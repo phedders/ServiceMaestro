@@ -24,7 +24,7 @@ there is no required cloud service.
 - Snapshot-based live sessions: editing a set list never changes the running service.
 - Previous/next, blank/show, page selection, item queue, transpose, line count, footer,
   quick text, Bible verse-number toggle and item autoplay controls.
-- Keyboard shortcuts, optional USB clicker mappings, MQTT controls and a shell CLI.
+- Keyboard shortcuts, MQTT controls and a shell CLI.
 - Fade or scroll transitions for page changes, with per-output settings and a fullscreen transport override.
 - Publish revisions and safely apply updates after the current item or immediately.
 - Per-user accounts, passkey login, module permissions and an activity log.
@@ -243,8 +243,7 @@ Git; see [Git-backed shared data](docs/11-git-data-sync.md).
 | Tarp presentations | [docs/14-tarp.md](docs/14-tarp.md) |
 | Transition stingers | [docs/15-stingers.md](docs/15-stingers.md) |
 | MQTT bridge | [docs/16-mqtt.md](docs/16-mqtt.md) |
-| USB clicker remotes | [docs/17-clicker.md](docs/17-clicker.md) |
-| External presentations | [docs/18-external-presentations.md](docs/18-external-presentations.md) |
+| Archived modules | [docs/25-archived-modules.md](docs/25-archived-modules.md) |
 | Archives, duplicates and users | [docs/23-utility-pages.md](docs/23-utility-pages.md) |
 | WebSocket API | [docs/19-websockets.md](docs/19-websockets.md) |
 | Shell CLI | [docs/20-cli.md](docs/20-cli.md) |
