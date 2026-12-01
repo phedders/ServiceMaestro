@@ -313,21 +313,18 @@ export function Transport({
           </p>
         </div>
       )}
-      <div className="transport-meta">
-        {active ? (
-          <>
-            <span>{live.title || live.setlistName}</span>
-            {compact && (
-              <span>
-                page {live.pageCount ? live.pageIndex + 1 : 0} / {live.pageCount}
-                {live.halfPageMode ? " · ½" : ""}
-              </span>
-            )}
-          </>
-        ) : (
-          <span>Start a session to control the output.</span>
-        )}
-      </div>
+      {(compact && active) || !active ? (
+        <div className="transport-meta">
+          {active ? (
+            <span>
+              page {live.pageCount ? live.pageIndex + 1 : 0} / {live.pageCount}
+              {live.halfPageMode ? " · ½" : ""}
+            </span>
+          ) : (
+            <span>Start a session to control the output.</span>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

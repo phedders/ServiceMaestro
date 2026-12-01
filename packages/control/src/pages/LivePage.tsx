@@ -506,6 +506,10 @@ export default function LivePage({
     },
   ]);
 
+  const currentLivePage = live.pages[live.pageIndex];
+  const pageHeading = currentLivePage?.section?.trim() ?? "";
+  const transportTitle = live.title || live.setlistName;
+
   return (
     <div className={`live-layout ${phoneLinear ? "live-phone-linear" : ""}`}>
       {live.pendingUpdate && (
@@ -557,24 +561,33 @@ export default function LivePage({
         )}
       </section>
 
-      <ReadOnlyFieldset className="panel">
+      <ReadOnlyFieldset className="panel live-transport-panel">
         <div className="panel-heading">
-          <h2>
-            Transport
+          <h2
+            className="transport-heading"
+            title={`Transport${live.pageCount > 0 ? ` :: ${live.pageIndex + 1}/${live.pageCount}` : ""}${transportTitle ? ` :: ${transportTitle}${pageHeading ? ` / ${pageHeading}` : ""}` : ""}`}
+          >
+            <span>Transport</span>
             {live.pageCount > 0 && (
               <span className="transport-page-summary">
-                {" :: Page "}
+                {" :: "}
                 {live.pageIndex + 1}/{live.pageCount}
                 {live.halfPageMode ? " · ½" : ""}
               </span>
             )}
+            {transportTitle && (
+              <span className="transport-context-summary">
+                {" :: "}
+                {transportTitle}
+                {pageHeading ? ` / ${pageHeading}` : ""}
+              </span>
+            )}
           </h2>
-          <span className="muted">{live.setlistName}</span>
         </div>
         <Transport live={live} onCommand={onCommand} notify={notify} />
         <label className="footer-field">
-          Footer
-          <div className="inline-field">
+          <span className="footer-field-label">Footer</span>
+          <span className="inline-field">
             <input
               value={footer}
               onChange={(event) => setFooter(event.target.value)}
@@ -584,13 +597,13 @@ export default function LivePage({
               }}
             />
             <button
-              className="button ghost"
+              className="button ghost small"
               onClick={() => onCommand({ type: "footer", text: footer })}
               title="Apply this footer text to the live outputs"
             >
               Set
             </button>
-          </div>
+          </span>
         </label>
       </ReadOnlyFieldset>
 
