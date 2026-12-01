@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,11 +29,54 @@ func (d *deviceFlags) Set(value string) error {
 	return nil
 }
 
-func parseDeviceConfig(raw string, defaultBaud int) (DeviceConfig, error) {
+func deviceIDFromSpec(spec, defaultModel string) string {
+	value := strings.TrimSpace(spec)
+	if value == "" || value == "auto" {
+		return strings.ToLower(strings.TrimSpace(defaultModel))
+	}
+	if index := strings.Index(value, "://"); index >= 0 {
+		value = value[index+3:]
+	}
+	value = strings.TrimPrefix(value, "serial:")
+	value = strings.TrimRight(value, "/")
+	base := filepath.Base(value)
+	var builder strings.Builder
+	for _, character := range base {
+		if (character >= 'a' && character <= 'z') ||
+			(character >= 'A' && character <= 'Z') ||
+			(character >= '0' && character <= '9') ||
+			character == '-' || character == '_' || character == '.' {
+			builder.WriteRune(character)
+		} else {
+			builder.WriteRune('-')
+		}
+	}
+	id := strings.Trim(builder.String(), "-_.")
+	if id == "" || id == "." {
+		id = strings.ToLower(strings.TrimSpace(defaultModel))
+	}
+	if len(id) > 80 {
+		id = id[:80]
+	}
+	return id
+}
+
+func parseDeviceConfig(raw string, defaultBaud int, defaultModel string) (DeviceConfig, error) {
+	raw = strings.TrimSpace(raw)
 	config := DeviceConfig{
 		MIDI:    "auto",
+		Model:   strings.TrimSpace(defaultModel),
 		Channel: 1,
 		Baud:    defaultBaud,
+	}
+	// A bare -device value is a MIDI transport/path, using -model as its model.
+	if raw != "" && !strings.Contains(raw, "=") {
+		config.MIDI = raw
+		if config.Model == "" {
+			return config, fmt.Errorf("raw device path %q needs -model or an explicit model= option", raw)
+		}
+		config.ID = deviceIDFromSpec(raw, config.Model)
+		return normaliseDeviceConfig(config, defaultBaud)
 	}
 	for _, field := range strings.Split(raw, ",") {
 		field = strings.TrimSpace(field)
@@ -41,7 +85,7 @@ func parseDeviceConfig(raw string, defaultBaud int) (DeviceConfig, error) {
 		}
 		key, value, ok := strings.Cut(field, "=")
 		if !ok {
-			return config, fmt.Errorf("device option %q must use key=value", field)
+			return config, fmt.Errorf("device option %q must use key=value or be a MIDI device path", field)
 		}
 		key = strings.ToLower(strings.TrimSpace(key))
 		value = strings.TrimSpace(value)
@@ -67,6 +111,12 @@ func parseDeviceConfig(raw string, defaultBaud int) (DeviceConfig, error) {
 		default:
 			return config, fmt.Errorf("unknown device option %q", key)
 		}
+	}
+	if config.Model == "" {
+		return config, fmt.Errorf("device option %q needs a model", raw)
+	}
+	if config.ID == "" && config.MIDI != "" && config.MIDI != "auto" {
+		config.ID = deviceIDFromSpec(config.MIDI, config.Model)
 	}
 	return normaliseDeviceConfig(config, defaultBaud)
 }
@@ -94,7 +144,11 @@ func normaliseDeviceConfig(config DeviceConfig, defaultBaud int) (DeviceConfig, 
 		config.Baud = 31250
 	}
 	if config.ID == "" {
-		config.ID = strings.ToLower(config.Model)
+		if config.MIDI != "" && config.MIDI != "auto" {
+			config.ID = deviceIDFromSpec(config.MIDI, config.Model)
+		} else {
+			config.ID = strings.ToLower(config.Model)
+		}
 	}
 	if !validDeviceID(config.ID) {
 		return config, fmt.Errorf("device id %q may only contain letters, numbers, dot, dash and underscore", config.ID)
@@ -126,7 +180,7 @@ func deviceConfigs(flags []string, legacy DeviceConfig, defaultBaud int) ([]Devi
 	configs := make([]DeviceConfig, 0, len(flags))
 	seen := make(map[string]bool)
 	for _, raw := range flags {
-		config, err := parseDeviceConfig(raw, defaultBaud)
+		config, err := parseDeviceConfig(raw, defaultBaud, legacy.Model)
 		if err != nil {
 			return nil, err
 		}

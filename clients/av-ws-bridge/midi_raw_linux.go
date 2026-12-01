@@ -19,7 +19,23 @@ func (r *rawTransport) Description() string {
 }
 
 func rawMIDIDevices() []string {
-	matches, _ := filepath.Glob("/dev/snd/midiC*D*")
+	patterns := []string{
+		"/dev/snd/midiC*D*",
+		"/dev/snd/by-id/*",
+		"/dev/snd/by-path/*",
+	}
+	seen := make(map[string]bool)
+	matches := make([]string, 0)
+	for _, pattern := range patterns {
+		found, _ := filepath.Glob(pattern)
+		for _, device := range found {
+			if seen[device] {
+				continue
+			}
+			seen[device] = true
+			matches = append(matches, device)
+		}
+	}
 	sort.Strings(matches)
 	return matches
 }
@@ -29,7 +45,7 @@ func openRawTransport(requested string) (Transport, error) {
 	if path == "" {
 		devices := rawMIDIDevices()
 		if len(devices) == 0 {
-			return nil, fmt.Errorf("no ALSA raw MIDI device found under /dev/snd/midiC*D*; specify -midi tcp://host:port or -midi serial:<device>")
+			return nil, fmt.Errorf("no ALSA raw MIDI device found; specify -midi /dev/snd/by-id/..., -midi /dev/snd/midiC*D*, -midi tcp://host:port or -midi serial:<device>")
 		}
 		path = devices[0]
 	}

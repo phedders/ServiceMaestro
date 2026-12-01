@@ -131,7 +131,7 @@ Example:
     {
       "id": "v1hd",
       "model": "v1hd",
-      "midi": "/dev/snd/midiC1D0",
+      "midi": "/dev/snd/by-id/usb-Roland_V-1HD_1234-00",
       "channel": 1
     },
     {
@@ -142,7 +142,7 @@ Example:
     {
       "id": "chocolate",
       "model": "chocolate",
-      "midi": "/dev/snd/midiC3D0"
+      "midi": "/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00"
     }
   ]
 }
@@ -167,11 +167,11 @@ Linux with a class-compliant USB MIDI device:
 ./av-ws-bridge-linux-amd64 -listen 0.0.0.0:9123 -model v1hd -midi auto -token 'shared-secret'
 ```
 
-`-midi auto` chooses the first `/dev/snd/midiC*D*`. Use `-list` to print available raw MIDI
-devices, or specify one:
+`-midi auto` chooses the first raw ALSA MIDI device. Use `-list` to print available raw MIDI
+devices, or specify one. Prefer stable `/dev/snd/by-id/...` paths for repeatable connections:
 
 ```sh
-./av-ws-bridge -model v1hd -midi /dev/snd/midiC1D0 -token 'shared-secret'
+./av-ws-bridge -model chocolate -midi '/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00' -token 'shared-secret'
 ```
 
 Serial MIDI adapter:
@@ -204,6 +204,15 @@ V-1HD and X32 in one bridge process:
 - `midi` — `auto`, raw ALSA path, `serial:<device>` or `tcp://host:port`
 - `channel` — V-1HD MIDI channel, default 1
 - `baud` — optional per-device serial baud rate
+
+A bare `-device` value can also be a MIDI path or transport such as
+`/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00`. It uses the `-model` flag and
+derives a device id from the path:
+
+```sh
+./av-ws-bridge -model chocolate \
+  -device '/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00'
+```
 
 When no `-device` is given and no device flags are used, the config file supplies the devices. With
 explicit `-model`, `-midi`, `-channel` or `-device` options, the legacy single-device form creates

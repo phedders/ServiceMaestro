@@ -14,7 +14,7 @@ import (
 )
 
 func TestParseDeviceConfig(t *testing.T) {
-	config, err := parseDeviceConfig("id=desk,model=x32,midi=/dev/snd/midiC2D0,channel=2,baud=38400", 31250)
+	config, err := parseDeviceConfig("id=desk,model=x32,midi=/dev/snd/midiC2D0,channel=2,baud=38400", 31250, "v1hd")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,14 +25,24 @@ func TestParseDeviceConfig(t *testing.T) {
 		t.Fatalf("unexpected channel/baud: %+v", config)
 	}
 
-	if _, err := parseDeviceConfig("model=x32,channel=17", 31250); err == nil {
+	if _, err := parseDeviceConfig("model=x32,channel=17", 31250, "v1hd"); err == nil {
 		t.Fatal("invalid channel should fail")
 	}
-	if _, err := parseDeviceConfig("model=x32,unknown=1", 31250); err == nil {
+	if _, err := parseDeviceConfig("model=x32,unknown=1", 31250, "v1hd"); err == nil {
 		t.Fatal("unknown option should fail")
 	}
-	if _, err := parseDeviceConfig("model=x32,id=bad/id", 31250); err == nil {
+	if _, err := parseDeviceConfig("model=x32,id=bad/id", 31250, "v1hd"); err == nil {
 		t.Fatal("invalid id should fail")
+	}
+	pathDevice, err := parseDeviceConfig("/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00", 31250, "chocolate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pathDevice.Model != "chocolate" || pathDevice.MIDI != "/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00" {
+		t.Fatalf("unexpected path device: %+v", pathDevice)
+	}
+	if pathDevice.ID != "usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00" {
+		t.Fatalf("path device id = %q", pathDevice.ID)
 	}
 }
 
@@ -165,5 +175,24 @@ func TestHubSavesDeviceConfig(t *testing.T) {
 	}
 	if len(loaded.Devices) != 1 || loaded.Devices[0].ID != "desk" {
 		t.Fatalf("unexpected saved devices: %+v", loaded.Devices)
+	}
+}
+
+func TestDeviceConfigsRawPaths(t *testing.T) {
+	configs, err := deviceConfigs([]string{
+		"/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00",
+		"/dev/snd/by-id/usb-Other_Pedal_1234-00",
+	}, DeviceConfig{Model: "chocolate"}, 31250)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(configs) != 2 {
+		t.Fatalf("configs = %d", len(configs))
+	}
+	if configs[0].Model != "chocolate" || configs[1].Model != "chocolate" {
+		t.Fatalf("models = %+v", configs)
+	}
+	if configs[0].ID == configs[1].ID {
+		t.Fatalf("raw paths need distinct ids: %+v", configs)
 	}
 }
