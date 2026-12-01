@@ -12,6 +12,8 @@ import { resetAvBridgeConnection } from "../av-bridge-control.js";
 import { saveAvBridgeSettings } from "../av-bridge-settings.js";
 import { resetX32Connection } from "../x32-control.js";
 import { saveX32Settings } from "../x32-settings.js";
+import { refreshMidiStatus, resetMidiConnection } from "../midi-control.js";
+import { saveMidiSettings } from "../midi-settings.js";
 import { readSharedSettings } from "../shared-settings.js";
 
 export async function integrationRoutes(app: FastifyInstance): Promise<void> {
@@ -32,11 +34,14 @@ export async function integrationRoutes(app: FastifyInstance): Promise<void> {
       if (settings.obs === "off") live.command({ type: "obsForward", value: false });
       if (settings.avBridge === "off") resetAvBridgeConnection();
       if (settings.x32 === "off") resetX32Connection();
+      if (settings.midi === "off") resetMidiConnection();
+      if (settings.midi !== "off") void refreshMidiStatus();
       const shared =
         (before.mqtt !== "shared" && settings.mqtt === "shared") ||
         (before.obs !== "shared" && settings.obs === "shared") ||
         (before.avBridge !== "shared" && settings.avBridge === "shared") ||
-        (before.x32 !== "shared" && settings.x32 === "shared")
+        (before.x32 !== "shared" && settings.x32 === "shared") ||
+        (before.midi !== "shared" && settings.midi === "shared")
           ? readSharedSettings()
           : null;
       if (before.mqtt !== "shared" && settings.mqtt === "shared" && shared?.adapters?.mqtt) {
@@ -70,6 +75,13 @@ export async function integrationRoutes(app: FastifyInstance): Promise<void> {
           token: undefined,
         });
         resetX32Connection();
+      }
+      if (before.midi !== "shared" && settings.midi === "shared" && shared?.adapters?.midi) {
+        saveMidiSettings({
+          ...shared.adapters.midi,
+          token: undefined,
+        });
+        resetMidiConnection();
       }
       reloadMqttBridge();
       await saveSharedSettingsToGit().catch((error) =>

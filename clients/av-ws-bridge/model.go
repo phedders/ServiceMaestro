@@ -32,6 +32,24 @@ type AckMessage struct {
 	ID   string `json:"id,omitempty"`
 }
 
+type MidiEvent struct {
+	Sequence  uint64   `json:"sequence"`
+	Type      string   `json:"type"`
+	Channel   int      `json:"channel,omitempty"`
+	Status    int      `json:"status"`
+	Number    int      `json:"number,omitempty"`
+	Value     int      `json:"value,omitempty"`
+	Data      []int    `json:"data,omitempty"`
+	Raw       []int    `json:"raw,omitempty"`
+	Chord     []string `json:"chord,omitempty"`
+	ChordName string   `json:"chordName,omitempty"`
+	Timestamp string   `json:"timestamp"`
+}
+
+type MidiEventSource interface {
+	TakeMidiEvents() []MidiEvent
+}
+
 type ErrorMessage struct {
 	Type  string `json:"type"`
 	ID    string `json:"id,omitempty"`
@@ -88,11 +106,15 @@ func (s *ModelStore) snapshot() map[string]any {
 	return s.model.Snapshot()
 }
 
-func (s *ModelStore) applyMIDI(data []byte) (map[string]any, bool) {
+func (s *ModelStore) applyMIDI(data []byte) (map[string]any, bool, []MidiEvent) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	changed := s.model.ParseMIDI(data)
-	return s.model.Snapshot(), changed
+	var events []MidiEvent
+	if source, ok := s.model.(MidiEventSource); ok {
+		events = source.TakeMidiEvents()
+	}
+	return s.model.Snapshot(), changed, events
 }
 
 func (s *ModelStore) applyCommand(message WsMessage, channel byte) ([]byte, map[string]any, error) {

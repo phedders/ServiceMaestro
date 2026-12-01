@@ -1413,6 +1413,7 @@ export interface IntegrationSettings {
   obs: AdapterMode;
   avBridge: AdapterMode;
   x32: AdapterMode;
+  midi: AdapterMode;
 }
 
 export type MqttProtocol = "" | "mqtt" | "mqtts" | "ws" | "wss";
@@ -1492,6 +1493,7 @@ export interface SharedAdapterSettings {
   obs?: Omit<ObsSettings, "hasPassword"> | null;
   avBridge?: Omit<AvBridgeSettings, "hasToken"> | null;
   x32?: Omit<X32Settings, "hasToken"> | null;
+  midi?: Omit<MidiSettings, "hasToken"> | null;
 }
 
 export type ObsProtocol = "ws" | "wss";
@@ -1685,6 +1687,96 @@ export interface X32Command {
   number?: number;
   value?: number;
   active?: boolean;
+}
+
+export const MIDI_EVENT_TYPES = [
+  "noteOn",
+  "noteOff",
+  "controlChange",
+  "programChange",
+  "pitchBend",
+  "channelPressure",
+  "polyAftertouch",
+  "chord",
+  "sysex",
+  "clock",
+  "start",
+  "continue",
+  "stop",
+  "activeSensing",
+  "reset",
+  "tuneRequest",
+  "mtcQuarterFrame",
+  "songPosition",
+  "songSelect",
+  "other",
+] as const;
+
+export type MidiEventType = (typeof MIDI_EVENT_TYPES)[number];
+export const MIDI_MAPPING_EVENT_TYPES = ["any", ...MIDI_EVENT_TYPES] as const;
+
+export interface MidiEvent {
+  sequence?: number;
+  type: MidiEventType;
+  channel?: number;
+  status?: number;
+  number?: number;
+  value?: number;
+  data?: number[];
+  raw?: number[];
+  chord?: string[];
+  chordName?: string;
+  timestamp?: string;
+}
+
+export interface MidiDeviceInfo {
+  id: string;
+  model: string;
+  modelDescription: string;
+  connected: boolean;
+  midiSource: string;
+  midiChannel: number | null;
+  state?: Record<string, unknown>;
+}
+
+export interface MidiMapping {
+  id: string;
+  enabled: boolean;
+  label: string;
+  eventType: "any" | MidiEventType;
+  channel: number | null;
+  number: number | null;
+  value: number | null;
+  chordName: string | null;
+  method: MqttHttpMethod;
+  path: string;
+  bodyTemplate: string;
+}
+
+export interface MidiSettings {
+  bridgeUrl: string;
+  deviceId: string;
+  mappings: MidiMapping[];
+  hasToken: boolean;
+}
+
+export interface MidiSettingsInput extends Omit<MidiSettings, "hasToken"> {
+  token?: string;
+  clearToken?: boolean;
+}
+
+export interface MidiStatus {
+  enabled: boolean;
+  configured: boolean;
+  connected: boolean;
+  deviceConnected: boolean;
+  bridgeUrl: string;
+  deviceId: string;
+  device: MidiDeviceInfo | null;
+  lastError: string | null;
+  lastConnectedAt: string | null;
+  lastEventAt: string | null;
+  events: MidiEvent[];
 }
 
 export interface ObsSceneList {
@@ -3553,6 +3645,7 @@ export const integrationSettingsSchema = z.object({
   obs: adapterModeSchema.default("off"),
   avBridge: adapterModeSchema.default("off"),
   x32: adapterModeSchema.default("off"),
+  midi: adapterModeSchema.default("off"),
 });
 
 const mqttTopicPartSchema = z
@@ -3773,6 +3866,35 @@ export const obsSettingsInputSchema = z.object({
   commands: z.array(obsControlSchema).max(100).default([]),
 });
 
+export const midiMappingSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  enabled: z.boolean().default(true),
+  label: z.string().trim().min(1).max(200),
+  eventType: z.enum(MIDI_MAPPING_EVENT_TYPES).default("any"),
+  channel: z.number().int().min(1).max(16).nullable().default(null),
+  number: z.number().int().min(0).max(16383).nullable().default(null),
+  value: z.number().int().min(0).max(16383).nullable().default(null),
+  chordName: z.string().trim().max(300).nullable().default(null),
+  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("POST"),
+  path: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine((value) => value.startsWith("/api/"), {
+      message: "The API path must start with /api/",
+    }),
+  bodyTemplate: z.string().max(4000).default(""),
+});
+
+export const midiSettingsInputSchema = z.object({
+  bridgeUrl: z.string().trim().max(500).default(""),
+  deviceId: z.string().trim().max(100).default(""),
+  token: z.string().max(500).optional(),
+  clearToken: z.boolean().optional(),
+  mappings: z.array(midiMappingSchema).max(200).default([]),
+});
+
 export const sharedAdapterSettingsSchema = z.object({
   songSelect: z.boolean().optional(),
   churchSuite: z.boolean().optional(),
@@ -3789,6 +3911,10 @@ export const sharedAdapterSettingsSchema = z.object({
     .nullable()
     .optional(),
   x32: avBridgeSettingsInputSchema
+    .omit({ token: true, clearToken: true })
+    .nullable()
+    .optional(),
+  midi: midiSettingsInputSchema
     .omit({ token: true, clearToken: true })
     .nullable()
     .optional(),

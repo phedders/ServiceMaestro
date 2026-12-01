@@ -8,6 +8,7 @@ export interface AdapterAvailability {
   obsEnabled: boolean;
   avBridgeEnabled: boolean;
   x32Enabled: boolean;
+  midiEnabled: boolean;
   modes: IntegrationSettings;
   refresh: () => Promise<void>;
 }
@@ -19,6 +20,7 @@ const AdapterContext = createContext<AdapterAvailability>({
   obsEnabled: false,
   avBridgeEnabled: false,
   x32Enabled: false,
+  midiEnabled: false,
   modes: {
     songSelect: "off",
     churchSuite: "off",
@@ -26,6 +28,7 @@ const AdapterContext = createContext<AdapterAvailability>({
     obs: "off",
     avBridge: "off",
     x32: "off",
+    midi: "off",
   },
   refresh: async () => undefined,
 });

@@ -2,8 +2,8 @@
 
 `clients/av-ws-bridge` is a small static Go binary that runs on the computer connected to AV
 hardware. It exposes a WebSocket API for Service Maestro and sends MIDI control messages. The
-current models are the Roland V-1HD vision mixer and Behringer X32/M32 audio desk; new devices can
-be added behind the same WebSocket API. One bridge process can connect several devices at the same
+current models are the Roland V-1HD vision mixer, Behringer X32/M32 audio desk and M-VAVE Chocolate
+MIDI foot controller; new devices can be added behind the same WebSocket API. One bridge process can connect several devices at the same
 time, each with its own MIDI transport and WebSocket endpoint.
 
 The hardware and Service Maestro server do not need to be on the same network.
@@ -11,8 +11,9 @@ The hardware and Service Maestro server do not need to be on the same network.
 ## Supported models
 
 ```text
-v1hd  Roland V-1HD standard MIDI mode
-x32   Behringer X32 / M32 audio desk
+v1hd      Roland V-1HD standard MIDI mode
+x32       Behringer X32 / M32 audio desk
+chocolate M-VAVE Chocolate MIDI foot controller
 ```
 
 Use `-model v1hd` or `-model x32` for a single device and `-list-models` to list models. Future
@@ -33,6 +34,42 @@ The bridge maps the V-1HD Standard Mode MIDI implementation:
 
 Set the V-1HD MIDI receive source and channel in its menu to match the bridge. The default bridge
 channel is 1.
+
+## Chocolate controller
+
+The `chocolate` model is input-only and forwards every complete MIDI message to connected WebSocket
+clients as a `midi` message. It does not change mixer state.
+
+```sh
+./av-ws-bridge -device 'id=chocolate,model=chocolate,midi=/dev/snd/midiC3D0'
+```
+
+The M-VAVE Chocolate can be used over its USB-C MIDI interface, its MIDI TRS output, or any
+Bluetooth MIDI bridge that exposes a MIDI transport to the computer (for example a serial or TCP
+MIDI relay). Use the transport name that the operating system or relay exposes.
+
+Events include `noteOn`, `noteOff`, `controlChange`, `programChange`, `pitchBend`, `channelPressure`,
+`polyAftertouch`, `sysex` and MIDI clock/transport messages. Each event carries `channel`, `number`,
+`value`, `status`, `data` and `raw` fields.
+
+### Chords
+
+Overlapping button presses are also emitted as a `chord` event. A chord starts with the first button
+press and collects every additional button pressed before that first button is released. The chord
+is emitted when the first button is released and keeps the press order:
+
+```json
+{
+  "type": "chord",
+  "chord": ["note:1:36", "note:1:38"],
+  "chordName": "Note 36 (ch 1) + Note 38 (ch 1)"
+}
+```
+
+Note events use velocity 0 for release. Control-change buttons use value 127 for press and 0 for
+release; other CC values are treated as continuous controls and do not form chords. Configure the
+controller to send note or 127/0 control-change press/release messages when using chords. Original
+press and release events are still forwarded, so single-button and chord mappings can coexist.
 
 ## X32 controls
 
@@ -101,6 +138,11 @@ Example:
       "id": "x32",
       "model": "x32",
       "midi": "tcp://127.0.0.1:7000"
+    },
+    {
+      "id": "chocolate",
+      "model": "chocolate",
+      "midi": "/dev/snd/midiC3D0"
     }
   ]
 }
@@ -302,6 +344,20 @@ broadcasts contain the monitored values:
 {"type":"state","state":{"faders":{"dca1":95,"ch4":100},"mutes":{"dca1":false,"ch4":true},"pans":{"matrix6":64}}}
 ```
 
+### MIDI controller events
+
+Chocolate devices broadcast every MIDI event, including generated chords:
+
+```json
+{"type":"midi","device":"chocolate","events":[{"type":"noteOn","channel":1,"number":36,"value":127,"raw":[144,36,127]},{"type":"chord","chord":["note:1:36","note:1:38"],"chordName":"Note 36 (ch 1) + Note 38 (ch 1)"}]}
+```
+
+Connection changes are broadcast as:
+
+```json
+{"type":"connection","device":"chocolate","connected":true,"error":""}
+```
+
 ## Service Maestro configuration
 
 Enable **AV Bridge** under Settings → External adapters, then set the bridge WebSocket URL and
@@ -336,3 +392,17 @@ Each slider also has a mute button. Use **Remove** to drop a slider from the pan
 
 The X32 adapter supports Off, Local and Shared modes in the same way as AV Bridge. One bridge
 process can serve both adapters using `/ws/v1hd` and `/ws/x32`.
+
+### MIDI controller adapter
+
+Enable **MIDI controller** under Settings → External adapters. In the MIDI controller page set the
+AV-WS-Bridge HTTP base URL, the bridge token, and discover/select the Chocolate device.
+
+The page shows the latest MIDI events, including chords with their ordered names. Use **Map** on an
+event to create an API mapping. A mapping matches event type, optional channel, number and value,
+and optional chord name; blank fields match any value. The target method, API path and JSON body
+are editable and support placeholders such as `{{event}}`, `{{type}}`, `{{channel}}`,
+`{{number}}`, `{{value}}`, `{{chord}}`, `{{chordName}}` and `{{raw}}`.
+
+Mappings use an internal admin session and cannot target authentication, user, integration, MQTT,
+MIDI, security, activity, Git, settings or transfer endpoints.

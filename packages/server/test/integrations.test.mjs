@@ -63,6 +63,7 @@ test("adapter availability is persisted and removes disabled SongSelect provider
     obs: "off",
     avBridge: "off",
     x32: "off",
+    midi: "off",
   });
   assert.deepEqual(data.initialProviderIds, ["songselect"]);
   assert.deepEqual(data.disabledProviders, []);
@@ -74,6 +75,7 @@ test("adapter availability is persisted and removes disabled SongSelect provider
     obs: "off",
     avBridge: "off",
     x32: "off",
+    midi: "off",
   });
   assert.deepEqual(data.restored, {
     songSelect: "local",
@@ -82,6 +84,7 @@ test("adapter availability is persisted and removes disabled SongSelect provider
     obs: "off",
     avBridge: "off",
     x32: "off",
+    midi: "off",
   });
 });
 
@@ -134,6 +137,7 @@ test("migrates legacy adapter enable flags to local/off modes", () => {
     obs: "off",
     avBridge: "off",
     x32: "off",
+    midi: "off",
   });
   assert.deepEqual(data.saved, {
     songSelect: "shared",
@@ -142,5 +146,6 @@ test("migrates legacy adapter enable flags to local/off modes", () => {
     obs: "off",
     avBridge: "off",
     x32: "off",
+    midi: "off",
   });
 });

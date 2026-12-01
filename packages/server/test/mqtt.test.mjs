@@ -123,6 +123,7 @@ test("stores MQTT credentials encrypted and exposes only public controls", () =>
     obs: "off",
     avBridge: "off",
     x32: "off",
+    midi: "off",
   });
   assert.equal(data.integrations.mqtt, "shared");
   assert.equal(data.saved.hasPassword, true);

@@ -44,6 +44,7 @@ import UsersPage from "./pages/UsersPage";
 import DeDupePage from "./pages/DeDupePage";
 import OutputsPage from "./pages/OutputsPage";
 import MqttPage from "./pages/MqttPage";
+import MidiPage from "./pages/MidiPage";
 import ArchivesPage from "./pages/ArchivesPage";
 import ReportsPage from "./pages/ReportsPage";
 
@@ -74,6 +75,7 @@ type Page =
   | "dedupe"
   | "users"
   | "mqtt"
+  | "midi"
   | "archives"
   | "account"
   | "help";
@@ -101,6 +103,7 @@ const PAGE_MODULE: Partial<Record<Page, PermissionModule>> = {
   stingers: "stingers",
   dedupe: "songs",
   mqtt: "settings",
+  midi: "settings",
 };
 
 const NAV_ITEMS: Array<{
@@ -188,6 +191,7 @@ export default function App() {
     obs: "off",
     avBridge: "off",
     x32: "off",
+    midi: "off",
   });
   const [churchSuiteConfigured, setChurchSuiteConfigured] = useState<boolean | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -326,6 +330,7 @@ export default function App() {
         obs: "off",
         avBridge: "off",
         x32: "off",
+        midi: "off",
       });
     }
   }
@@ -389,6 +394,7 @@ export default function App() {
       obsEnabled: adapters.obs !== "off",
       avBridgeEnabled: adapters.avBridge !== "off",
       x32Enabled: adapters.x32 !== "off",
+      midiEnabled: adapters.midi !== "off",
       modes: adapters,
       refresh: refreshAdapters,
     }),
@@ -705,6 +711,7 @@ export default function App() {
       obs: "off",
       avBridge: "off",
       x32: "off",
+      midi: "off",
     });
   };
 
@@ -785,6 +792,8 @@ export default function App() {
         return "Users";
       case "mqtt":
         return "MQTT";
+      case "midi":
+        return "MIDI controller";
       case "archives":
         return "Archives";
       case "account":
@@ -925,6 +934,7 @@ export default function App() {
       "stingers",
       "dedupe",
       "mqtt",
+      "midi",
       "archives",
       "tarp",
       "account",
@@ -1126,6 +1136,23 @@ export default function App() {
             <span>MQTT</span>
             <span className="nav-dropdown-external" aria-hidden="true">
               ⇄
+            </span>
+          </button>
+        )}
+        {user?.role === "admin" && adapterContext.midiEnabled && (
+          <button
+            type="button"
+            className="nav-dropdown-link"
+            role="menuitem"
+            onClick={() => {
+              setPage("midi");
+              close();
+            }}
+            title="Discover MIDI controller events and map them to API endpoints"
+          >
+            <span>MIDI controller</span>
+            <span className="nav-dropdown-external" aria-hidden="true">
+              ⌨
             </span>
           </button>
         )}
@@ -1773,6 +1800,9 @@ export default function App() {
           )}
           {page === "mqtt" && user.role === "admin" && adapterContext.mqttEnabled && (
             <MqttPage notify={notify} />
+          )}
+          {page === "midi" && user.role === "admin" && adapterContext.midiEnabled && (
+            <MidiPage notify={notify} />
           )}
           {page === "backgrounds" && <BackgroundsPage notify={notify} />}
           {page === "stingers" && <StingersPage notify={notify} />}

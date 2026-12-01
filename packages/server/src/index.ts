@@ -15,6 +15,7 @@ import { startMqttBridge, stopMqttBridge } from "./mqtt-bridge.js";
 import { resetObsConnection } from "./obs-control.js";
 import { resetAvBridgeConnection } from "./av-bridge-control.js";
 import { resetX32Connection } from "./x32-control.js";
+import { startMidiController, stopMidiController } from "./midi-control.js";
 import { getAppSettings } from "./settings.js";
 import { startSongSelectWatcher } from "./songselect-watch.js";
 import { prepareControlTls } from "./tls.js";
@@ -55,6 +56,7 @@ if (tls) {
 }
 const display = await buildDisplayApp();
 startMqttBridge(app);
+startMidiController(app);
 const stopHeartbeats = [
   startHeartbeat(io),
   startHeartbeat(outputIo),
@@ -85,6 +87,7 @@ async function shutdown(signal: string): Promise<void> {
   resetObsConnection();
   resetAvBridgeConnection();
   resetX32Connection();
+  stopMidiController();
   stopSongSelectWatcher();
   stopActivityRetention();
   stopHeartbeats.forEach((stop) => stop());

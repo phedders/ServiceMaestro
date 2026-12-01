@@ -7,6 +7,7 @@ const MQTT_KEY = "adapter_mqtt_mode";
 const OBS_KEY = "adapter_obs_mode";
 const AV_BRIDGE_KEY = "adapter_av_bridge_mode";
 const X32_KEY = "adapter_x32_mode";
+const MIDI_KEY = "adapter_midi_mode";
 const LEGACY_SONG_SELECT_KEY = "adapter_songselect_enabled";
 const LEGACY_CHURCH_SUITE_KEY = "adapter_churchsuite_enabled";
 const LEGACY_MQTT_KEY = "adapter_mqtt_enabled";
@@ -26,6 +27,7 @@ const DEFAULTS: IntegrationSettings = {
   obs: "off",
   avBridge: "off",
   x32: "off",
+  midi: "off",
 };
 
 function readValue(key: string): string | undefined {
@@ -72,6 +74,7 @@ export function getIntegrationSettings(): IntegrationSettings {
     obs: readMode(OBS_KEY, DEFAULTS.obs, [LEGACY_OBS_KEY]),
     avBridge: readMode(AV_BRIDGE_KEY, DEFAULTS.avBridge, LEGACY_AV_BRIDGE_KEYS),
     x32: readMode(X32_KEY, DEFAULTS.x32),
+    midi: readMode(MIDI_KEY, DEFAULTS.midi),
   };
 }
 
@@ -88,6 +91,7 @@ export function saveIntegrationSettings(settings: IntegrationSettings): Integrat
     write.run(OBS_KEY, settings.obs ?? DEFAULTS.obs, now);
     write.run(AV_BRIDGE_KEY, settings.avBridge ?? DEFAULTS.avBridge, now);
     write.run(X32_KEY, settings.x32 ?? DEFAULTS.x32, now);
+    write.run(MIDI_KEY, settings.midi ?? DEFAULTS.midi, now);
   });
   apply();
   return getIntegrationSettings();
@@ -115,6 +119,10 @@ export function isAvBridgeEnabled(): boolean {
 
 export function isX32Enabled(): boolean {
   return getIntegrationSettings().x32 !== "off";
+}
+
+export function isMidiEnabled(): boolean {
+  return getIntegrationSettings().midi !== "off";
 }
 
 export function isAdapterShared(adapter: keyof IntegrationSettings): boolean {

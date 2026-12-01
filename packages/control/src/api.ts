@@ -54,6 +54,10 @@ import type {
   MqttSettings,
   MqttSettingsInput,
   MqttStatus,
+  MidiDeviceInfo,
+  MidiSettings,
+  MidiSettingsInput,
+  MidiStatus,
   PasskeySummary,
   PublicUser,
   ReportExportFormat,
@@ -554,6 +558,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify(command),
     }),
+  midiSettings: () =>
+    request<{ settings: MidiSettings; status: MidiStatus }>("/api/midi/settings"),
+  saveMidiSettings: (settings: MidiSettingsInput) =>
+    request<{ settings: MidiSettings; status: MidiStatus }>("/api/midi/settings", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    }),
+  discoverMidiDevices: () =>
+    request<{ devices: MidiDeviceInfo[] }>("/api/midi/discover"),
+  midiStatus: () => request<{ status: MidiStatus }>("/api/midi/status"),
   setObsSourceName: (sourceName: string) =>
     request<{ sourceOverride: ObsSourceOverride }>("/api/obs/source-name", {
       method: "PUT",

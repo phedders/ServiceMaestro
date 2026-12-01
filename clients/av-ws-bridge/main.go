@@ -16,7 +16,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-const version = "0.5.0"
+const version = "0.6.0"
 
 type Bridge struct {
 	id              string
@@ -179,6 +179,7 @@ func (b *Bridge) connectTransport(spec string, baud int) error {
 	}
 	go b.readTransport(transport, generation)
 	b.broadcast(stateJSON(b.store.snapshot()))
+	b.broadcastConnection()
 	log.Printf("device %s connected: %s", b.id, transport.Description())
 	return nil
 }
@@ -238,6 +239,30 @@ func (b *Bridge) writeMIDI(data []byte) error {
 	return err
 }
 
+func (b *Bridge) broadcastConnection() {
+	connected, lastError, _ := b.connectionStatus()
+	payload, err := json.Marshal(map[string]any{
+		"type":      "connection",
+		"device":    b.id,
+		"connected": connected,
+		"error":     lastError,
+	})
+	if err == nil {
+		b.broadcast(payload)
+	}
+}
+
+func (b *Bridge) broadcastMidiEvents(events []MidiEvent) {
+	payload, err := json.Marshal(map[string]any{
+		"type":   "midi",
+		"device": b.id,
+		"events": events,
+	})
+	if err == nil {
+		b.broadcast(payload)
+	}
+}
+
 func (b *Bridge) broadcast(payload []byte) {
 	b.mu.Lock()
 	clients := make([]*websocket.Conn, 0, len(b.clients))
@@ -274,13 +299,17 @@ func (b *Bridge) readTransport(transport Transport, generation int) {
 			if current {
 				_ = transport.Close()
 				log.Printf("device %s disconnected: %v", b.id, err)
+				b.broadcastConnection()
 			}
 			return
 		}
 		if count == 0 {
 			continue
 		}
-		state, changed := b.store.applyMIDI(buffer[:count])
+		state, changed, events := b.store.applyMIDI(buffer[:count])
+		if len(events) > 0 {
+			b.broadcastMidiEvents(events)
+		}
 		if changed {
 			b.broadcast(stateJSON(state))
 		}

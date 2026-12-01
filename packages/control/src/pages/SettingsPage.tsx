@@ -842,7 +842,9 @@ export default function SettingsPage({
                 ? "AV Bridge"
                 : key === "x32"
                   ? "X32"
-                  : "MQTT";
+                  : key === "midi"
+                    ? "MIDI controller"
+                    : "MQTT";
       notify(`${label} adapter set to ${result.settings[key]}`);
     } catch (error) {
       notify(
@@ -1076,6 +1078,12 @@ export default function SettingsPage({
                     label: "X32",
                     description:
                       "Local or shared AV-WS-Bridge URL for a Behringer X32 audio desk. The bridge token always stays local.",
+                  },
+                  {
+                    key: "midi",
+                    label: "MIDI controller",
+                    description:
+                      "Discover M-VAVE Chocolate foot-controller events and map them to Service Maestro API endpoints.",
                   },
                 ] as const
               ).map((adapter) => (

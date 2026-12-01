@@ -140,7 +140,9 @@ acceptance specifications. Do not remove or regress capabilities from earlier pr
 > as an Off/Local/Shared adapter using obs-websocket: host/protocol/password, page previous/next
 > stanzas, custom command buttons with OBS/Transport/Both placement, optional source-name override
 > with source selector, scene list preview/program switching, stream controls with confirmation,
-> and live program/preview scene colouring. Sync non-secret adapter settings in Shared mode; keep
+> and live program/preview scene colouring. Add a MIDI controller adapter that discovers
+> AV-WS-Bridge devices, streams every MIDI event and ordered chord event, and maps event selectors
+> to protected Service Maestro API endpoints. Sync non-secret adapter settings in Shared mode; keep
 > passwords/tokens local.
 
 ## 12. AV-WS-Bridge hardware bridge
@@ -156,7 +158,9 @@ acceptance specifications. Do not remove or regress capabilities from earlier pr
 > serial or TCP loss. Implement the V-1HD model (bank select/program
 > change inputs, transformer A/B, A-B fader and output fade) and the X32/M32 model (MIDI ch 1/2/3
 > faders/mutes/pans for channels, auxes, FX, buses, matrices, mains and DCAs, running-status-safe
-> monitoring). Add SysEx firmware uploads from a native picker/browser page/CLI, progress and locking.
+> monitoring). Add a `chocolate` input model for the M-VAVE Chocolate foot controller that forwards
+> all MIDI events and emits ordered chord events for overlapping presses. Add SysEx firmware uploads
+> from a native picker/browser page/CLI, progress and locking.
 > Add cross-platform static builds, desktop/autostart files, docs, and Service Maestro AV Bridge and
 > X32 adapters with Off/Local/Shared modes, encrypted local tokens and Live controls, including
 > browser-persisted dynamic X32 faders, mutes and monitored state.

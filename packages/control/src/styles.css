@@ -8421,6 +8421,47 @@ body.resizing-live-queue {
   width: 100%;
 }
 
+.midi-device-list {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.midi-device {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 11px;
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+
+.midi-device.connected {
+  border-color: rgba(134, 239, 172, 0.4);
+}
+
+.midi-device > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.midi-device > div span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.midi-event-table td {
+  font-size: 12px;
+}
+
+.midi-event-table td:nth-child(6) {
+  max-width: 360px;
+}
+
 .obs-control-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

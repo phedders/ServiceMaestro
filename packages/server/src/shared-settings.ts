@@ -32,6 +32,8 @@ import { getAvBridgeSettings, saveAvBridgeSettings } from "./av-bridge-settings.
 import { resetAvBridgeConnection } from "./av-bridge-control.js";
 import { getX32Settings, saveX32Settings } from "./x32-settings.js";
 import { resetX32Connection } from "./x32-control.js";
+import { getMidiSettings, saveMidiSettings } from "./midi-settings.js";
+import { resetMidiConnection } from "./midi-control.js";
 
 export const SHARED_SETTINGS_RELATIVE_PATH = path.join("settings", "shared.json");
 export const LEGACY_FONT_SETTINGS_RELATIVE_PATH = path.join("settings", "fonts.json");
@@ -88,6 +90,8 @@ export function localSharedAdapterSettings(): SharedAdapterSettings {
   const { hasToken: _avBridgeHasToken, ...avBridgeSettings } = avBridge;
   const x32 = getX32Settings();
   const { hasToken: _x32HasToken, ...x32Settings } = x32;
+  const midi = getMidiSettings();
+  const { hasToken: _midiHasToken, ...midiSettings } = midi;
   return {
     ...(modes.songSelect === "shared" ? { songSelect: true } : {}),
     ...(modes.churchSuite === "shared" ? { churchSuite: true } : {}),
@@ -95,6 +99,7 @@ export function localSharedAdapterSettings(): SharedAdapterSettings {
     ...(modes.obs === "shared" ? { obs: obsSettings } : {}),
     ...(modes.avBridge === "shared" ? { avBridge: avBridgeSettings } : {}),
     ...(modes.x32 === "shared" ? { x32: x32Settings } : {}),
+    ...(modes.midi === "shared" ? { midi: midiSettings } : {}),
   };
 }
 
@@ -264,6 +269,13 @@ export function applySharedSettings(shared: SharedSettings): void {
       token: undefined,
     });
     resetX32Connection();
+  }
+  if (shared.adapters?.midi && getIntegrationSettings().midi === "shared") {
+    saveMidiSettings({
+      ...shared.adapters.midi,
+      token: undefined,
+    });
+    resetMidiConnection();
   }
 }
 

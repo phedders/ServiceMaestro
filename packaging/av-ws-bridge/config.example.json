@@ -16,6 +16,11 @@
       "id": "x32",
       "model": "x32",
       "midi": "/dev/snd/midiC2D0"
+    },
+    {
+      "id": "chocolate",
+      "model": "chocolate",
+      "midi": "/dev/snd/midiC3D0"
     }
   ]
 }
