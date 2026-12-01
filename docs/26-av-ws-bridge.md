@@ -381,7 +381,11 @@ token under Settings → AV Bridge. With multi-device mode, use the V-1HD endpoi
 
 ```text
 ws://client-computer:9123/ws/v1hd
-``` The Live page then shows:
+```
+
+V-1HD bank, transformer and fade controls appear only when the bridge reports the `v1hd` model.
+If the endpoint reports a generic MIDI controller, the Live page hides the V-1HD controls and points
+to the MIDI controller adapter instead. The Live page then shows:
 
 - Bank A and Bank B input buttons
 - Transformer A/B buttons
@@ -400,6 +404,8 @@ under Settings → X32. With multi-device mode, use the X32 endpoint on the same
 ```text
 ws://client-computer:9123/ws/x32
 ```
+
+X32 sliders appear only when the bridge reports the `x32` model.
 
 The Live page shows an X32 panel. Its add-slider row selects a target type and number; the current
 selection is saved in the browser so each operator can choose their own DCA, channel, matrix, bus,

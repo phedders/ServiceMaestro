@@ -60,6 +60,29 @@ export function AvBridgeControls({
     }
   }
 
+  const model = status?.model ?? null;
+  if (model !== "v1hd") {
+    return (
+      <section className="panel wide-panel avbridge-controls-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>AV Bridge</h2>
+            <p className="muted">
+              {model
+                ? `${status?.modelDescription ?? model} is connected. V-1HD input, transformer and fade controls are hidden. Use the MIDI controller adapter for generic devices.`
+                : status?.configured
+                  ? "Waiting for the bridge to report a device model. V-1HD controls appear only for a v1hd device."
+                  : "Configure the AV Bridge adapter with a V-1HD bridge to show mixer controls."}
+            </p>
+          </div>
+          <span className={`badge ${status?.connected ? "live" : ""}`}>
+            {status?.connected ? "Connected" : status?.configured ? "Disconnected" : "Not configured"}
+          </span>
+        </div>
+      </section>
+    );
+  }
+
   const state = status?.state;
   return (
     <section className="panel wide-panel avbridge-controls-panel">

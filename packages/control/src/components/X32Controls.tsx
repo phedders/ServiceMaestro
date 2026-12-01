@@ -181,6 +181,29 @@ export function X32Controls({
     }
   }
 
+  const model = status?.model ?? null;
+  if (model !== "x32") {
+    return (
+      <section className="panel wide-panel x32-controls-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>X32 audio desk</h2>
+            <p className="muted">
+              {model
+                ? `${status?.modelDescription ?? model} is connected to this adapter. X32 sliders are hidden.`
+                : status?.configured
+                  ? "Waiting for the bridge to report an x32 device."
+                  : "Configure the X32 adapter with an AV-WS-Bridge x32 device to show sliders."}
+            </p>
+          </div>
+          <span className={`badge ${status?.connected ? "live" : ""}`}>
+            {status?.connected ? "Connected" : status?.configured ? "Disconnected" : "Not configured"}
+          </span>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="panel wide-panel x32-controls-panel">
       <div className="panel-heading">
