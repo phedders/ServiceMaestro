@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "listen": "0.0.0.0:9123",
+  "token": "",
+  "tray": true,
+  "baud": 31250,
+  "reconnectSeconds": 3,
+  "devices": [
+    {
+      "id": "v1hd",
+      "model": "v1hd",
+      "midi": "/dev/snd/midiC1D0",
+      "channel": 1
+    },
+    {
+      "id": "x32",
+      "model": "x32",
+      "midi": "/dev/snd/midiC2D0"
+    }
+  ]
+}

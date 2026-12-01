@@ -10,11 +10,11 @@ import (
 )
 
 type DeviceConfig struct {
-	ID      string
-	Model   string
-	MIDI    string
-	Channel int
-	Baud    int
+	ID      string `json:"id"`
+	Model   string `json:"model"`
+	MIDI    string `json:"midi"`
+	Channel int    `json:"channel"`
+	Baud    int    `json:"baud"`
 }
 
 type deviceFlags []string
@@ -68,16 +68,34 @@ func parseDeviceConfig(raw string, defaultBaud int) (DeviceConfig, error) {
 			return config, fmt.Errorf("unknown device option %q", key)
 		}
 	}
-	if strings.TrimSpace(config.Model) == "" {
-		return config, fmt.Errorf("device %q needs a model", raw)
+	return normaliseDeviceConfig(config, defaultBaud)
+}
+
+func normaliseDeviceConfig(config DeviceConfig, defaultBaud int) (DeviceConfig, error) {
+	config.ID = strings.TrimSpace(config.ID)
+	config.Model = strings.TrimSpace(config.Model)
+	config.MIDI = strings.TrimSpace(config.MIDI)
+	if config.Model == "" {
+		return config, fmt.Errorf("device needs a model")
 	}
-	if strings.TrimSpace(config.MIDI) == "" {
+	if config.MIDI == "" {
 		config.MIDI = "auto"
 	}
-	if strings.TrimSpace(config.ID) == "" {
-		config.ID = strings.ToLower(strings.TrimSpace(config.Model))
+	if config.Channel == 0 {
+		config.Channel = 1
 	}
-	config.ID = strings.TrimSpace(config.ID)
+	if config.Channel < 1 || config.Channel > 16 {
+		return config, fmt.Errorf("device %s channel must be 1-16", config.ID)
+	}
+	if config.Baud == 0 {
+		config.Baud = defaultBaud
+	}
+	if config.Baud <= 0 {
+		config.Baud = 31250
+	}
+	if config.ID == "" {
+		config.ID = strings.ToLower(config.Model)
+	}
 	if !validDeviceID(config.ID) {
 		return config, fmt.Errorf("device id %q may only contain letters, numbers, dot, dash and underscore", config.ID)
 	}
@@ -122,10 +140,12 @@ func deviceConfigs(flags []string, legacy DeviceConfig, defaultBaud int) ([]Devi
 }
 
 type Hub struct {
-	mu        sync.RWMutex
-	devices   map[string]*Bridge
-	order     []string
-	defaultID string
+	mu         sync.RWMutex
+	devices    map[string]*Bridge
+	order      []string
+	defaultID  string
+	configPath string
+	config     Config
 }
 
 func newHub() *Hub {
@@ -136,6 +156,34 @@ func (h *Hub) setDefault(id string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.defaultID = id
+}
+
+func (h *Hub) setConfig(path string, config Config) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.configPath = path
+	h.config = config
+}
+
+func (h *Hub) configPathValue() string {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.configPath
+}
+
+func (h *Hub) saveConfig() error {
+	h.mu.RLock()
+	path := h.configPath
+	config := h.config
+	h.mu.RUnlock()
+	if path == "" {
+		return nil
+	}
+	config.Devices = make([]DeviceConfig, 0)
+	for _, bridge := range h.all() {
+		config.Devices = append(config.Devices, bridge.deviceConfig())
+	}
+	return saveConfigFile(path, config)
 }
 
 func (h *Hub) add(bridge *Bridge) {
@@ -176,11 +224,7 @@ func (h *Hub) all() []*Bridge {
 
 func (h *Hub) close() {
 	for _, bridge := range h.all() {
-		bridge.transportMu.Lock()
-		if bridge.transport != nil {
-			_ = bridge.transport.Close()
-		}
-		bridge.transportMu.Unlock()
+		bridge.stop()
 	}
 }
 

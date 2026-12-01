@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -144,5 +145,25 @@ func TestHubWebSocketRoutes(t *testing.T) {
 	}
 	if device := readHello("/ws/x32"); device != "x32" {
 		t.Fatalf("x32 device = %q", device)
+	}
+}
+
+func TestHubSavesDeviceConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "AV-WS-Bridge", "config.json")
+	hub := newHub()
+	config := defaultConfig()
+	config.Devices = nil
+	hub.setConfig(path, config)
+	hub.setDefault("desk")
+	hub.add(newBridge("desk", &captureTransport{}, 1, newX32Model()))
+	if err := hub.saveConfig(); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := loadConfigFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.Devices) != 1 || loaded.Devices[0].ID != "desk" {
+		t.Fatalf("unexpected saved devices: %+v", loaded.Devices)
 	}
 }

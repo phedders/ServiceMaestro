@@ -149,7 +149,11 @@ acceptance specifications. Do not remove or regress capabilities from earlier pr
 > transports (Linux ALSA raw MIDI, serial and TCP relay), JSON command/ack/state protocol, device
 > discovery, Linux StatusNotifierItem tray and concurrent multi-device support. Allow repeated
 > `-device id=...,model=...,midi=...` definitions, per-device `/ws/<id>` endpoints, a default
-> `/ws` endpoint, aggregate health and `/devices`; keep the one-device legacy flags working. Implement the V-1HD model (bank select/program
+> `/ws` endpoint, aggregate health and `/devices`; keep the one-device legacy flags working. Load
+> `~/.config/AV-WS-Bridge/config.json` (or `-config <file>`) when no device flags are given,
+> create a starter file, use it in the tray, and save manual device selections. Keep configured
+> devices present while disconnected, retry MIDI transports, and reconnect automatically after USB,
+> serial or TCP loss. Implement the V-1HD model (bank select/program
 > change inputs, transformer A/B, A-B fader and output fade) and the X32/M32 model (MIDI ch 1/2/3
 > faders/mutes/pans for channels, auxes, FX, buses, matrices, mains and DCAs, running-status-safe
 > monitoring). Add SysEx firmware uploads from a native picker/browser page/CLI, progress and locking.

@@ -42,7 +42,7 @@ test("connects to the AV-WS-Bridge and sends mixer commands", () => {
         ws.close(4001, "bad token");
         return;
       }
-      ws.send(JSON.stringify({ type: "hello", version: "0.4.0", model: "v1hd", modelDescription: "Roland V-1HD (MIDI)", midiSource: "/dev/snd/midiC1D0", midiChannel: 1 }));
+      ws.send(JSON.stringify({ type: "hello", version: "0.5.0", model: "v1hd", modelDescription: "Roland V-1HD (MIDI)", midiSource: "/dev/snd/midiC1D0", midiChannel: 1 }));
       ws.send(JSON.stringify({ type: "state", state }));
       ws.on("message", (raw) => {
         const message = JSON.parse(raw.toString());

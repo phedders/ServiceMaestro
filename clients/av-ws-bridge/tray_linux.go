@@ -159,7 +159,7 @@ func firmwareLabel(bridge *Bridge) string {
 	return "Update firmware…"
 }
 
-func midiDeviceMenu(bridge *Bridge, baud int, refresh func(), available []MidiDevice) *systray.Menu {
+func midiDeviceMenu(hub *Hub, bridge *Bridge, baud int, refresh func(), available []MidiDevice) *systray.Menu {
 	menu := systray.NewMenu()
 	menu.Add("Current: "+bridge.transportDescription(), func() {}).SetDisabled(true)
 	menu.AddSeparator()
@@ -169,6 +169,9 @@ func midiDeviceMenu(bridge *Bridge, baud int, refresh func(), available []MidiDe
 			if err := bridge.connectTransport(spec, baud); err != nil {
 				log.Printf("connect MIDI device %s for %s: %v", spec, bridge.id, err)
 				return
+			}
+			if err := hub.saveConfig(); err != nil {
+				log.Printf("save config after connecting %s: %v", spec, err)
 			}
 			log.Printf("connected MIDI device %s to %s", spec, bridge.id)
 			refresh()
@@ -182,18 +185,49 @@ func midiDeviceMenu(bridge *Bridge, baud int, refresh func(), available []MidiDe
 	return menu
 }
 
-func deviceMenu(bridge *Bridge, baud int, listen string, token string, refresh func(), available []MidiDevice) *systray.Menu {
+func truncateText(value string, limit int) string {
+	if len(value) <= limit {
+		return value
+	}
+	return value[:limit-1] + "…"
+}
+
+func deviceMenu(hub *Hub, bridge *Bridge, baud int, listen string, token string, refresh func(), available []MidiDevice) *systray.Menu {
 	menu := systray.NewMenu()
+	connected, lastError, lastConnectedAt := bridge.connectionStatus()
+	status := "Disconnected"
+	if connected {
+		status = "Connected"
+	}
+	menu.Add("Status: "+status, func() {}).SetDisabled(true)
 	menu.Add("Model: "+bridge.model.Description(), func() {}).SetDisabled(true)
 	menu.Add("MIDI: "+bridge.transportDescription(), func() {}).SetDisabled(true)
 	menu.Add(fmt.Sprintf("Channel: %d", bridge.channel), func() {}).SetDisabled(true)
 	menu.Add("WebSocket: /ws/"+bridge.id, func() {}).SetDisabled(true)
 	menu.Add(fmt.Sprintf("Clients: %d", bridge.clientCount()), func() {}).SetDisabled(true)
-	menu.AddSubmenu("MIDI device", midiDeviceMenu(bridge, baud, refresh, available))
+	if lastConnectedAt != "" {
+		menu.Add("Last connected: "+lastConnectedAt, func() {}).SetDisabled(true)
+	}
+	if lastError != "" {
+		menu.Add("Last error: "+truncateText(lastError, 70), func() {}).SetDisabled(true)
+	}
+	menu.AddSubmenu("MIDI device", midiDeviceMenu(hub, bridge, baud, refresh, available))
+	menu.Add("Reconnect now", func() {
+		go func() {
+			config := bridge.deviceConfig()
+			if err := bridge.connectTransport(config.MIDI, config.Baud); err != nil {
+				log.Printf("reconnect %s: %v", bridge.id, err)
+			}
+			refresh()
+		}()
+	})
 	menu.AddSeparator()
-	menu.Add(firmwareLabel(bridge), func() {
+	firmwareItem := menu.Add(firmwareLabel(bridge), func() {
 		go promptFirmware(bridge, listen, token)
 	})
+	if !connected {
+		firmwareItem.SetDisabled(true)
+	}
 	return menu
 }
 
@@ -214,17 +248,28 @@ func servicesMenu(hub *Hub) *systray.Menu {
 	return menu
 }
 
-func statusMenu(hub *Hub, baud int, listen string, token string, refresh func()) *systray.Menu {
+func statusMenu(hub *Hub, baud int, listen string, token string, configPath string, refresh func()) *systray.Menu {
 	menu := systray.NewMenu()
 	menu.Add("AV-WS-Bridge", func() {}).SetDisabled(true)
 	menu.Add(fmt.Sprintf("Devices: %d", len(hub.all())), func() {}).SetDisabled(true)
 	menu.Add("Default: "+hub.defaultID, func() {}).SetDisabled(true)
+	if configPath != "" {
+		menu.Add("Config: "+configPath, func() {}).SetDisabled(true)
+		menu.Add("Open config file", func() {
+			if err := openURL(configPath); err != nil {
+				log.Printf("open config file: %v", err)
+			}
+		})
+	}
 	menu.AddSeparator()
 
 	available := discoverDevices()
 	for _, bridge := range hub.all() {
 		label := bridge.id + " — " + bridge.model.Description()
-		menu.AddSubmenu(label, deviceMenu(bridge, baud, listen, token, refresh, available))
+		if !bridge.isConnected() {
+			label += " (disconnected)"
+		}
+		menu.AddSubmenu(label, deviceMenu(hub, bridge, baud, listen, token, refresh, available))
 	}
 
 	menu.AddSeparator()
@@ -237,16 +282,16 @@ func statusMenu(hub *Hub, baud int, listen string, token string, refresh func())
 	return menu
 }
 
-func startTray(hub *Hub, baud int, listen string, token string) {
+func startTray(hub *Hub, baud int, listen string, token string, configPath string) {
 	tray := systray.New().
 		SetAppName("AV-WS-Bridge").
 		SetIcon(trayIcon()).
 		SetTooltip(fmt.Sprintf("AV-WS-Bridge · %d device(s)", len(hub.all()))).
-		SetMenu(statusMenu(hub, baud, listen, token, func() {}))
+		SetMenu(statusMenu(hub, baud, listen, token, configPath, func() {}))
 
 	var refresh func()
 	refresh = func() {
-		tray.SetMenu(statusMenu(hub, baud, listen, token, refresh))
+		tray.SetMenu(statusMenu(hub, baud, listen, token, configPath, refresh))
 	}
 	refresh()
 	tray.Show()

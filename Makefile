@@ -88,6 +88,7 @@ av-ws-bridge:
 	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/av-ws-bridge/av-ws-bridge-darwin-amd64 .
 	cp packaging/av-ws-bridge/*.desktop dist/av-ws-bridge/
 	cp packaging/av-ws-bridge/*.svg dist/av-ws-bridge/
+	cp packaging/av-ws-bridge/*.json dist/av-ws-bridge/
 	file dist/av-ws-bridge/*
 
 deb:

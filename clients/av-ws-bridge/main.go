@@ -16,20 +16,29 @@ import (
 	"github.com/coder/websocket"
 )
 
-const version = "0.4.0"
+const version = "0.5.0"
 
 type Bridge struct {
-	id          string
-	store       *ModelStore
-	model       Model
-	transportMu sync.Mutex
-	transport   Transport
-	generation  int
-	channel     byte
-	clients     map[*websocket.Conn]string
-	mu          sync.Mutex
-	firmwareMu  sync.Mutex
-	firmware    FirmwareStatus
+	id              string
+	store           *ModelStore
+	model           Model
+	connectMu       sync.Mutex
+	transportMu     sync.Mutex
+	transport       Transport
+	generation      int
+	connected       bool
+	lastError       string
+	lastConnectedAt string
+	lastLoggedError string
+	config          DeviceConfig
+	reconnect       time.Duration
+	stopCh          chan struct{}
+	stopOnce        sync.Once
+	channel         byte
+	clients         map[*websocket.Conn]string
+	mu              sync.Mutex
+	firmwareMu      sync.Mutex
+	firmware        FirmwareStatus
 }
 
 func newBridge(id string, transport Transport, channel int, model Model) *Bridge {
@@ -40,43 +49,166 @@ func newBridge(id string, transport Transport, channel int, model Model) *Bridge
 	if id == "" {
 		id = "default"
 	}
-	return &Bridge{
+	bridge := &Bridge{
 		id:         id,
 		store:      newModelStore(model),
 		model:      model,
 		transport:  transport,
 		generation: 1,
+		connected:  transport != nil,
 		channel:    byte(channel),
 		clients:    make(map[*websocket.Conn]string),
+		stopCh:     make(chan struct{}),
+		config: DeviceConfig{
+			ID:      id,
+			Model:   model.Name(),
+			Channel: channel,
+			Baud:    31250,
+		},
 	}
+	if transport != nil {
+		bridge.config.MIDI = transport.Description()
+	}
+	return bridge
+}
+
+func newConfiguredBridge(config DeviceConfig, model Model, reconnect time.Duration) *Bridge {
+	bridge := newBridge(config.ID, nil, config.Channel, model)
+	bridge.config = config
+	bridge.reconnect = reconnect
+	return bridge
+}
+
+func (b *Bridge) start() {
+	if b.reconnect <= 0 {
+		return
+	}
+	go b.reconnectLoop()
+}
+
+func (b *Bridge) stop() {
+	b.stopOnce.Do(func() {
+		close(b.stopCh)
+	})
+	b.transportMu.Lock()
+	b.generation++
+	transport := b.transport
+	b.transport = nil
+	b.connected = false
+	b.transportMu.Unlock()
+	if transport != nil {
+		_ = transport.Close()
+	}
+}
+
+func (b *Bridge) isConnected() bool {
+	b.transportMu.Lock()
+	defer b.transportMu.Unlock()
+	return b.connected && b.transport != nil
+}
+
+func (b *Bridge) deviceConfig() DeviceConfig {
+	b.transportMu.Lock()
+	defer b.transportMu.Unlock()
+	return b.config
+}
+
+func (b *Bridge) connectionStatus() (bool, string, string) {
+	b.transportMu.Lock()
+	defer b.transportMu.Unlock()
+	return b.connected && b.transport != nil, b.lastError, b.lastConnectedAt
 }
 
 func (b *Bridge) transportDescription() string {
 	b.transportMu.Lock()
 	defer b.transportMu.Unlock()
-	return b.transport.Description()
+	if b.transport != nil {
+		return b.transport.Description()
+	}
+	if strings.TrimSpace(b.config.MIDI) != "" {
+		return b.config.MIDI
+	}
+	return "disconnected"
 }
 
 func (b *Bridge) connectTransport(spec string, baud int) error {
 	if b.firmwareRunning() {
 		return errors.New("cannot change the MIDI device during a firmware update")
 	}
+	b.connectMu.Lock()
+	defer b.connectMu.Unlock()
+
+	spec = strings.TrimSpace(spec)
+	b.transportMu.Lock()
+	if spec == "" {
+		spec = b.config.MIDI
+	}
+	if baud <= 0 {
+		baud = b.config.Baud
+	}
+	if b.connected && b.transport != nil && spec == b.config.MIDI {
+		b.transportMu.Unlock()
+		return nil
+	}
+	b.transportMu.Unlock()
+
 	transport, err := openTransport(spec, baud)
 	if err != nil {
+		b.transportMu.Lock()
+		b.lastError = err.Error()
+		b.transportMu.Unlock()
 		return err
 	}
+
 	b.transportMu.Lock()
 	old := b.transport
 	b.transport = transport
 	b.generation++
 	generation := b.generation
+	b.connected = true
+	b.lastError = ""
+	b.lastConnectedAt = time.Now().UTC().Format(time.RFC3339)
+	b.lastLoggedError = ""
+	b.config.MIDI = spec
+	if baud > 0 {
+		b.config.Baud = baud
+	}
 	b.transportMu.Unlock()
 	if old != nil {
 		_ = old.Close()
 	}
 	go b.readTransport(transport, generation)
 	b.broadcast(stateJSON(b.store.snapshot()))
+	log.Printf("device %s connected: %s", b.id, transport.Description())
 	return nil
+}
+
+func (b *Bridge) reconnectLoop() {
+	for {
+		config := b.deviceConfig()
+		if !b.isConnected() && !b.firmwareRunning() {
+			if err := b.connectTransport(config.MIDI, config.Baud); err != nil {
+				b.logReconnectError(err)
+			}
+		}
+		select {
+		case <-b.stopCh:
+			return
+		case <-time.After(b.reconnect):
+		}
+	}
+}
+
+func (b *Bridge) logReconnectError(err error) {
+	b.transportMu.Lock()
+	changed := b.lastLoggedError != err.Error()
+	if changed {
+		b.lastLoggedError = err.Error()
+	}
+	b.transportMu.Unlock()
+	if changed {
+		log.Printf("device %s waiting for MIDI %s: %v", b.id, b.transportDescription(), err)
+	}
 }
 
 func (b *Bridge) clientAddresses() []string {
@@ -99,6 +231,9 @@ func (b *Bridge) clientCount() int {
 func (b *Bridge) writeMIDI(data []byte) error {
 	b.transportMu.Lock()
 	defer b.transportMu.Unlock()
+	if b.transport == nil || !b.connected {
+		return errors.New("device is not connected")
+	}
 	_, err := b.transport.Write(data)
 	return err
 }
@@ -127,9 +262,18 @@ func (b *Bridge) readTransport(transport Transport, generation int) {
 		if err != nil {
 			b.transportMu.Lock()
 			current := b.generation == generation
+			if current {
+				b.connected = false
+				b.lastError = err.Error()
+				if b.transport == transport {
+					b.transport = nil
+				}
+				b.generation++
+			}
 			b.transportMu.Unlock()
 			if current {
-				log.Printf("MIDI transport stopped: %v", err)
+				_ = transport.Close()
+				log.Printf("device %s disconnected: %v", b.id, err)
 			}
 			return
 		}
@@ -176,6 +320,7 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 	_ = writeJSON(ctx, conn, map[string]any{
 		"type":             "hello",
 		"device":           b.id,
+		"connected":        b.isConnected(),
 		"version":          version,
 		"model":            b.model.Name(),
 		"modelDescription": b.model.Description(),
@@ -200,6 +345,10 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 			_ = writeJSON(ctx, conn, ErrorMessage{Type: "error", ID: message.ID, Error: "message type must be command"})
 			continue
 		}
+		if !b.isConnected() {
+			_ = writeJSON(ctx, conn, ErrorMessage{Type: "error", ID: message.ID, Error: "device is not connected"})
+			continue
+		}
 		if b.firmwareRunning() {
 			_ = writeJSON(ctx, conn, ErrorMessage{Type: "error", ID: message.ID, Error: "firmware update in progress"})
 			continue
@@ -221,15 +370,21 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 }
 
 func (b *Bridge) healthData() map[string]any {
+	connected, lastError, lastConnectedAt := b.connectionStatus()
 	return map[string]any{
 		"ok":               true,
 		"device":           b.id,
 		"version":          version,
 		"model":            b.model.Name(),
 		"modelDescription": b.model.Description(),
+		"connected":        connected,
+		"lastError":        lastError,
+		"lastConnectedAt":  lastConnectedAt,
+		"reconnectSeconds": int(b.reconnect.Seconds()),
 		"midiSource":       b.transportDescription(),
 		"midiChannel":      b.channel,
 		"clients":          b.clientCount(),
+		"config":           b.deviceConfig(),
 		"state":            b.store.snapshot(),
 		"firmware":         b.firmwareStatus(),
 	}
@@ -243,6 +398,7 @@ func main() {
 	modelName := flag.String("model", "v1hd", "device model (v1hd or x32)")
 	devicesFlag := deviceFlags{}
 	flag.Var(&devicesFlag, "device", "device config: id=...,model=...,midi=...,channel=...,baud=... (repeatable)")
+	configFile := flag.String("config", "", "config file (default ~/.config/AV-WS-Bridge/config.json)")
 	token := flag.String("token", envOr("VISIONMIXER_TOKEN", envOr("V1HD_TOKEN", "")), "optional WebSocket and firmware token")
 	trayEnabled := flag.Bool("tray", true, "show a system tray icon when a desktop session is available")
 	firmwareFile := flag.String("firmware", "", "send a .syx or .mid firmware file and exit")
@@ -250,7 +406,11 @@ func main() {
 	list := flag.Bool("list", false, "list raw MIDI devices and exit")
 	listModels := flag.Bool("list-models", false, "list supported device models and exit")
 	flag.Parse()
-	bridgeToken := strings.TrimSpace(*token)
+
+	setFlags := make(map[string]bool)
+	flag.Visit(func(option *flag.Flag) {
+		setFlags[option.Name] = true
+	})
 
 	if *listModels {
 		for _, name := range availableModels() {
@@ -270,36 +430,94 @@ func main() {
 		return
 	}
 
-	legacy := DeviceConfig{
-		Model:   *modelName,
-		MIDI:    *midi,
-		Channel: *channel,
-		Baud:    *baud,
+	deviceMode := len(devicesFlag) > 0 || setFlags["model"] || setFlags["midi"] || setFlags["channel"]
+	useConfig := !deviceMode
+
+	configPath := strings.TrimSpace(*configFile)
+	explicitConfig := setFlags["config"] && configPath != ""
+	if configPath == "" {
+		configPath = defaultConfigPath()
 	}
-	configs, err := deviceConfigs(devicesFlag, legacy, *baud)
-	if err != nil {
-		log.Fatal(err)
+
+	var config Config
+	if useConfig {
+		if configPath == "" {
+			log.Print("could not determine user config directory; using built-in defaults")
+			config = defaultConfig()
+			useConfig = false
+		} else {
+			var err error
+			config, err = loadOrCreateConfig(configPath, explicitConfig)
+			if err != nil {
+				log.Fatal(err)
+			}
+			log.Printf("using config %s", configPath)
+		}
+	} else {
+		config = defaultConfig()
+		configPath = ""
+	}
+
+	finalListen := *listen
+	finalToken := strings.TrimSpace(*token)
+	finalTray := *trayEnabled
+	finalBaud := *baud
+	reconnectSeconds := 3
+	if useConfig {
+		if !setFlags["listen"] {
+			finalListen = config.Listen
+		}
+		if !setFlags["token"] && finalToken == "" {
+			finalToken = strings.TrimSpace(config.Token)
+		}
+		if !setFlags["tray"] {
+			finalTray = config.trayEnabled()
+		}
+		if setFlags["baud"] {
+			for index := range config.Devices {
+				config.Devices[index].Baud = finalBaud
+			}
+		} else {
+			finalBaud = config.Baud
+		}
+		reconnectSeconds = config.ReconnectSeconds
+	}
+
+	var configs []DeviceConfig
+	if useConfig {
+		configs = config.Devices
+	} else {
+		legacy := DeviceConfig{
+			Model:   *modelName,
+			MIDI:    *midi,
+			Channel: *channel,
+			Baud:    finalBaud,
+		}
+		var err error
+		configs, err = deviceConfigs(devicesFlag, legacy, finalBaud)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+	if len(configs) == 0 {
+		log.Fatal("no devices configured")
 	}
 
 	hub := newHub()
 	hub.setDefault(configs[0].ID)
-	for _, config := range configs {
-		model, err := newModel(config.Model)
-		if err != nil {
-			log.Fatalf("device %s: %v", config.ID, err)
-		}
-		transport, err := openTransport(config.MIDI, config.Baud)
-		if err != nil {
-			log.Printf("device %s unavailable: %v", config.ID, err)
-			continue
-		}
-		bridge := newBridge(config.ID, transport, config.Channel, model)
-		hub.add(bridge)
-		go bridge.readTransport(transport, 1)
-		log.Printf("device %s: model=%s MIDI=%s", bridge.id, model.Description(), bridge.transportDescription())
+	if useConfig {
+		hub.setConfig(configPath, config)
 	}
-	if len(hub.all()) == 0 {
-		log.Fatal("no devices could be opened")
+	reconnect := time.Duration(reconnectSeconds) * time.Second
+	for _, deviceConfig := range configs {
+		model, err := newModel(deviceConfig.Model)
+		if err != nil {
+			log.Fatalf("device %s: %v", deviceConfig.ID, err)
+		}
+		bridge := newConfiguredBridge(deviceConfig, model, reconnect)
+		hub.add(bridge)
+		bridge.start()
+		log.Printf("device %s configured: model=%s MIDI=%s", bridge.id, model.Description(), bridge.transportDescription())
 	}
 	defer hub.close()
 
@@ -319,26 +537,26 @@ func main() {
 		return
 	}
 
-	if *trayEnabled {
-		startTray(hub, *baud, *listen, bridgeToken)
+	if finalTray {
+		startTray(hub, finalBaud, finalListen, finalToken, configPath)
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", hub.health)
 	mux.HandleFunc("/devices", hub.devicesJSON)
 	mux.HandleFunc("/firmware", func(w http.ResponseWriter, r *http.Request) {
-		hub.handleFirmwarePage(w, r, bridgeToken)
+		hub.handleFirmwarePage(w, r, finalToken)
 	})
 	mux.HandleFunc("/firmware/status", func(w http.ResponseWriter, r *http.Request) {
-		hub.handleFirmwareStatus(w, r, bridgeToken)
+		hub.handleFirmwareStatus(w, r, finalToken)
 	})
 	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		hub.handleWS(w, r, bridgeToken)
+		hub.handleWS(w, r, finalToken)
 	})
 	mux.HandleFunc("/ws/", func(w http.ResponseWriter, r *http.Request) {
-		hub.handleWS(w, r, bridgeToken)
+		hub.handleWS(w, r, finalToken)
 	})
 	mux.HandleFunc("/", hub.index)
-	log.Printf("AV-WS-Bridge %s listening on %s (%d device(s), default: %s)", version, *listen, len(hub.all()), hub.defaultID)
-	log.Fatal(http.ListenAndServe(*listen, mux))
+	log.Printf("AV-WS-Bridge %s listening on %s (%d device(s), default: %s)", version, finalListen, len(hub.all()), hub.defaultID)
+	log.Fatal(http.ListenAndServe(finalListen, mux))
 }

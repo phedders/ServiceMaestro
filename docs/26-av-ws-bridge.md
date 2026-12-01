@@ -64,6 +64,59 @@ make av-ws-bridge
 Artifacts are written to `dist/av-ws-bridge/` for Linux amd64/arm64, Windows amd64 and macOS
 arm64/amd64. Builds use `CGO_ENABLED=0` and are single static binaries.
 
+## Config file
+
+With no device options, the bridge loads:
+
+```text
+~/.config/AV-WS-Bridge/config.json
+```
+
+If it does not exist, a starter config with one `v1hd` device on `auto` is created. The example
+`packaging/av-ws-bridge/config.example.json` is copied beside the built binaries. Use `-config` to
+select another file:
+
+```sh
+av-ws-bridge -config /etc/av-ws-bridge/config.json
+```
+
+Example:
+
+```json
+{
+  "version": 1,
+  "listen": "0.0.0.0:9123",
+  "token": "shared-secret",
+  "tray": true,
+  "baud": 31250,
+  "reconnectSeconds": 3,
+  "devices": [
+    {
+      "id": "v1hd",
+      "model": "v1hd",
+      "midi": "/dev/snd/midiC1D0",
+      "channel": 1
+    },
+    {
+      "id": "x32",
+      "model": "x32",
+      "midi": "tcp://127.0.0.1:7000"
+    }
+  ]
+}
+```
+
+Config values provide defaults; explicit command-line flags override them. Device flags such as
+`-device`, `-model`, `-midi` or `-channel` switch to command-line device mode and ignore the config
+file. The config is written with mode `0600`.
+
+A configured device does not need to be connected at startup. The bridge keeps retrying its MIDI
+transport every `reconnectSeconds` and reconnects automatically after a cable, USB, serial or TCP
+disconnect. Use explicit raw MIDI paths when several devices are connected; `auto` selects the first
+available ALSA raw MIDI device. The tray menu shows each device as connected or disconnected, exposes **Reconnect now**
+and **MIDI device** selection, opens the config file, and saves manual MIDI-device changes back to
+the config.
+
 ## Run
 
 Linux with a class-compliant USB MIDI device:
@@ -110,8 +163,9 @@ V-1HD and X32 in one bridge process:
 - `channel` — V-1HD MIDI channel, default 1
 - `baud` — optional per-device serial baud rate
 
-When no `-device` is given, the legacy `-model`, `-midi`, `-channel` and `-baud` flags create one
-device with the id `default`. The first configured device is the default device.
+When no `-device` is given and no device flags are used, the config file supplies the devices. With
+explicit `-model`, `-midi`, `-channel` or `-device` options, the legacy single-device form creates
+one device with the id `default`. The first configured device is the default device.
 
 Endpoints:
 
@@ -164,8 +218,8 @@ install -Dm644 packaging/av-ws-bridge/av-ws-bridge-autostart.desktop ~/.config/a
 install -Dm644 packaging/av-ws-bridge/av-ws-bridge.svg ~/.local/share/icons/hicolor/scalable/apps/av-ws-bridge.svg
 ```
 
-Update the desktop `Exec` path if the binary is not on `PATH`. For multiple devices, replace the
-single `-model`/`-midi` flags in the desktop or autostart file with repeated `-device` options.
+Update the desktop `Exec` path if the binary is not on `PATH`. The desktop and autostart entries run
+`av-ws-bridge` without device flags, so they use the user config file. Add or change devices there.
 
 ## Firmware update over SysEx
 
@@ -203,8 +257,9 @@ Headless update from the command line:
   -firmware update.syx -firmware-device x32
 ```
 
-The command sends the file and exits. Without `-firmware-device`, the default device is used. Do not
-power off the mixer while messages are being sent.
+The command sends the file and exits. Without `-firmware-device`, the default device is used. A
+disconnected device is connected on demand before the transfer. Do not power off the mixer while
+messages are being sent.
 
 ## WebSocket commands
 

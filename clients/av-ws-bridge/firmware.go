@@ -336,6 +336,12 @@ func (b *Bridge) finishFirmware(err error) {
 }
 
 func (b *Bridge) sendFirmwareFile(filename string) error {
+	if !b.isConnected() {
+		config := b.deviceConfig()
+		if err := b.connectTransport(config.MIDI, config.Baud); err != nil {
+			return err
+		}
+	}
 	data, err := os.ReadFile(filename)
 	if err != nil {
 		return err
