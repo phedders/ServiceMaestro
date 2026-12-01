@@ -56,7 +56,9 @@ jobs:
             --dir downloads \
             --pattern 'service-maestro-cli_*.deb' \
             --pattern 'service-maestro-server_*_amd64.deb' \
-            --pattern 'service-maestro-server-*.x86_64.rpm'
+            --pattern 'service-maestro-server-*.x86_64.rpm' \
+            --pattern 'av-ws-bridge_*_amd64.deb' \
+            --pattern 'av-ws-bridge-*.x86_64.rpm'
 
       - name: Check out package site
         run: git clone https://github.com/phedders/ServiceMaestro-Packages.git packages-site

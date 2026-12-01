@@ -114,6 +114,26 @@ make server-packages
 
 See [native server packages](docs/22-server-packages.md).
 
+### AV-WS-Bridge packages
+
+The AV-WS-Bridge is distributed as Debian packages for amd64/arm64, an x86_64 RPM, and portable
+Windows/macOS ZIPs:
+
+```sh
+make av-ws-bridge-packages
+```
+
+Release builds are attached to GitHub releases and the Linux amd64 packages are published in the
+hosted APT and DNF repositories:
+
+```sh
+sudo apt install av-ws-bridge
+# or
+sudo dnf install av-ws-bridge
+```
+
+See [AV-WS-Bridge](docs/26-av-ws-bridge.md) for configuration and device setup.
+
 ### Windows and macOS desktop
 
 Download the ZIP for your platform from GitHub releases:
@@ -258,6 +278,7 @@ Git; see [Git-backed shared data](docs/11-git-data-sync.md).
 make image              # application container image
 make deb                # CLI Debian package
 make server-packages    # server .deb, .rpm and .src.rpm
+make av-ws-bridge-packages  # bridge .deb, .rpm, ZIPs and raw binaries
 make desktop            # Windows and macOS desktop ZIPs
 make package-bundle     # all packages plus SHA256SUMS
 make publish-all        # build everything and push the image and package bundle to GHCR

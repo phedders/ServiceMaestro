@@ -16,7 +16,7 @@ PACKAGE_BUNDLE_DIR ?= dist/package-bundle
 IMAGE_TAGS = --tag "$(IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest")
 PACKAGES_IMAGE_TAGS = --tag "$(PACKAGES_IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(PACKAGES_IMAGE):latest")
 
-.PHONY: help image image-bun bun-linux av-ws-bridge deb desktop desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages package-bundle package-bundle-image login publish publish-all
+.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages deb desktop desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages package-bundle package-bundle-image login publish publish-all
 
 help:
 	@printf '%s\n' \
@@ -25,6 +25,7 @@ help:
 		'  make image-bun        Build the Alpine/musl Bun image' \
 		'  make bun-linux        Build glibc and musl Linux Bun binaries in dist/bun' \
 		'  make av-ws-bridge      Build the AV-WS-Bridge WebSocket/MIDI bridge for all platforms' \
+		'  make av-ws-bridge-packages  Build AV-WS-Bridge binaries, .deb, .rpm and .zip packages' \
 		'  make deb              Build the CLI Debian package' \
 		'  make server-packages  Build server .deb, .rpm and .src.rpm' \
 		'  make server-deb       Build the server Debian package' \
@@ -81,15 +82,18 @@ bun-linux:
 
 av-ws-bridge:
 	mkdir -p dist/av-ws-bridge
-	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/av-ws-bridge/av-ws-bridge-linux-amd64 .
-	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../../dist/av-ws-bridge/av-ws-bridge-linux-arm64 .
-	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/av-ws-bridge/av-ws-bridge-windows-amd64.exe .
-	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../../dist/av-ws-bridge/av-ws-bridge-darwin-arm64 .
-	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/av-ws-bridge/av-ws-bridge-darwin-amd64 .
+	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o ../../dist/av-ws-bridge/av-ws-bridge-linux-amd64 .
+	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o ../../dist/av-ws-bridge/av-ws-bridge-linux-arm64 .
+	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o ../../dist/av-ws-bridge/av-ws-bridge-windows-amd64.exe .
+	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o ../../dist/av-ws-bridge/av-ws-bridge-darwin-arm64 .
+	cd clients/av-ws-bridge && CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o ../../dist/av-ws-bridge/av-ws-bridge-darwin-amd64 .
 	cp packaging/av-ws-bridge/*.desktop dist/av-ws-bridge/
 	cp packaging/av-ws-bridge/*.svg dist/av-ws-bridge/
 	cp packaging/av-ws-bridge/*.json dist/av-ws-bridge/
 	file dist/av-ws-bridge/*
+
+av-ws-bridge-packages:
+	VERSION="$(VERSION)" python3 packaging/av-ws-bridge/build.py
 
 deb:
 	VERSION="$(VERSION)" "$(CURDIR)/tools/build-deb"
@@ -114,7 +118,7 @@ desktop-windows:
 desktop-macos:
 	VERSION="$(VERSION)" python3 packaging/desktop/build.py --target macos-arm64 --target macos-x64
 
-all-packages: packages desktop
+all-packages: packages desktop av-ws-bridge-packages
 
 package-bundle: all-packages
 	rm -rf "$(PACKAGE_BUNDLE_DIR)"
@@ -124,6 +128,9 @@ package-bundle: all-packages
 	cp dist/server/service-maestro-server-$(VERSION)-1.x86_64.rpm "$(PACKAGE_BUNDLE_DIR)/"
 	cp dist/server/service-maestro-server-$(VERSION)-1.src.rpm "$(PACKAGE_BUNDLE_DIR)/"
 	cp dist/desktop/ServiceMaestro-*.zip "$(PACKAGE_BUNDLE_DIR)/"
+	cp dist/av-ws-bridge/*.deb "$(PACKAGE_BUNDLE_DIR)/"
+	cp dist/av-ws-bridge/*.rpm "$(PACKAGE_BUNDLE_DIR)/"
+	cp dist/av-ws-bridge/*.zip "$(PACKAGE_BUNDLE_DIR)/"
 	cp packaging/packages/README.md "$(PACKAGE_BUNDLE_DIR)/README.md"
 	cd "$(PACKAGE_BUNDLE_DIR)" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS
 	@echo "Package bundle: $(PACKAGE_BUNDLE_DIR)"

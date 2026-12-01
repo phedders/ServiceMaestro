@@ -31,7 +31,7 @@ the bundled Node.js runtime and `better-sqlite3` prebuilt binaries.
 ## Install from Debian/Ubuntu
 
 ```sh
-sudo apt install ./dist/server/service-maestro-server_0.7.0_amd64.deb
+sudo apt install ./dist/server/service-maestro-server_0.8.0_amd64.deb
 ```
 
 ## Install from RPM
@@ -39,13 +39,13 @@ sudo apt install ./dist/server/service-maestro-server_0.7.0_amd64.deb
 On Fedora/RHEL-compatible systems:
 
 ```sh
-sudo dnf install ./dist/server/service-maestro-server-0.7.0-1.x86_64.rpm
+sudo dnf install ./dist/server/service-maestro-server-0.8.0-1.x86_64.rpm
 ```
 
 Or:
 
 ```sh
-sudo rpm -Uvh ./dist/server/service-maestro-server-0.7.0-1.x86_64.rpm
+sudo rpm -Uvh ./dist/server/service-maestro-server-0.8.0-1.x86_64.rpm
 ```
 
 ## First start
@@ -149,8 +149,8 @@ The source RPM contains the packaged runtime, application payload, systemd unit
 and spec file:
 
 ```sh
-rpm -qip dist/server/service-maestro-server-0.7.0-1.src.rpm
-rpmbuild --rebuild dist/server/service-maestro-server-0.7.0-1.src.rpm
+rpm -qip dist/server/service-maestro-server-0.8.0-1.src.rpm
+rpmbuild --rebuild dist/server/service-maestro-server-0.8.0-1.src.rpm
 ```
 
 ## Hosted APT and DNF repositories
@@ -197,7 +197,7 @@ gh workflow run packages-pages.yml --repo phedders/ServiceMaestro
 ## Publish everything to GHCR
 
 `make publish-all` builds the container image, CLI `.deb`, server `.deb`/`.rpm`/
-`.src.rpm` and desktop ZIPs. It then pushes:
+`.src.rpm`, AV-WS-Bridge `.deb`/`.rpm`/ZIP packages and desktop ZIPs. It then pushes:
 
 - the container image to `ghcr.io/phedders/servicemaestro:<version>` and `:latest`
 - a package bundle image to `ghcr.io/phedders/servicemaestro-packages:<version>`
@@ -212,8 +212,8 @@ The package bundle is a scratch OCI image containing all installable files and a
 `SHA256SUMS` file. Retrieve it with:
 
 ```sh
-docker pull ghcr.io/phedders/servicemaestro-packages:0.7.0
-id=$(docker create ghcr.io/phedders/servicemaestro-packages:0.7.0)
+docker pull ghcr.io/phedders/servicemaestro-packages:0.8.0
+id=$(docker create ghcr.io/phedders/servicemaestro-packages:0.8.0)
 docker cp "$id:/packages" .
 docker rm "$id"
 ```
@@ -221,13 +221,13 @@ docker rm "$id"
 Or use OCI tooling such as `skopeo`:
 
 ```sh
-skopeo copy docker://ghcr.io/phedders/servicemaestro-packages:0.7.0 dir:sm-packages
+skopeo copy docker://ghcr.io/phedders/servicemaestro-packages:0.8.0 dir:sm-packages
 ```
 
 
 ## CI release workflow
 
 `.github/workflows/desktop.yml` runs on `v*` tags and manual dispatch. It builds
-the desktop ZIPs, CLI Debian package and the server Debian, RPM and source RPM
-packages, uploads them as workflow artifacts and attaches them to the GitHub
-release for the tag.
+the desktop ZIPs, CLI Debian package, server Debian/RPM/source RPM packages and
+AV-WS-Bridge Debian, RPM and portable ZIP packages, uploads them as workflow
+artifacts and attaches them to the GitHub release for the tag.

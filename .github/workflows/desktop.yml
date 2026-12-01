@@ -25,12 +25,12 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
+          go-version: "1.25"
 
       - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y imagemagick rpm
+          sudo apt-get install -y imagemagick rpm zip
 
       - name: Install application dependencies
         run: npm ci
@@ -40,6 +40,9 @@ jobs:
 
       - name: Build Debian and RPM packages
         run: make packages
+
+      - name: Build AV-WS-Bridge packages
+        run: make av-ws-bridge-packages
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -53,6 +56,13 @@ jobs:
             dist/server/service-maestro-server_*.deb
             dist/server/service-maestro-server-*.x86_64.rpm
             dist/server/service-maestro-server-*.src.rpm
+            dist/av-ws-bridge/av-ws-bridge_*.deb
+            dist/av-ws-bridge/av-ws-bridge-*.x86_64.rpm
+            dist/av-ws-bridge/AV-WS-Bridge-*.zip
+            dist/av-ws-bridge/av-ws-bridge-linux-*
+            dist/av-ws-bridge/av-ws-bridge-windows-*
+            dist/av-ws-bridge/av-ws-bridge-darwin-*
+            dist/av-ws-bridge/SHA256SUMS
           if-no-files-found: error
 
       - name: Attach packages to release
@@ -67,3 +77,10 @@ jobs:
             dist/server/service-maestro-server_*.deb
             dist/server/service-maestro-server-*.x86_64.rpm
             dist/server/service-maestro-server-*.src.rpm
+            dist/av-ws-bridge/av-ws-bridge_*.deb
+            dist/av-ws-bridge/av-ws-bridge-*.x86_64.rpm
+            dist/av-ws-bridge/AV-WS-Bridge-*.zip
+            dist/av-ws-bridge/av-ws-bridge-linux-*
+            dist/av-ws-bridge/av-ws-bridge-windows-*
+            dist/av-ws-bridge/av-ws-bridge-darwin-*
+            dist/av-ws-bridge/SHA256SUMS

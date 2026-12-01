@@ -6,14 +6,20 @@ This GHCR image contains the installable Service Maestro packages:
 - `service-maestro-server_<version>_amd64.deb`
 - `service-maestro-server-<version>-1.x86_64.rpm`
 - `service-maestro-server-<version>-1.src.rpm`
+- `av-ws-bridge_<version>_amd64.deb`
+- `av-ws-bridge_<version>_arm64.deb`
+- `av-ws-bridge-<version>-1.x86_64.rpm`
+- `AV-WS-Bridge-<version>-windows-amd64.zip`
+- `AV-WS-Bridge-<version>-macos-arm64.zip`
+- `AV-WS-Bridge-<version>-macos-amd64.zip`
 - Windows and macOS desktop ZIPs
 - `SHA256SUMS`
 
 Pull and extract the bundle:
 
 ```sh
-docker pull ghcr.io/phedders/servicemaestro-packages:0.7.0
-id=$(docker create ghcr.io/phedders/servicemaestro-packages:0.7.0)
+docker pull ghcr.io/phedders/servicemaestro-packages:0.8.0
+id=$(docker create ghcr.io/phedders/servicemaestro-packages:0.8.0)
 docker cp "$id:/packages" .
 docker rm "$id"
 ```
@@ -21,7 +27,7 @@ docker rm "$id"
 Or use any OCI-compatible tool, for example:
 
 ```sh
-skopeo copy docker://ghcr.io/phedders/servicemaestro-packages:0.7.0 dir:sm-packages
+skopeo copy docker://ghcr.io/phedders/servicemaestro-packages:0.8.0 dir:sm-packages
 ```
 
-Replace `0.7.0` with the desired release tag. `latest` is also published.
+Replace `0.8.0` with the desired release tag. `latest` is also published.

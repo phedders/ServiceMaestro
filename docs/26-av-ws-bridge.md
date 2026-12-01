@@ -131,6 +131,30 @@ make av-ws-bridge
 Artifacts are written to `dist/av-ws-bridge/` for Linux amd64/arm64, Windows amd64 and macOS
 arm64/amd64. Builds use `CGO_ENABLED=0` and are single static binaries.
 
+### Packages
+
+Build installable packages with:
+
+```sh
+make av-ws-bridge-packages
+```
+
+This produces:
+
+- `av-ws-bridge_<version>_amd64.deb`
+- `av-ws-bridge_<version>_arm64.deb`
+- `av-ws-bridge-<version>-1.x86_64.rpm`
+- `AV-WS-Bridge-<version>-windows-amd64.zip`
+- `AV-WS-Bridge-<version>-macos-arm64.zip`
+- `AV-WS-Bridge-<version>-macos-amd64.zip`
+- `SHA256SUMS`
+
+The Debian and RPM packages install the `av-ws-bridge` binary, application launcher, icon and
+system-wide autostart entry. Release builds are attached to GitHub releases; the Linux amd64
+packages are also published in the hosted APT and DNF repositories.
+
+Package builds require `dpkg-deb` and `rpmbuild` in addition to Go.
+
 ## Config file
 
 With no device options, the bridge loads:
