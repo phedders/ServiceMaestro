@@ -29,7 +29,7 @@ import { ItemList, PageList } from "../components/LivePanels";
 import { FontSelect } from "../components/FontSelect";
 import { MqttControls } from "../components/MqttControls";
 import { ObsControls } from "../components/ObsControls";
-import { V1HdControls } from "../components/V1HdControls";
+import { AvBridgeControls } from "../components/AvBridgeControls";
 import { QuickText } from "../components/QuickText";
 import { findPreviewScreen, loadPreviewScreenId } from "../preview-screen";
 import { compactDate } from "../service-date";
@@ -674,7 +674,7 @@ export default function LivePage({
       </div>
 
       <ObsControls notify={notify} />
-      <V1HdControls notify={notify} />
+      <AvBridgeControls notify={notify} />
 
       <ReadOnlyFieldset className="panel wide-panel">
         <div className="panel-heading">

@@ -82,10 +82,10 @@ import type {
   SongSelectWatchReport,
   SongSelectWatchStatus,
   SongUsageReport,
-  V1HdCommand,
-  V1HdSettings,
-  V1HdSettingsInput,
-  V1HdStatus,
+  AvBridgeCommand,
+  AvBridgeSettings,
+  AvBridgeSettingsInput,
+  AvBridgeStatus,
   SongVerseOrder,
   SystemInfo,
   TarpPage,
@@ -520,18 +520,18 @@ export const api = {
     request<{ controls: ObsPublicControl[]; sourceOverride: ObsSourceOverride }>(
       "/api/obs/controls",
     ),
-  v1hdSettings: () =>
-    request<{ settings: V1HdSettings; status: V1HdStatus }>("/api/v1hd/settings"),
-  saveV1HdSettings: (settings: V1HdSettingsInput) =>
-    request<{ settings: V1HdSettings; status: V1HdStatus }>("/api/v1hd/settings", {
+  avBridgeSettings: () =>
+    request<{ settings: AvBridgeSettings; status: AvBridgeStatus }>("/api/av-bridge/settings"),
+  saveAvBridgeSettings: (settings: AvBridgeSettingsInput) =>
+    request<{ settings: AvBridgeSettings; status: AvBridgeStatus }>("/api/av-bridge/settings", {
       method: "PUT",
       body: JSON.stringify(settings),
     }),
-  testV1HdConnection: () =>
-    request<{ status: V1HdStatus }>("/api/v1hd/test", { method: "POST" }),
-  v1hdStatus: () => request<{ status: V1HdStatus }>("/api/v1hd/status"),
-  sendV1HdCommand: (command: V1HdCommand) =>
-    request<{ ok: true; status: V1HdStatus }>("/api/v1hd/command", {
+  testAvBridgeConnection: () =>
+    request<{ status: AvBridgeStatus }>("/api/av-bridge/test", { method: "POST" }),
+  avBridgeStatus: () => request<{ status: AvBridgeStatus }>("/api/av-bridge/status"),
+  sendAvBridgeCommand: (command: AvBridgeCommand) =>
+    request<{ ok: true; status: AvBridgeStatus }>("/api/av-bridge/command", {
       method: "POST",
       body: JSON.stringify(command),
     }),

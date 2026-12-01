@@ -27,7 +27,7 @@ import { changeList } from "../form-changes";
 import { ReadOnlyFieldset } from "../page-access";
 import { AccountPanel } from "../components/AccountPanel";
 import { ObsSettingsPanel } from "../components/ObsSettingsPanel";
-import { V1HdSettingsPanel } from "../components/V1HdSettingsPanel";
+import { AvBridgeSettingsPanel } from "../components/AvBridgeSettingsPanel";
 import { LayoutSettingsPanel } from "../components/LayoutSettingsPanel";
 import { BrandingPanel } from "../components/BrandingPanel";
 import {
@@ -51,7 +51,7 @@ const SETTINGS_QUICK_LINKS = [
   { id: "settings-layout", label: "Interface layout" },
   { id: "settings-adapters", label: "Adapters" },
   { id: "settings-obs", label: "OBS" },
-  { id: "settings-v1hd", label: "V-1HD" },
+  { id: "settings-av-bridge", label: "AV Bridge" },
   { id: "settings-openlp", label: "OpenLP" },
   { id: "settings-display", label: "Display & print" },
   { id: "settings-security", label: "Security" },
@@ -81,7 +81,7 @@ export default function SettingsPage({
     churchSuiteEnabled,
     mqttEnabled,
     obsEnabled,
-    v1hdEnabled,
+    avBridgeEnabled,
     modes,
     refresh: refreshAdapters,
   } = useAdapters();
@@ -835,8 +835,8 @@ export default function SettingsPage({
             ? "ChurchSuite"
             : key === "obs"
               ? "OBS"
-              : key === "v1hd"
-                ? "V-1HD"
+              : key === "avBridge"
+                ? "AV Bridge"
                 : "MQTT";
       notify(`${label} adapter set to ${result.settings[key]}`);
     } catch (error) {
@@ -989,7 +989,7 @@ export default function SettingsPage({
         {SETTINGS_QUICK_LINKS.filter(
           (link) =>
             (link.id !== "settings-obs" || obsEnabled) &&
-            (link.id !== "settings-v1hd" || v1hdEnabled) &&
+            (link.id !== "settings-av-bridge" || avBridgeEnabled) &&
             (link.id !== "settings-security" || sslEnabled !== null) &&
             (link.id !== "settings-layout" || Boolean(layoutEditor)),
         ).map((link) => (
@@ -1060,10 +1060,10 @@ export default function SettingsPage({
                       "Local or shared obs-websocket host, page instructions and command buttons. The OBS password always stays local.",
                   },
                   {
-                    key: "v1hd",
-                    label: "V-1HD",
+                    key: "avBridge",
+                    label: "AV Bridge",
                     description:
-                      "Local or shared bridge URL for a remote Roland V-1HD mixer. The bridge token always stays local.",
+                      "Local or shared bridge URL for a remote vision mixer. The bridge token always stays local.",
                   },
                 ] as const
               ).map((adapter) => (
@@ -1103,7 +1103,7 @@ export default function SettingsPage({
 
         {user.role === "admin" && obsEnabled && <ObsSettingsPanel notify={notify} />}
 
-        {user.role === "admin" && v1hdEnabled && <V1HdSettingsPanel notify={notify} />}
+        {user.role === "admin" && avBridgeEnabled && <AvBridgeSettingsPanel notify={notify} />}
 
         {user.role === "admin" && <BrandingPanel notify={notify} />}
 

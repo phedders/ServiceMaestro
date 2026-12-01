@@ -1,6 +1,6 @@
 import WebSocket from "ws";
-import type { V1HdCommand, V1HdState, V1HdStatus } from "@sm/shared";
-import { getV1HdRuntimeSettings } from "./v1hd-settings.js";
+import type { AvBridgeCommand, AvBridgeState, AvBridgeStatus } from "@sm/shared";
+import { getAvBridgeRuntimeSettings } from "./av-bridge-settings.js";
 
 interface PendingRequest {
   resolve: () => void;
@@ -8,7 +8,7 @@ interface PendingRequest {
   timer: ReturnType<typeof setTimeout>;
 }
 
-const emptyState = (): V1HdState => ({
+const emptyState = (): AvBridgeState => ({
   inputA: 0,
   inputB: 0,
   transformerA: false,
@@ -49,7 +49,7 @@ function closeSocket(message?: string): void {
   }
 }
 
-export function resetV1HdConnection(): void {
+export function resetAvBridgeConnection(): void {
   if (socket) {
     try {
       socket.close();
@@ -67,7 +67,7 @@ export function resetV1HdConnection(): void {
 }
 
 function bridgeUrl(): string {
-  const settings = getV1HdRuntimeSettings();
+  const settings = getAvBridgeRuntimeSettings();
   const raw = settings.url.trim();
   if (!raw) throw new Error("Vision Mixer Bridge URL is not configured");
   const parsed = new URL(raw);
@@ -104,7 +104,7 @@ function handleMessage(raw: WebSocket.RawData): void {
   if (type === "state") {
     const next = message.state;
     if (next && typeof next === "object" && !Array.isArray(next)) {
-      const value = next as Partial<V1HdState>;
+      const value = next as Partial<AvBridgeState>;
       state = {
         inputA: Number(value.inputA) || 0,
         inputB: Number(value.inputB) || 0,
@@ -190,18 +190,18 @@ async function connect(): Promise<void> {
   return connecting;
 }
 
-export async function refreshV1HdStatus(): Promise<V1HdStatus> {
-  const settings = getV1HdRuntimeSettings();
-  if (!settings.url.trim()) return getV1HdStatus();
+export async function refreshAvBridgeStatus(): Promise<AvBridgeStatus> {
+  const settings = getAvBridgeRuntimeSettings();
+  if (!settings.url.trim()) return getAvBridgeStatus();
   try {
     await connect();
   } catch (error) {
     setError(error);
   }
-  return getV1HdStatus();
+  return getAvBridgeStatus();
 }
 
-function applyCommandState(command: V1HdCommand): void {
+function applyCommandState(command: AvBridgeCommand): void {
   if (command.command === "input" && command.input) {
     if (command.bank === "A") state = { ...state, inputA: command.input };
     if (command.bank === "B") state = { ...state, inputB: command.input };
@@ -215,7 +215,7 @@ function applyCommandState(command: V1HdCommand): void {
   }
 }
 
-export async function sendV1HdCommand(command: V1HdCommand): Promise<void> {
+export async function sendAvBridgeCommand(command: AvBridgeCommand): Promise<void> {
   await connect();
   const ws = socket;
   if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -243,8 +243,8 @@ export async function sendV1HdCommand(command: V1HdCommand): Promise<void> {
   applyCommandState(command);
 }
 
-export function getV1HdStatus(): V1HdStatus {
-  const settings = getV1HdRuntimeSettings();
+export function getAvBridgeStatus(): AvBridgeStatus {
+  const settings = getAvBridgeRuntimeSettings();
   return {
     configured: Boolean(settings.url.trim()),
     connected,

@@ -13,7 +13,7 @@ import { startHeartbeat } from "./heartbeat.js";
 import { shutdownGit } from "./git-store.js";
 import { startMqttBridge, stopMqttBridge } from "./mqtt-bridge.js";
 import { resetObsConnection } from "./obs-control.js";
-import { resetV1HdConnection } from "./v1hd-control.js";
+import { resetAvBridgeConnection } from "./av-bridge-control.js";
 import { getAppSettings } from "./settings.js";
 import { startSongSelectWatcher } from "./songselect-watch.js";
 import { prepareControlTls } from "./tls.js";
@@ -82,7 +82,7 @@ async function shutdown(signal: string): Promise<void> {
   shutdownGit();
   stopMqttBridge();
   resetObsConnection();
-  resetV1HdConnection();
+  resetAvBridgeConnection();
   stopSongSelectWatcher();
   stopActivityRetention();
   stopHeartbeats.forEach((stop) => stop());

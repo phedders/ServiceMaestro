@@ -1411,7 +1411,7 @@ export interface IntegrationSettings {
   churchSuite: AdapterMode;
   mqtt: AdapterMode;
   obs: AdapterMode;
-  v1hd: AdapterMode;
+  avBridge: AdapterMode;
 }
 
 export type MqttProtocol = "" | "mqtt" | "mqtts" | "ws" | "wss";
@@ -1489,7 +1489,7 @@ export interface SharedAdapterSettings {
   churchSuite?: boolean;
   mqtt?: Omit<MqttSettings, "hasPassword" | "clientId"> | null;
   obs?: Omit<ObsSettings, "hasPassword"> | null;
-  v1hd?: Omit<V1HdSettings, "hasToken"> | null;
+  avBridge?: Omit<AvBridgeSettings, "hasToken"> | null;
 }
 
 export type ObsProtocol = "ws" | "wss";
@@ -1554,9 +1554,9 @@ export interface ObsSourceOverride {
   sourceName: string;
 }
 
-export type V1HdBank = "A" | "B";
+export type AvBridgeBank = "A" | "B";
 
-export interface V1HdState {
+export interface AvBridgeState {
   inputA: number;
   inputB: number;
   transformerA: boolean;
@@ -1565,17 +1565,17 @@ export interface V1HdState {
   outputFade: number;
 }
 
-export interface V1HdSettings {
+export interface AvBridgeSettings {
   url: string;
   hasToken: boolean;
 }
 
-export interface V1HdSettingsInput extends Omit<V1HdSettings, "hasToken"> {
+export interface AvBridgeSettingsInput extends Omit<AvBridgeSettings, "hasToken"> {
   token?: string;
   clearToken?: boolean;
 }
 
-export interface V1HdStatus {
+export interface AvBridgeStatus {
   configured: boolean;
   connected: boolean;
   url: string;
@@ -1585,12 +1585,12 @@ export interface V1HdStatus {
   modelDescription: string | null;
   midiSource: string | null;
   midiChannel: number | null;
-  state: V1HdState;
+  state: AvBridgeState;
 }
 
-export interface V1HdCommand {
+export interface AvBridgeCommand {
   command: "input" | "transformer" | "fader" | "outputFade";
-  bank?: V1HdBank;
+  bank?: AvBridgeBank;
   input?: number;
   active?: boolean;
   value?: number;
@@ -3460,7 +3460,7 @@ export const integrationSettingsSchema = z.object({
   churchSuite: adapterModeSchema,
   mqtt: adapterModeSchema,
   obs: adapterModeSchema.default("off"),
-  v1hd: adapterModeSchema.default("off"),
+  avBridge: adapterModeSchema.default("off"),
 });
 
 const mqttTopicPartSchema = z
@@ -3586,13 +3586,13 @@ export const obsSourceNameSchema = z.object({
   sourceName: z.string().trim().min(1).max(200),
 });
 
-export const v1hdSettingsInputSchema = z.object({
+export const avBridgeSettingsInputSchema = z.object({
   url: z.string().trim().max(500).default(""),
   token: z.string().max(500).optional(),
   clearToken: z.boolean().optional(),
 });
 
-export const v1hdCommandSchema = z
+export const avBridgeCommandSchema = z
   .object({
     command: z.enum(["input", "transformer", "fader", "outputFade"]),
     bank: z.enum(["A", "B"]).optional(),
@@ -3650,7 +3650,7 @@ export const sharedAdapterSettingsSchema = z.object({
     .omit({ password: true, clearPassword: true })
     .nullable()
     .optional(),
-  v1hd: v1hdSettingsInputSchema
+  avBridge: avBridgeSettingsInputSchema
     .omit({ token: true, clearToken: true })
     .nullable()
     .optional(),

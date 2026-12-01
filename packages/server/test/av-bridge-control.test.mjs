@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 const moduleBase = new URL("../dist/", import.meta.url).href;
 
 test("connects to the Vision Mixer Bridge and sends mixer commands", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-v1hd-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-av-bridge-"));
   const emptyEnv = path.join(dir, "empty.env");
   const config = path.join(dir, "config.yaml");
   fs.writeFileSync(emptyEnv, "");
@@ -18,9 +18,9 @@ test("connects to the Vision Mixer Bridge and sends mixer commands", () => {
     import { WebSocketServer } from "ws";
     const base = process.env.SM_MODULE_BASE;
     const { saveIntegrationSettings } = await import(base + "integrations.js");
-    const { saveV1HdSettings } = await import(base + "v1hd-settings.js");
-    const { getV1HdStatus, refreshV1HdStatus, resetV1HdConnection, sendV1HdCommand } =
-      await import(base + "v1hd-control.js");
+    const { saveAvBridgeSettings } = await import(base + "av-bridge-settings.js");
+    const { getAvBridgeStatus, refreshAvBridgeStatus, resetAvBridgeConnection, sendAvBridgeCommand } =
+      await import(base + "av-bridge-control.js");
 
     const requests = [];
     let state = {
@@ -66,21 +66,21 @@ test("connects to the Vision Mixer Bridge and sends mixer commands", () => {
       churchSuite: "off",
       mqtt: "off",
       obs: "off",
-      v1hd: "local",
+      avBridge: "local",
     });
-    saveV1HdSettings({
+    saveAvBridgeSettings({
       url: "ws://127.0.0.1:" + port,
       token: "bridge-token",
     });
-    const connected = await refreshV1HdStatus();
-    await sendV1HdCommand({ command: "input", bank: "A", input: 3 });
-    await sendV1HdCommand({ command: "transformer", bank: "B", active: true });
-    await sendV1HdCommand({ command: "fader", value: 64 });
-    await sendV1HdCommand({ command: "outputFade", value: 32 });
+    const connected = await refreshAvBridgeStatus();
+    await sendAvBridgeCommand({ command: "input", bank: "A", input: 3 });
+    await sendAvBridgeCommand({ command: "transformer", bank: "B", active: true });
+    await sendAvBridgeCommand({ command: "fader", value: 64 });
+    await sendAvBridgeCommand({ command: "outputFade", value: 32 });
     await new Promise((resolve) => setTimeout(resolve, 50));
-    const status = getV1HdStatus();
+    const status = getAvBridgeStatus();
     const beforeReset = structuredClone(status);
-    resetV1HdConnection();
+    resetAvBridgeConnection();
     await new Promise((resolve) => wss.close(resolve));
 
     console.log(JSON.stringify({ connected, requests, beforeReset }));

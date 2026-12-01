@@ -1,26 +1,26 @@
 import { useEffect, useState } from "react";
-import type { V1HdSettings, V1HdSettingsInput, V1HdStatus } from "@sm/shared";
+import type { AvBridgeSettings, AvBridgeSettingsInput, AvBridgeStatus } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
 
-function toInput(settings: V1HdSettings): V1HdSettingsInput {
+function toInput(settings: AvBridgeSettings): AvBridgeSettingsInput {
   const { hasToken: _hasToken, ...rest } = settings;
   return { ...rest, token: "", clearToken: false };
 }
 
-export function V1HdSettingsPanel({
+export function AvBridgeSettingsPanel({
   notify,
 }: {
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
   const { modes } = useAdapters();
-  const [form, setForm] = useState<V1HdSettingsInput | null>(null);
-  const [saved, setSaved] = useState<V1HdSettings | null>(null);
-  const [status, setStatus] = useState<V1HdStatus | null>(null);
+  const [form, setForm] = useState<AvBridgeSettingsInput | null>(null);
+  const [saved, setSaved] = useState<AvBridgeSettings | null>(null);
+  const [status, setStatus] = useState<AvBridgeStatus | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
 
-  function apply(settings: V1HdSettings, nextStatus?: V1HdStatus) {
+  function apply(settings: AvBridgeSettings, nextStatus?: AvBridgeStatus) {
     setSaved(settings);
     setForm(toInput(settings));
     if (nextStatus) setStatus(nextStatus);
@@ -28,17 +28,17 @@ export function V1HdSettingsPanel({
 
   useEffect(() => {
     api
-      .v1hdSettings()
+      .avBridgeSettings()
       .then((result) => apply(result.settings, result.status))
       .catch((error) =>
         notify(
-          error instanceof ApiError ? error.message : "Could not load V-1HD settings",
+          error instanceof ApiError ? error.message : "Could not load AV Bridge settings",
           "error",
         ),
       );
   }, []);
 
-  function update(patch: Partial<V1HdSettingsInput>) {
+  function update(patch: Partial<AvBridgeSettingsInput>) {
     setForm((current) => (current ? { ...current, ...patch } : current));
   }
 
@@ -46,7 +46,7 @@ export function V1HdSettingsPanel({
     if (!form) return;
     setSaving(true);
     try {
-      const result = await api.saveV1HdSettings({
+      const result = await api.saveAvBridgeSettings({
         ...form,
         url: form.url.trim(),
       });
@@ -54,7 +54,7 @@ export function V1HdSettingsPanel({
       notify("Vision Mixer Bridge settings saved");
     } catch (error) {
       notify(
-        error instanceof ApiError ? error.message : "Could not save V-1HD settings",
+        error instanceof ApiError ? error.message : "Could not save AV Bridge settings",
         "error",
       );
     } finally {
@@ -65,7 +65,7 @@ export function V1HdSettingsPanel({
   async function testConnection() {
     setTesting(true);
     try {
-      const result = await api.testV1HdConnection();
+      const result = await api.testAvBridgeConnection();
       setStatus(result.status);
       notify(
         result.status.connected
@@ -84,8 +84,8 @@ export function V1HdSettingsPanel({
 
   if (!form) {
     return (
-      <section className="panel v1hd-settings-panel" id="settings-v1hd">
-        <p className="muted">Loading V-1HD settings…</p>
+      <section className="panel avbridge-settings-panel" id="settings-av-bridge">
+        <p className="muted">Loading AV Bridge settings…</p>
       </section>
     );
   }
@@ -93,12 +93,12 @@ export function V1HdSettingsPanel({
   const dirty = saved ? JSON.stringify(toInput(saved)) !== JSON.stringify(form) : true;
 
   return (
-    <section className="panel v1hd-settings-panel" id="settings-v1hd">
+    <section className="panel avbridge-settings-panel" id="settings-av-bridge">
       <div className="panel-heading">
         <div>
-          <h2>Roland V-1HD</h2>
+          <h2>AV Bridge</h2>
           <p className="muted">
-            Connect to the local Vision Mixer Bridge WebSocket. The bridge talks to the mixer over MIDI;
+            Connect to the Vision Mixer Bridge WebSocket. The bridge talks to the mixer over MIDI;
             this server can run in another room.
           </p>
         </div>
@@ -112,13 +112,13 @@ export function V1HdSettingsPanel({
       </div>
 
       <p className="hint">
-        Adapter mode: <strong>{modes.v1hd}</strong>.{" "}
-        {modes.v1hd === "shared"
+        Adapter mode: <strong>{modes.avBridge}</strong>.{" "}
+        {modes.avBridge === "shared"
           ? "The bridge URL follows the team shared settings; the token remains local."
           : "This server uses its own local bridge URL and token."}
       </p>
 
-      <div className="v1hd-settings-grid">
+      <div className="avbridge-settings-grid">
         <label>
           Bridge WebSocket URL
           <input
@@ -150,7 +150,7 @@ export function V1HdSettingsPanel({
       </div>
 
       {status && (
-        <div className="config-kv v1hd-status-grid">
+        <div className="config-kv avbridge-status-grid">
           <div>
             <span>Model</span>
             <strong>{status.modelDescription ?? status.model ?? "—"}</strong>
@@ -189,7 +189,7 @@ export function V1HdSettingsPanel({
           onClick={() => void save()}
           disabled={saving || !dirty}
         >
-          {saving ? "Saving…" : "Save V-1HD settings"}
+          {saving ? "Saving…" : "Save AV Bridge settings"}
         </button>
       </div>
       {status?.lastError && <p className="banner error">{status.lastError}</p>}

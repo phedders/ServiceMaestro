@@ -1,28 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import type { V1HdCommand, V1HdStatus } from "@sm/shared";
+import type { AvBridgeCommand, AvBridgeStatus } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
 
-export function V1HdControls({
+export function AvBridgeControls({
   notify,
   disabled = false,
 }: {
   notify: (text: string, kind?: "info" | "error") => void;
   disabled?: boolean;
 }) {
-  const { v1hdEnabled } = useAdapters();
-  const [status, setStatus] = useState<V1HdStatus | null>(null);
+  const { avBridgeEnabled } = useAdapters();
+  const [status, setStatus] = useState<AvBridgeStatus | null>(null);
   const [sending, setSending] = useState(false);
   const [fader, setFader] = useState(0);
   const [outputFade, setOutputFade] = useState(0);
   const dragging = useRef(false);
 
   useEffect(() => {
-    if (!v1hdEnabled) return;
+    if (!avBridgeEnabled) return;
     let cancelled = false;
     const refresh = async () => {
       try {
-        const result = await api.v1hdStatus();
+        const result = await api.avBridgeStatus();
         if (cancelled) return;
         setStatus(result.status);
         if (!dragging.current) {
@@ -39,20 +39,20 @@ export function V1HdControls({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [v1hdEnabled]);
+  }, [avBridgeEnabled]);
 
-  if (!v1hdEnabled) return null;
+  if (!avBridgeEnabled) return null;
 
-  async function send(command: V1HdCommand) {
+  async function send(command: AvBridgeCommand) {
     setSending(true);
     try {
-      const result = await api.sendV1HdCommand(command);
+      const result = await api.sendAvBridgeCommand(command);
       setStatus(result.status);
       setFader(result.status.state.fader);
       setOutputFade(result.status.state.outputFade);
     } catch (error) {
       notify(
-        error instanceof ApiError ? error.message : "Could not send the V-1HD command",
+        error instanceof ApiError ? error.message : "Could not send the AV Bridge command",
         "error",
       );
     } finally {
@@ -62,14 +62,16 @@ export function V1HdControls({
 
   const state = status?.state;
   return (
-    <section className="panel wide-panel v1hd-controls-panel">
+    <section className="panel wide-panel avbridge-controls-panel">
       <div className="panel-heading">
         <div>
-          <h2>Roland V-1HD</h2>
+          <h2>AV Bridge</h2>
           <p className="muted">
-            {status?.midiSource
-              ? `MIDI bridge: ${status.midiSource}`
-              : "Controls for the remote V-1HD mixer."}
+            {status?.modelDescription
+              ? `MIDI bridge: ${status.modelDescription}`
+              : status?.midiSource
+                ? `MIDI bridge: ${status.midiSource}`
+                : "Controls for the remote vision mixer."}
           </p>
         </div>
         <span className={`badge ${status?.connected ? "live" : ""}`}>
@@ -77,13 +79,13 @@ export function V1HdControls({
         </span>
       </div>
 
-      <div className="v1hd-bank-grid">
+      <div className="avbridge-bank-grid">
         {(["A", "B"] as const).map((bank) => {
           const active = bank === "A" ? state?.inputA : state?.inputB;
           return (
-            <div className="v1hd-bank" key={bank}>
+            <div className="avbridge-bank" key={bank}>
               <span>Bank {bank}</span>
-              <div className="v1hd-input-buttons">
+              <div className="avbridge-input-buttons">
                 {[1, 2, 3, 4].map((input) => (
                   <button
                     key={input}
@@ -102,7 +104,7 @@ export function V1HdControls({
         })}
       </div>
 
-      <div className="v1hd-transformer-row">
+      <div className="avbridge-transformer-row">
         {(["A", "B"] as const).map((bank) => {
           const active = bank === "A" ? state?.transformerA : state?.transformerB;
           return (
@@ -122,10 +124,10 @@ export function V1HdControls({
         })}
       </div>
 
-      <div className="v1hd-slider-grid">
+      <div className="avbridge-slider-grid">
         <label>
           Transformer slider
-          <span className="v1hd-slider-row">
+          <span className="avbridge-slider-row">
             <input
               type="range"
               min={0}
@@ -147,7 +149,7 @@ export function V1HdControls({
         </label>
         <label>
           Output fade
-          <span className="v1hd-slider-row">
+          <span className="avbridge-slider-row">
             <input
               type="range"
               min={0}

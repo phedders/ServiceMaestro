@@ -5,19 +5,25 @@ const SONG_SELECT_KEY = "adapter_songselect_mode";
 const CHURCH_SUITE_KEY = "adapter_churchsuite_mode";
 const MQTT_KEY = "adapter_mqtt_mode";
 const OBS_KEY = "adapter_obs_mode";
-const V1HD_KEY = "adapter_v1hd_mode";
+const AV_BRIDGE_KEY = "adapter_av_bridge_mode";
 const LEGACY_SONG_SELECT_KEY = "adapter_songselect_enabled";
 const LEGACY_CHURCH_SUITE_KEY = "adapter_churchsuite_enabled";
 const LEGACY_MQTT_KEY = "adapter_mqtt_enabled";
 const LEGACY_OBS_KEY = "adapter_obs_enabled";
-const LEGACY_V1HD_KEY = "adapter_v1hd_enabled";
+const LEGACY_AV_BRIDGE_KEYS = [
+  "adapter_av_bridge_enabled",
+  "adapter_avBridge_enabled",
+  "adapter_avBridge_mode",
+  "adapter_v1hd_enabled",
+  "adapter_v1hd_mode",
+];
 
 const DEFAULTS: IntegrationSettings = {
   songSelect: "local",
   churchSuite: "local",
   mqtt: "off",
   obs: "off",
-  v1hd: "off",
+  avBridge: "off",
 };
 
 function readValue(key: string): string | undefined {
@@ -38,13 +44,16 @@ function asMode(value: string | undefined): AdapterMode | null {
 
 function readMode(
   key: string,
-  legacyKey: string,
   fallback: AdapterMode,
+  legacyKeys: string[] = [],
 ): AdapterMode {
   const current = asMode(readValue(key));
   if (current) return current;
-  const legacy = readValue(legacyKey);
-  if (legacy !== undefined) {
+  for (const legacyKey of legacyKeys) {
+    const legacy = readValue(legacyKey);
+    if (legacy === undefined) continue;
+    const mode = asMode(legacy);
+    if (mode) return mode;
     const normalized = legacy.trim().toLowerCase();
     return ["0", "false", "no", "off"].includes(normalized) ? "off" : "local";
   }
@@ -53,15 +62,13 @@ function readMode(
 
 export function getIntegrationSettings(): IntegrationSettings {
   return {
-    songSelect: readMode(SONG_SELECT_KEY, LEGACY_SONG_SELECT_KEY, DEFAULTS.songSelect),
-    churchSuite: readMode(
-      CHURCH_SUITE_KEY,
+    songSelect: readMode(SONG_SELECT_KEY, DEFAULTS.songSelect, [LEGACY_SONG_SELECT_KEY]),
+    churchSuite: readMode(CHURCH_SUITE_KEY, DEFAULTS.churchSuite, [
       LEGACY_CHURCH_SUITE_KEY,
-      DEFAULTS.churchSuite,
-    ),
-    mqtt: readMode(MQTT_KEY, LEGACY_MQTT_KEY, DEFAULTS.mqtt),
-    obs: readMode(OBS_KEY, LEGACY_OBS_KEY, DEFAULTS.obs),
-    v1hd: readMode(V1HD_KEY, LEGACY_V1HD_KEY, DEFAULTS.v1hd),
+    ]),
+    mqtt: readMode(MQTT_KEY, DEFAULTS.mqtt, [LEGACY_MQTT_KEY]),
+    obs: readMode(OBS_KEY, DEFAULTS.obs, [LEGACY_OBS_KEY]),
+    avBridge: readMode(AV_BRIDGE_KEY, DEFAULTS.avBridge, LEGACY_AV_BRIDGE_KEYS),
   };
 }
 
@@ -76,7 +83,7 @@ export function saveIntegrationSettings(settings: IntegrationSettings): Integrat
     write.run(CHURCH_SUITE_KEY, settings.churchSuite, now);
     write.run(MQTT_KEY, settings.mqtt, now);
     write.run(OBS_KEY, settings.obs ?? DEFAULTS.obs, now);
-    write.run(V1HD_KEY, settings.v1hd ?? DEFAULTS.v1hd, now);
+    write.run(AV_BRIDGE_KEY, settings.avBridge ?? DEFAULTS.avBridge, now);
   });
   apply();
   return getIntegrationSettings();
@@ -98,8 +105,8 @@ export function isObsEnabled(): boolean {
   return getIntegrationSettings().obs !== "off";
 }
 
-export function isV1HdEnabled(): boolean {
-  return getIntegrationSettings().v1hd !== "off";
+export function isAvBridgeEnabled(): boolean {
+  return getIntegrationSettings().avBridge !== "off";
 }
 
 export function isAdapterShared(adapter: keyof IntegrationSettings): boolean {

@@ -151,13 +151,14 @@ Service Maestro.
 
 ## Service Maestro configuration
 
-Enable **V-1HD** under Settings → External adapters, then set the bridge WebSocket URL and token
-under Settings → Roland V-1HD. The Live page then shows:
+Enable **AV Bridge** under Settings → External adapters, then set the bridge WebSocket URL and
+token under Settings → AV Bridge. The Live page then shows:
 
 - Bank A and Bank B input buttons
 - Transformer A/B buttons
 - Transformer slider
 - Output fade slider
 
-The V-1HD adapter supports Off, Local and Shared modes. The bridge URL follows shared settings in
-Shared mode; the token remains local.
+The AV Bridge adapter supports Off, Local and Shared modes. The bridge URL follows shared settings
+in Shared mode; the token remains local. Select the mixer model with the bridge `-model` flag; the
+first supported model is `v1hd`.
