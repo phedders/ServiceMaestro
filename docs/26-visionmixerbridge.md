@@ -100,6 +100,8 @@ The tray menu shows:
 - a **Connect** action for each discovered device
 - connected WebSocket control clients
 - health endpoint
+- **Update firmware…**, which opens a native file picker when one is available and otherwise opens
+  the firmware upload page
 - **Quit Vision Mixer Bridge**
 
 Use `-tray=false` for headless/server use.
@@ -122,6 +124,41 @@ install -Dm644 packaging/visionmixerbridge/visionmixerbridge.svg ~/.local/share/
 ```
 
 Update the desktop `Exec` path if the binary is not on `PATH`.
+
+## Firmware update over SysEx
+
+The bridge can send firmware images as MIDI System Exclusive messages. Select **Update firmware…**
+from the tray menu to choose a file, or open:
+
+```text
+http://client-computer:9123/firmware?token=shared-secret
+```
+
+The page prompts for a firmware file and shows upload and send progress. The token is required when
+`-token` is configured.
+
+Supported firmware files:
+
+- `.syx` — one or more complete `F0 … F7` SysEx messages
+- `.mid` / `.midi` — SysEx events from a Standard MIDI File
+- other files — accepted when the file already starts with a complete SysEx message
+
+Raw vendor `.bin` files are only accepted when the selected mixer model provides a firmware
+formatter. For example, the Roland V-1HD `.bin` update is normally installed with Roland V-1HD RCS
+and does not contain the SysEx framing needed for this generic sender. A model implementation can
+add that framing by implementing the `FirmwareFormatter` interface.
+
+Messages are sent in order with a short gap, and the bridge rejects mixer commands and MIDI device
+changes while an update is running. Progress is available from the firmware page, the tray menu and
+the `/firmware/status` endpoint.
+
+Headless update from the command line:
+
+```sh
+./visionmixerbridge -model v1hd -midi auto -firmware update.syx
+```
+
+The command sends the file and exits. Do not power off the mixer while messages are being sent.
 
 ## WebSocket commands
 

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -15,7 +16,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 type Bridge struct {
 	store       *ModelStore
@@ -26,6 +27,8 @@ type Bridge struct {
 	channel     byte
 	clients     map[*websocket.Conn]string
 	mu          sync.Mutex
+	firmwareMu  sync.Mutex
+	firmware    FirmwareStatus
 }
 
 func newBridge(transport Transport, channel int, model Model) *Bridge {
@@ -49,6 +52,9 @@ func (b *Bridge) transportDescription() string {
 }
 
 func (b *Bridge) connectTransport(spec string, baud int) error {
+	if b.firmwareRunning() {
+		return errors.New("cannot change the MIDI device during a firmware update")
+	}
 	transport, err := openTransport(spec, baud)
 	if err != nil {
 		return err
@@ -171,6 +177,7 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 		"midiChannel":      b.channel,
 	})
 	_ = writeJSON(ctx, conn, StateMessage{Type: "state", State: b.store.snapshot()})
+	_ = writeJSON(ctx, conn, map[string]any{"type": "firmware", "firmware": b.firmwareStatus()})
 
 	for {
 		_, data, err := conn.Read(ctx)
@@ -184,6 +191,10 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 		}
 		if message.Type != "command" {
 			_ = writeJSON(ctx, conn, ErrorMessage{Type: "error", ID: message.ID, Error: "message type must be command"})
+			continue
+		}
+		if b.firmwareRunning() {
+			_ = writeJSON(ctx, conn, ErrorMessage{Type: "error", ID: message.ID, Error: "firmware update in progress"})
 			continue
 		}
 		out, state, err := b.store.applyCommand(message, b.channel)
@@ -212,6 +223,7 @@ func (b *Bridge) health(w http.ResponseWriter, _ *http.Request) {
 		"midiSource":       b.transportDescription(),
 		"midiChannel":      b.channel,
 		"state":            b.store.snapshot(),
+		"firmware":         b.firmwareStatus(),
 	})
 }
 
@@ -221,11 +233,13 @@ func main() {
 	baud := flag.Int("baud", 31250, "serial MIDI baud rate")
 	channel := flag.Int("channel", 1, "MIDI channel 1-16")
 	modelName := flag.String("model", "v1hd", "vision mixer model (v1hd)")
-	token := flag.String("token", envOr("VISIONMIXER_TOKEN", envOr("V1HD_TOKEN", "")), "optional WebSocket token")
+	token := flag.String("token", envOr("VISIONMIXER_TOKEN", envOr("V1HD_TOKEN", "")), "optional WebSocket and firmware token")
 	trayEnabled := flag.Bool("tray", true, "show a system tray icon when a desktop session is available")
+	firmwareFile := flag.String("firmware", "", "send a .syx or .mid firmware file and exit")
 	list := flag.Bool("list", false, "list raw MIDI devices and exit")
 	listModels := flag.Bool("list-models", false, "list supported vision mixer models and exit")
 	flag.Parse()
+	bridgeToken := strings.TrimSpace(*token)
 
 	if *listModels {
 		for _, name := range availableModels() {
@@ -255,19 +269,32 @@ func main() {
 	}
 	defer transport.Close()
 	bridge := newBridge(transport, *channel, model)
+	if strings.TrimSpace(*firmwareFile) != "" {
+		if err := bridge.sendFirmwareFile(strings.TrimSpace(*firmwareFile)); err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("firmware update sent from %s", *firmwareFile)
+		return
+	}
 	go bridge.readTransport(transport, 1)
 	if *trayEnabled {
-		startTray(bridge, model, *channel, *baud, *listen)
+		startTray(bridge, model, *channel, *baud, *listen, bridgeToken)
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", bridge.health)
+	mux.HandleFunc("/firmware", func(w http.ResponseWriter, r *http.Request) {
+		bridge.handleFirmwarePage(w, r, bridgeToken)
+	})
+	mux.HandleFunc("/firmware/status", func(w http.ResponseWriter, r *http.Request) {
+		bridge.handleFirmwareStatus(w, r, bridgeToken)
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/ws" {
-			bridge.handleWS(w, r, strings.TrimSpace(*token))
+			bridge.handleWS(w, r, bridgeToken)
 			return
 		}
-		fmt.Fprintf(w, "Vision Mixer Bridge %s\nModel: %s\nMIDI: %s\nWebSocket: /ws\n", version, model.Description(), bridge.transportDescription())
+		fmt.Fprintf(w, "Vision Mixer Bridge %s\nModel: %s\nMIDI: %s\nWebSocket: /ws\nFirmware: /firmware\n", version, model.Description(), bridge.transportDescription())
 	})
 	log.Printf("Vision Mixer Bridge %s listening on %s (model: %s, MIDI: %s)", version, *listen, model.Description(), bridge.transportDescription())
 	log.Fatal(http.ListenAndServe(*listen, mux))
