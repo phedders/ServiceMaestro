@@ -52,6 +52,7 @@ test("reports build, host and major options without secrets", () => {
   assert.ok(data.runtime.method);
   assert.equal(typeof data.ports.control, "number");
   assert.equal(typeof data.ports.display, "number");
+  assert.equal(data.obs, null);
 
   const labels = new Set(data.options.map((option) => option.label));
   for (const label of [
@@ -61,6 +62,7 @@ test("reports build, host and major options without secrets", () => {
     "SongSelect",
     "ChurchSuite",
     "MQTT",
+    "OBS",
     "Song approval",
     "OpenLP remote",
     "Admin password",

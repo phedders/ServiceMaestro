@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import type {
   AdapterMode,
   SystemInfo,
+  SystemInfoObs,
   SystemInfoOption,
 } from "@sm/shared";
 import {
@@ -36,6 +37,7 @@ import {
 import { getIntegrationSettings } from "./integrations.js";
 import { getMqttSettings } from "./mqtt-settings.js";
 import { getObsSettings } from "./obs-settings.js";
+import { getObsStatus } from "./obs-control.js";
 import { getAppSettings } from "./settings.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -229,6 +231,23 @@ function adapterOption(
   };
 }
 
+function obsConnection(): SystemInfoObs | null {
+  const mode = getIntegrationSettings().obs;
+  if (mode === "off") return null;
+  const status = getObsStatus();
+  return {
+    mode,
+    host: status.host,
+    protocol: status.protocol,
+    connected: status.connected,
+    streaming: status.streaming,
+    webSocketVersion: status.webSocketVersion,
+    obsVersion: status.obsVersion,
+    lastError: status.lastError,
+    lastConnectedAt: status.lastConnectedAt,
+  };
+}
+
 function options(): SystemInfoOption[] {
   const adapters = getIntegrationSettings();
   const mqtt = getMqttSettings();
@@ -388,5 +407,6 @@ export function getSystemInfo(): SystemInfo {
       display: DISPLAY_PORT,
     },
     options: options(),
+    obs: obsConnection(),
   };
 }

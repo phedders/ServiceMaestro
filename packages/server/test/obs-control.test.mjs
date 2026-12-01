@@ -22,6 +22,7 @@ test("sends OBS page and custom commands with optional source override", () => {
     const base = process.env.SM_MODULE_BASE;
     const { saveObsSettings, saveObsSourceName } = await import(base + "obs-settings.js");
     const { saveIntegrationSettings } = await import(base + "integrations.js");
+    const { getSystemInfo } = await import(base + "system-info.js");
     saveIntegrationSettings({
       songSelect: "off",
       churchSuite: "off",
@@ -162,6 +163,7 @@ test("sends OBS page and custom commands with optional source override", () => {
     const sources = await listObsBrowserSources();
     const status = await testObsConnection();
     const streamStatus = await refreshObsStatus();
+    const obsSystemInfo = getSystemInfo().obs;
     saveIntegrationSettings({
       songSelect: "off",
       churchSuite: "off",
@@ -184,6 +186,7 @@ test("sends OBS page and custom commands with optional source override", () => {
         requests,
         status,
         streamStatus,
+        obsSystemInfo,
         sources,
         controls,
         disabledControls,
@@ -213,6 +216,10 @@ test("sends OBS page and custom commands with optional source override", () => {
   assert.equal(data.requests.length, 9);
   assert.deepEqual(data.sources, ["alpha", "SM Main", "Zulu"]);
   assert.equal(data.streamStatus.streaming, true);
+  assert.equal(data.obsSystemInfo.mode, "local");
+  assert.equal(data.obsSystemInfo.connected, true);
+  assert.equal(data.obsSystemInfo.streaming, true);
+  assert.equal(data.obsSystemInfo.host, data.status.host);
   assert.deepEqual(data.disabledControls, []);
   assert.deepEqual(
     data.controls.map((control) => [control.label, control.streamAction]),

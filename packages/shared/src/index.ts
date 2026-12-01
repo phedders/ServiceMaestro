@@ -109,6 +109,18 @@ export interface SystemInfoRuntime {
   packageType: "deb" | "rpm" | null;
 }
 
+export interface SystemInfoObs {
+  mode: AdapterMode;
+  host: string;
+  protocol: ObsProtocol;
+  connected: boolean;
+  streaming: boolean;
+  webSocketVersion: string | null;
+  obsVersion: string | null;
+  lastError: string | null;
+  lastConnectedAt: string | null;
+}
+
 export interface SystemInfo {
   version: string;
   build: SystemInfoBuild;
@@ -118,6 +130,7 @@ export interface SystemInfo {
     display: number;
   };
   options: SystemInfoOption[];
+  obs: SystemInfoObs | null;
 }
 
 export interface PasskeySummary {

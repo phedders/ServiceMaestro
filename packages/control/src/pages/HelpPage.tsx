@@ -170,6 +170,73 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 </div>
               </dl>
             </article>
+            {systemInfo.obs && (
+              <article className="system-info-card">
+                <h3>OBS connection</h3>
+                <dl className="system-info-list">
+                  <div>
+                    <dt>Adapter</dt>
+                    <dd>
+                      {systemInfo.obs.mode === "shared"
+                        ? "Shared"
+                        : systemInfo.obs.mode === "local"
+                          ? "Local"
+                          : "Off"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Address</dt>
+                    <dd>
+                      {systemInfo.obs.host ? (
+                        <code>
+                          {systemInfo.obs.protocol}://{systemInfo.obs.host}
+                        </code>
+                      ) : (
+                        "Not configured"
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Connection</dt>
+                    <dd>
+                      {systemInfo.obs.connected
+                        ? "Connected"
+                        : systemInfo.obs.host
+                          ? "Not connected"
+                          : "Not configured"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Stream</dt>
+                    <dd>{systemInfo.obs.streaming ? "Streaming" : "Idle"}</dd>
+                  </div>
+                  {systemInfo.obs.obsVersion && (
+                    <div>
+                      <dt>OBS version</dt>
+                      <dd>{systemInfo.obs.obsVersion}</dd>
+                    </div>
+                  )}
+                  {systemInfo.obs.webSocketVersion && (
+                    <div>
+                      <dt>WebSocket version</dt>
+                      <dd>{systemInfo.obs.webSocketVersion}</dd>
+                    </div>
+                  )}
+                  {systemInfo.obs.lastConnectedAt && (
+                    <div>
+                      <dt>Last connected</dt>
+                      <dd>{formatSystemTime(systemInfo.obs.lastConnectedAt)}</dd>
+                    </div>
+                  )}
+                  {systemInfo.obs.lastError && (
+                    <div>
+                      <dt>Last error</dt>
+                      <dd className="danger-text">{systemInfo.obs.lastError}</dd>
+                    </div>
+                  )}
+                </dl>
+              </article>
+            )}
             <article className="system-info-card system-info-options">
               <h3>Major options</h3>
               <div className="system-option-list">
