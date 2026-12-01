@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Vision Mixer Bridge
+Comment=Start the Vision Mixer Bridge tray and WebSocket service at login
+Exec=visionmixerbridge -model v1hd -midi auto
+TryExec=visionmixerbridge
+Icon=visionmixerbridge
+Terminal=false
+Hidden=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Phase=Applications
+X-KDE-autostart-after=panel
+OnlyShowIn=GNOME;KDE;XFCE;MATE;Cinnamon;Budgie;LXQt;

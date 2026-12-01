@@ -86,6 +86,8 @@ visionmixerbridge:
 	cd clients/visionmixerbridge && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/visionmixerbridge/visionmixerbridge-windows-amd64.exe .
 	cd clients/visionmixerbridge && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../../dist/visionmixerbridge/visionmixerbridge-darwin-arm64 .
 	cd clients/visionmixerbridge && CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/visionmixerbridge/visionmixerbridge-darwin-amd64 .
+	cp packaging/visionmixerbridge/*.desktop dist/visionmixerbridge/
+	cp packaging/visionmixerbridge/*.svg dist/visionmixerbridge/
 	file dist/visionmixerbridge/*
 
 deb:

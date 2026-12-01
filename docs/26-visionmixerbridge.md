@@ -34,7 +34,7 @@ channel is 1.
 
 ## Build
 
-Requires Go 1.23 or newer.
+Requires Go 1.25 or newer (for the Linux D-Bus system tray).
 
 ```sh
 make visionmixerbridge
@@ -84,6 +84,44 @@ Health endpoint:
 ```text
 http://client-computer:9123/health
 ```
+
+
+## Linux desktop tray
+
+On Linux the bridge starts a StatusNotifierItem system tray icon by default. It works on Wayland
+and X11 desktops that provide a StatusNotifier host, including KDE, GNOME with an AppIndicator
+extension, XFCE, Cinnamon and similar desktops.
+
+The tray menu shows:
+
+- active model and MIDI connection
+- connected devices, with the current device checked
+- discovered ALSA and serial MIDI devices, with **Rescan devices**
+- a **Connect** action for each discovered device
+- connected WebSocket control clients
+- health endpoint
+- **Quit Vision Mixer Bridge**
+
+Use `-tray=false` for headless/server use.
+
+Desktop files are included in `packaging/visionmixerbridge/`:
+
+- `visionmixerbridge.desktop` — application launcher
+- `visionmixerbridge-autostart.desktop` — login autostart entry
+- `visionmixerbridge.svg` — application icon
+
+`make visionmixerbridge` copies them beside the binaries in `dist/visionmixerbridge/`.
+
+Install for the current user:
+
+```sh
+install -Dm755 dist/visionmixerbridge/visionmixerbridge-linux-amd64 ~/.local/bin/visionmixerbridge
+install -Dm644 packaging/visionmixerbridge/visionmixerbridge.desktop ~/.local/share/applications/visionmixerbridge.desktop
+install -Dm644 packaging/visionmixerbridge/visionmixerbridge-autostart.desktop ~/.config/autostart/visionmixerbridge.desktop
+install -Dm644 packaging/visionmixerbridge/visionmixerbridge.svg ~/.local/share/icons/hicolor/scalable/apps/visionmixerbridge.svg
+```
+
+Update the desktop `Exec` path if the binary is not on `PATH`.
 
 ## WebSocket commands
 

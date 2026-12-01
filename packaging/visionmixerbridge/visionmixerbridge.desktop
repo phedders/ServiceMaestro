@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Vision Mixer Bridge
+GenericName=Vision mixer control bridge
+Comment=WebSocket and MIDI bridge for Roland V-1HD and compatible vision mixers
+Exec=visionmixerbridge -model v1hd -midi auto
+TryExec=visionmixerbridge
+Icon=visionmixerbridge
+Terminal=false
+Categories=AudioVideo;Utility;
+Keywords=mixer;video;midi;websocket;roland;v1hd;
+StartupNotify=false
+StartupWMClass=visionmixerbridge

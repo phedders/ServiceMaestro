@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -17,12 +18,14 @@ import (
 const version = "0.2.0"
 
 type Bridge struct {
-	store     *ModelStore
-	model     Model
-	transport Transport
-	channel   byte
-	clients   map[*websocket.Conn]struct{}
-	mu        sync.Mutex
+	store       *ModelStore
+	model       Model
+	transportMu sync.Mutex
+	transport   Transport
+	generation  int
+	channel     byte
+	clients     map[*websocket.Conn]string
+	mu          sync.Mutex
 }
 
 func newBridge(transport Transport, channel int, model Model) *Bridge {
@@ -30,17 +33,60 @@ func newBridge(transport Transport, channel int, model Model) *Bridge {
 		channel = 1
 	}
 	return &Bridge{
-		store:     newModelStore(model),
-		model:     model,
-		transport: transport,
-		channel:   byte(channel),
-		clients:   make(map[*websocket.Conn]struct{}),
+		store:      newModelStore(model),
+		model:      model,
+		transport:  transport,
+		generation: 1,
+		channel:    byte(channel),
+		clients:    make(map[*websocket.Conn]string),
 	}
 }
 
-func (b *Bridge) writeMIDI(data []byte) error {
+func (b *Bridge) transportDescription() string {
+	b.transportMu.Lock()
+	defer b.transportMu.Unlock()
+	return b.transport.Description()
+}
+
+func (b *Bridge) connectTransport(spec string, baud int) error {
+	transport, err := openTransport(spec, baud)
+	if err != nil {
+		return err
+	}
+	b.transportMu.Lock()
+	old := b.transport
+	b.transport = transport
+	b.generation++
+	generation := b.generation
+	b.transportMu.Unlock()
+	if old != nil {
+		_ = old.Close()
+	}
+	go b.readTransport(transport, generation)
+	b.broadcast(stateJSON(b.store.snapshot()))
+	return nil
+}
+
+func (b *Bridge) clientAddresses() []string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	addresses := make([]string, 0, len(b.clients))
+	for _, address := range b.clients {
+		addresses = append(addresses, address)
+	}
+	sort.Strings(addresses)
+	return addresses
+}
+
+func (b *Bridge) clientCount() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return len(b.clients)
+}
+
+func (b *Bridge) writeMIDI(data []byte) error {
+	b.transportMu.Lock()
+	defer b.transportMu.Unlock()
 	_, err := b.transport.Write(data)
 	return err
 }
@@ -62,12 +108,17 @@ func (b *Bridge) broadcast(payload []byte) {
 	}
 }
 
-func (b *Bridge) readTransport() {
+func (b *Bridge) readTransport(transport Transport, generation int) {
 	buffer := make([]byte, 1024)
 	for {
-		count, err := b.transport.Read(buffer)
+		count, err := transport.Read(buffer)
 		if err != nil {
-			log.Printf("MIDI transport stopped: %v", err)
+			b.transportMu.Lock()
+			current := b.generation == generation
+			b.transportMu.Unlock()
+			if current {
+				log.Printf("MIDI transport stopped: %v", err)
+			}
 			return
 		}
 		if count == 0 {
@@ -101,7 +152,7 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
 	b.mu.Lock()
-	b.clients[conn] = struct{}{}
+	b.clients[conn] = r.RemoteAddr
 	b.mu.Unlock()
 	defer func() {
 		b.mu.Lock()
@@ -116,7 +167,7 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 		"model":            b.model.Name(),
 		"modelDescription": b.model.Description(),
 		"commands":         b.model.Commands(),
-		"midiSource":       b.transport.Description(),
+		"midiSource":       b.transportDescription(),
 		"midiChannel":      b.channel,
 	})
 	_ = writeJSON(ctx, conn, StateMessage{Type: "state", State: b.store.snapshot()})
@@ -158,7 +209,7 @@ func (b *Bridge) health(w http.ResponseWriter, _ *http.Request) {
 		"version":          version,
 		"model":            b.model.Name(),
 		"modelDescription": b.model.Description(),
-		"midiSource":       b.transport.Description(),
+		"midiSource":       b.transportDescription(),
 		"midiChannel":      b.channel,
 		"state":            b.store.snapshot(),
 	})
@@ -171,6 +222,7 @@ func main() {
 	channel := flag.Int("channel", 1, "MIDI channel 1-16")
 	modelName := flag.String("model", "v1hd", "vision mixer model (v1hd)")
 	token := flag.String("token", envOr("VISIONMIXER_TOKEN", envOr("V1HD_TOKEN", "")), "optional WebSocket token")
+	trayEnabled := flag.Bool("tray", true, "show a system tray icon when a desktop session is available")
 	list := flag.Bool("list", false, "list raw MIDI devices and exit")
 	listModels := flag.Bool("list-models", false, "list supported vision mixer models and exit")
 	flag.Parse()
@@ -203,7 +255,10 @@ func main() {
 	}
 	defer transport.Close()
 	bridge := newBridge(transport, *channel, model)
-	go bridge.readTransport()
+	go bridge.readTransport(transport, 1)
+	if *trayEnabled {
+		startTray(bridge, model, *channel, *baud, *listen)
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", bridge.health)
@@ -212,8 +267,8 @@ func main() {
 			bridge.handleWS(w, r, strings.TrimSpace(*token))
 			return
 		}
-		fmt.Fprintf(w, "Vision Mixer Bridge %s\nModel: %s\nMIDI: %s\nWebSocket: /ws\n", version, model.Description(), transport.Description())
+		fmt.Fprintf(w, "Vision Mixer Bridge %s\nModel: %s\nMIDI: %s\nWebSocket: /ws\n", version, model.Description(), bridge.transportDescription())
 	})
-	log.Printf("Vision Mixer Bridge %s listening on %s (model: %s, MIDI: %s)", version, *listen, model.Description(), transport.Description())
+	log.Printf("Vision Mixer Bridge %s listening on %s (model: %s, MIDI: %s)", version, *listen, model.Description(), bridge.transportDescription())
 	log.Fatal(http.ListenAndServe(*listen, mux))
 }
