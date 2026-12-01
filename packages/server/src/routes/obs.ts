@@ -1,6 +1,8 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { obsSettingsInputSchema } from "@sm/shared";
 import { requireAuth, requirePermission } from "../auth.js";
+import { getIntegrationSettings, isObsEnabled } from "../integrations.js";
+import { saveSharedSettingsToGit } from "../git-store.js";
 import {
   getObsStatus,
   listObsBrowserSources,
@@ -12,16 +14,25 @@ import {
 } from "../obs-control.js";
 import { getObsSettings, saveObsSettings } from "../obs-settings.js";
 
+async function requireObs(
+  _request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  if (!isObsEnabled()) {
+    await reply.code(404).send({ error: "OBS adapter is disabled" });
+  }
+}
+
 export async function obsRoutes(app: FastifyInstance): Promise<void> {
   app.get(
     "/api/obs/settings",
-    { preHandler: [requireAuth, requirePermission("settings")] },
+    { preHandler: [requireAuth, requirePermission("settings"), requireObs] },
     async () => ({ settings: getObsSettings(), status: getObsStatus() }),
   );
 
   app.put(
     "/api/obs/settings",
-    { preHandler: [requireAuth, requirePermission("settings")] },
+    { preHandler: [requireAuth, requirePermission("settings"), requireObs] },
     async (request, reply) => {
       const parsed = obsSettingsInputSchema.safeParse(request.body ?? {});
       if (!parsed.success) {
@@ -32,13 +43,18 @@ export async function obsRoutes(app: FastifyInstance): Promise<void> {
       }
       const settings = saveObsSettings(parsed.data);
       resetObsConnection();
+      if (getIntegrationSettings().obs === "shared") {
+        await saveSharedSettingsToGit().catch((error) =>
+          request.log.warn({ err: error }, "shared OBS settings save failed"),
+        );
+      }
       return { settings, status: getObsStatus() };
     },
   );
 
   app.post(
     "/api/obs/test",
-    { preHandler: [requireAuth, requirePermission("settings")] },
+    { preHandler: [requireAuth, requirePermission("settings"), requireObs] },
     async (_request, reply) => {
       try {
         return { status: await testObsConnection() };
@@ -53,7 +69,7 @@ export async function obsRoutes(app: FastifyInstance): Promise<void> {
 
   app.get(
     "/api/obs/sources",
-    { preHandler: [requireAuth, requirePermission("settings")] },
+    { preHandler: [requireAuth, requirePermission("settings"), requireObs] },
     async (_request, reply) => {
       try {
         return { sources: await listObsBrowserSources(), status: getObsStatus() };
@@ -69,17 +85,17 @@ export async function obsRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  app.get("/api/obs/status", { preHandler: requireAuth }, async () => ({
+  app.get("/api/obs/status", { preHandler: [requireAuth, requireObs] }, async () => ({
     status: await refreshObsStatus(),
   }));
 
-  app.get("/api/obs/controls", { preHandler: requireAuth }, async () => ({
+  app.get("/api/obs/controls", { preHandler: [requireAuth, requireObs] }, async () => ({
     controls: listObsPublicControls(),
   }));
 
   app.post(
     "/api/obs/controls/:id/send",
-    { preHandler: [requireAuth, requirePermission("live")] },
+    { preHandler: [requireAuth, requirePermission("live"), requireObs] },
     async (request, reply) => {
       try {
         await sendObsControl((request.params as { id: string }).id);

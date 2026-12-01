@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ObsSettings, ObsSettingsInput, ObsStatus } from "@sm/shared";
+import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
 
 function toInput(settings: ObsSettings): ObsSettingsInput {
@@ -22,6 +23,7 @@ export function ObsSettingsPanel({
 }: {
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
+  const { modes } = useAdapters();
   const [form, setForm] = useState<ObsSettingsInput | null>(null);
   const [saved, setSaved] = useState<ObsSettings | null>(null);
   const [status, setStatus] = useState<ObsStatus | null>(null);
@@ -30,6 +32,7 @@ export function ObsSettingsPanel({
   const [sources, setSources] = useState<string[]>([]);
   const [loadingSources, setLoadingSources] = useState(false);
   const [sourcesError, setSourcesError] = useState("");
+  const [dragCommandId, setDragCommandId] = useState<string | null>(null);
 
   function apply(settings: ObsSettings, nextStatus?: ObsStatus) {
     setSaved(settings);
@@ -102,6 +105,7 @@ export function ObsSettingsPanel({
                 enabled: true,
                 label: "New OBS command",
                 command: NEW_COMMAND,
+                placement: "obs",
               },
             ],
           }
@@ -139,6 +143,7 @@ export function ObsSettingsPanel({
                 enabled: true,
                 label: example.label,
                 command: example.command,
+                placement: "obs",
               },
             ],
           }
@@ -152,6 +157,21 @@ export function ObsSettingsPanel({
         ? { ...current, commands: current.commands.filter((command) => command.id !== id) }
         : current,
     );
+  }
+
+  function moveCommand(id: string, targetId: string, after = false) {
+    if (!id || id === targetId) return;
+    setForm((current) => {
+      if (!current) return current;
+      const moved = current.commands.find((command) => command.id === id);
+      if (!moved) return current;
+      const commands = current.commands.filter((command) => command.id !== id);
+      let index = commands.findIndex((command) => command.id === targetId);
+      if (index < 0) index = commands.length;
+      else if (after) index += 1;
+      commands.splice(index, 0, moved);
+      return { ...current, commands };
+    });
   }
 
   async function save() {
@@ -226,6 +246,13 @@ export function ObsSettingsPanel({
               : "Not configured"}
         </span>
       </div>
+
+      <p className="hint">
+        Adapter mode: <strong>{modes.obs}</strong>.{" "}
+        {modes.obs === "shared"
+          ? "Host, protocol, page instructions and command buttons follow the team shared settings; the OBS password remains local to this server."
+          : "This server uses its own local OBS connection and controls."}
+      </p>
 
       <div className="obs-settings-grid">
         <label>
@@ -403,9 +430,39 @@ export function ObsSettingsPanel({
       </div>
       <div className="obs-command-list">
         {form.commands.map((command) => (
-          <div className="obs-command-editor" key={command.id}>
+          <div
+            className={`obs-command-editor ${
+              dragCommandId === command.id ? "dragging" : ""
+            }`.trim()}
+            key={command.id}
+            onDragOver={(event) => {
+              if (dragCommandId) event.preventDefault();
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              const id = event.dataTransfer.getData("text/plain") || dragCommandId;
+              const rect = event.currentTarget.getBoundingClientRect();
+              if (id) moveCommand(id, command.id, event.clientY > rect.top + rect.height / 2);
+              setDragCommandId(null);
+            }}
+          >
             <div className="obs-command-editor-head">
-              <label>
+              <button
+                type="button"
+                className="obs-drag-handle"
+                draggable
+                onDragStart={(event) => {
+                  setDragCommandId(command.id);
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", command.id);
+                }}
+                onDragEnd={() => setDragCommandId(null)}
+                title={`Drag to reorder “${command.label}”`}
+                aria-label={`Reorder ${command.label}`}
+              >
+                ⠿
+              </button>
+              <label className="obs-command-label">
                 Button name
                 <input
                   value={command.label}
@@ -415,7 +472,23 @@ export function ObsSettingsPanel({
                   maxLength={120}
                 />
               </label>
-              <label className="checkbox">
+              <label className="obs-command-placement">
+                Show in
+                <select
+                  value={command.placement}
+                  onChange={(event) =>
+                    updateCommand(command.id, {
+                      placement: event.target
+                        .value as ObsSettingsInput["commands"][number]["placement"],
+                    })
+                  }
+                >
+                  <option value="obs">OBS controls</option>
+                  <option value="transport">Transport</option>
+                  <option value="both">Both</option>
+                </select>
+              </label>
+              <label className="checkbox obs-command-enabled">
                 <input
                   type="checkbox"
                   checked={command.enabled}
@@ -427,7 +500,7 @@ export function ObsSettingsPanel({
               </label>
               <button
                 type="button"
-                className="button ghost small danger-text"
+                className="button ghost small danger-text obs-command-remove"
                 onClick={() => removeCommand(command.id)}
                 title={`Remove “${command.label}”`}
               >
@@ -438,7 +511,7 @@ export function ObsSettingsPanel({
               Command stanza
               <textarea
                 className="obs-command-text"
-                rows={6}
+                rows={4}
                 value={command.command}
                 onChange={(event) =>
                   updateCommand(command.id, { command: event.target.value })
@@ -448,6 +521,20 @@ export function ObsSettingsPanel({
             </label>
           </div>
         ))}
+        {dragCommandId && (
+          <div
+            className="obs-command-drop-end"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              const id = event.dataTransfer.getData("text/plain") || dragCommandId;
+              if (id) moveCommand(id, "");
+              setDragCommandId(null);
+            }}
+          >
+            Drop here to move to the end
+          </div>
+        )}
         {!form.commands.length && (
           <p className="muted">No additional OBS commands configured.</p>
         )}

@@ -569,7 +569,7 @@ export default function LivePage({
           </h2>
           <span className="muted">{live.setlistName}</span>
         </div>
-        <Transport live={live} onCommand={onCommand} />
+        <Transport live={live} onCommand={onCommand} notify={notify} />
         <label className="footer-field">
           Footer
           <div className="inline-field">

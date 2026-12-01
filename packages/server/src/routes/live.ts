@@ -12,6 +12,7 @@ import {
 import { requireAuth, requirePermission } from "../auth.js";
 import { live } from "../live.js";
 import { sendObsPage } from "../obs-control.js";
+import { isObsEnabled } from "../integrations.js";
 
 export async function liveRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/live", { preHandler: requireAuth }, async () => {
@@ -41,6 +42,7 @@ export async function liveRoutes(app: FastifyInstance): Promise<void> {
       const state = live.getState();
       if (
         state.obsForward &&
+        isObsEnabled() &&
         parsed.data.type === "page" &&
         parsed.data.delta !== 0
       ) {

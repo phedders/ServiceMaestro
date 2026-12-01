@@ -35,6 +35,7 @@ import { createOutputSocket, registerDisplayRoutes } from "./display-app.js";
 import { sendHtmlFile } from "./send-html.js";
 import { live } from "./live.js";
 import { sendObsPage } from "./obs-control.js";
+import { isObsEnabled } from "./integrations.js";
 import { getDisplayConfig, saveDisplayConfig } from "./display-config.js";
 import { getGitSettings, saveGitSettings } from "./settings.js";
 import { getControlTlsStatus } from "./tls.js";
@@ -378,6 +379,7 @@ export async function buildApp(
         const state = live.getState();
         if (
           state.obsForward &&
+          isObsEnabled() &&
           parsed.data.type === "page" &&
           parsed.data.delta !== 0
         ) {

@@ -7,6 +7,7 @@ import type {
   ObsStreamAction,
 } from "@sm/shared";
 import { getObsRuntimeSettings, getObsSettings } from "./obs-settings.js";
+import { isObsEnabled } from "./integrations.js";
 
 interface PendingRequest {
   resolve: (value: Record<string, unknown>) => void;
@@ -351,11 +352,13 @@ function streamActionFor(command: string): ObsStreamAction | null {
 }
 
 export function listObsPublicControls(): ObsPublicControl[] {
+  if (!isObsEnabled()) return [];
   return getObsSettings().commands
     .filter((control) => control.enabled)
     .map((control) => ({
       id: control.id,
       label: control.label,
+      placement: control.placement,
       streamAction: streamActionFor(control.command),
     }));
 }

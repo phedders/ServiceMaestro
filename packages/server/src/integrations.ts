@@ -4,14 +4,17 @@ import { db } from "./db.js";
 const SONG_SELECT_KEY = "adapter_songselect_mode";
 const CHURCH_SUITE_KEY = "adapter_churchsuite_mode";
 const MQTT_KEY = "adapter_mqtt_mode";
+const OBS_KEY = "adapter_obs_mode";
 const LEGACY_SONG_SELECT_KEY = "adapter_songselect_enabled";
 const LEGACY_CHURCH_SUITE_KEY = "adapter_churchsuite_enabled";
 const LEGACY_MQTT_KEY = "adapter_mqtt_enabled";
+const LEGACY_OBS_KEY = "adapter_obs_enabled";
 
 const DEFAULTS: IntegrationSettings = {
   songSelect: "local",
   churchSuite: "local",
   mqtt: "off",
+  obs: "off",
 };
 
 function readValue(key: string): string | undefined {
@@ -54,6 +57,7 @@ export function getIntegrationSettings(): IntegrationSettings {
       DEFAULTS.churchSuite,
     ),
     mqtt: readMode(MQTT_KEY, LEGACY_MQTT_KEY, DEFAULTS.mqtt),
+    obs: readMode(OBS_KEY, LEGACY_OBS_KEY, DEFAULTS.obs),
   };
 }
 
@@ -67,6 +71,7 @@ export function saveIntegrationSettings(settings: IntegrationSettings): Integrat
     write.run(SONG_SELECT_KEY, settings.songSelect, now);
     write.run(CHURCH_SUITE_KEY, settings.churchSuite, now);
     write.run(MQTT_KEY, settings.mqtt, now);
+    write.run(OBS_KEY, settings.obs ?? DEFAULTS.obs, now);
   });
   apply();
   return getIntegrationSettings();
@@ -82,6 +87,10 @@ export function isChurchSuiteEnabled(): boolean {
 
 export function isMqttEnabled(): boolean {
   return getIntegrationSettings().mqtt !== "off";
+}
+
+export function isObsEnabled(): boolean {
+  return getIntegrationSettings().obs !== "off";
 }
 
 export function isAdapterShared(adapter: keyof IntegrationSettings): boolean {

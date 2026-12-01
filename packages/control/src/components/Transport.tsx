@@ -1,4 +1,5 @@
 import type { LiveState } from "@sm/shared";
+import { ObsTransportControls } from "./ObsControls";
 import { VerseOrderEditor } from "./VerseOrderEditor";
 
 const PLAYBACK_MODES = [
@@ -11,10 +12,12 @@ export function Transport({
   live,
   onCommand,
   compact = false,
+  notify = () => undefined,
 }: {
   live: LiveState;
   onCommand: (payload: Record<string, unknown>) => void;
   compact?: boolean;
+  notify?: (text: string, kind?: "info" | "error") => void;
 }) {
   const active = live.status !== "idle";
   const autoplay = live.autoplay;
@@ -114,6 +117,7 @@ export function Transport({
           Forward to OBS-Browser
         </button>
       </div>
+      <ObsTransportControls notify={notify} disabled={!active} />
       <div className="transport-row">
         <div className="stepper">
           <span>Transpose</span>

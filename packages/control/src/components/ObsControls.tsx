@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
-import type { ObsPublicControl, ObsStatus } from "@sm/shared";
+import type {
+  ObsControlPlacement,
+  ObsPublicControl,
+  ObsStatus,
+} from "@sm/shared";
 import { api, ApiError } from "../api";
 
-export function ObsControls({
-  notify,
-  disabled = false,
-}: {
-  notify: (text: string, kind?: "info" | "error") => void;
-  disabled?: boolean;
-}) {
+function useObsControls(
+  placement: Exclude<ObsControlPlacement, "both">,
+  notify: (text: string, kind?: "info" | "error") => void,
+) {
   const [controls, setControls] = useState<ObsPublicControl[]>([]);
   const [status, setStatus] = useState<ObsStatus | null>(null);
   const [sending, setSending] = useState<string | null>(null);
@@ -16,9 +17,15 @@ export function ObsControls({
   useEffect(() => {
     api
       .obsControls()
-      .then((result) => setControls(result.controls))
+      .then((result) =>
+        setControls(
+          result.controls.filter(
+            (control) => control.placement === placement || control.placement === "both",
+          ),
+        ),
+      )
       .catch(() => setControls([]));
-  }, []);
+  }, [placement]);
 
   useEffect(() => {
     if (!controls.length) return;
@@ -38,8 +45,6 @@ export function ObsControls({
       clearInterval(timer);
     };
   }, [controls.length]);
-
-  if (!controls.length) return null;
 
   async function send(control: ObsPublicControl) {
     if (status?.streaming && control.streamAction !== "start") {
@@ -65,6 +70,59 @@ export function ObsControls({
     }
   }
 
+  return { controls, status, sending, send };
+}
+
+function ObsControlButtons({
+  controls,
+  status,
+  sending,
+  disabled,
+  compact = false,
+  send,
+}: {
+  controls: ObsPublicControl[];
+  status: ObsStatus | null;
+  sending: string | null;
+  disabled: boolean;
+  compact?: boolean;
+  send: (control: ObsPublicControl) => void;
+}) {
+  if (!controls.length) return null;
+  return (
+    <div className={`obs-control-grid ${compact ? "compact" : ""}`}>
+      {controls.map((control) => {
+        const liveStream = Boolean(status?.streaming && control.streamAction);
+        return (
+          <button
+            key={control.id}
+            type="button"
+            className={`button small ${liveStream ? "obs-stream-live" : "ghost"}`}
+            disabled={disabled || sending === control.id}
+            onClick={() => send(control)}
+            title={
+              liveStream
+                ? `${control.label} — OBS is currently streaming`
+                : `Send ${control.label} to OBS`
+            }
+          >
+            {sending === control.id ? "Sending…" : control.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ObsControls({
+  notify,
+  disabled = false,
+}: {
+  notify: (text: string, kind?: "info" | "error") => void;
+  disabled?: boolean;
+}) {
+  const { controls, status, sending, send } = useObsControls("obs", notify);
+  if (!controls.length) return null;
   return (
     <section className="panel wide-panel obs-controls-panel">
       <div className="panel-heading">
@@ -74,27 +132,36 @@ export function ObsControls({
         </div>
         {status?.streaming && <span className="badge live">Streaming</span>}
       </div>
-      <div className="obs-control-grid">
-        {controls.map((control) => {
-          const liveStream = Boolean(status?.streaming && control.streamAction);
-          return (
-            <button
-              key={control.id}
-              type="button"
-              className={`button small ${liveStream ? "obs-stream-live" : "ghost"}`}
-              disabled={disabled || sending === control.id}
-              onClick={() => void send(control)}
-              title={
-                liveStream
-                  ? `${control.label} — OBS is currently streaming`
-                  : `Send ${control.label} to OBS`
-              }
-            >
-              {sending === control.id ? "Sending…" : control.label}
-            </button>
-          );
-        })}
-      </div>
+      <ObsControlButtons
+        controls={controls}
+        status={status}
+        sending={sending}
+        disabled={disabled}
+        send={send}
+      />
     </section>
+  );
+}
+
+export function ObsTransportControls({
+  notify,
+  disabled = false,
+}: {
+  notify: (text: string, kind?: "info" | "error") => void;
+  disabled?: boolean;
+}) {
+  const { controls, status, sending, send } = useObsControls("transport", notify);
+  if (!controls.length) return null;
+  return (
+    <div className="transport-row obs-transport-row">
+      <ObsControlButtons
+        controls={controls}
+        status={status}
+        sending={sending}
+        disabled={disabled}
+        compact
+        send={send}
+      />
+    </div>
   );
 }

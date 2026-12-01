@@ -25,6 +25,13 @@ test("live page commands are forwarded to OBS while the transport toggle is acti
     const { live } = await import(base + "live.js");
     const { saveObsSettings } = await import(base + "obs-settings.js");
     const { resetObsConnection } = await import(base + "obs-control.js");
+    const { saveIntegrationSettings } = await import(base + "integrations.js");
+    saveIntegrationSettings({
+      songSelect: "off",
+      churchSuite: "off",
+      mqtt: "off",
+      obs: "local",
+    });
     const { createSession } = await import(base + "auth.js");
     const { COOKIE_NAME } = await import(base + "config.js");
     const { liveRoutes } = await import(base + "routes/live.js");

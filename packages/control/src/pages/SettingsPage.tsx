@@ -53,6 +53,7 @@ export default function SettingsPage({
     songSelectEnabled,
     churchSuiteEnabled,
     mqttEnabled,
+    obsEnabled,
     modes,
     refresh: refreshAdapters,
   } = useAdapters();
@@ -804,7 +805,9 @@ export default function SettingsPage({
           ? "SongSelect"
           : key === "churchSuite"
             ? "ChurchSuite"
-            : "MQTT";
+            : key === "obs"
+              ? "OBS"
+              : "MQTT";
       notify(`${label} adapter set to ${result.settings[key]}`);
     } catch (error) {
       notify(
@@ -989,6 +992,12 @@ export default function SettingsPage({
                     description:
                       "Local or shared broker, incoming mappings and controls. The broker password always stays local.",
                   },
+                  {
+                    key: "obs",
+                    label: "OBS",
+                    description:
+                      "Local or shared obs-websocket host, page instructions and command buttons. The OBS password always stays local.",
+                  },
                 ] as const
               ).map((adapter) => (
                 <div className="adapter-mode-row" key={adapter.key}>
@@ -1019,12 +1028,13 @@ export default function SettingsPage({
               uses this server&apos;s configuration. Shared reads/writes non-secret adapter
               configuration through <code>settings/shared.json</code>; credentials and permissions
               remain local. When MQTT is not off, its workspace is available under{" "}
-              <strong>Menu → MQTT</strong>.
+              <strong>Menu → MQTT</strong>; when OBS is not off, its controls appear in the
+              Transport and Live page.
             </p>
           </section>
         )}
 
-        {user.role === "admin" && <ObsSettingsPanel notify={notify} />}
+        {user.role === "admin" && obsEnabled && <ObsSettingsPanel notify={notify} />}
 
         {user.role === "admin" && <BrandingPanel notify={notify} />}
 

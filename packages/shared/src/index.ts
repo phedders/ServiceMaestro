@@ -1438,6 +1438,7 @@ export interface IntegrationSettings {
   songSelect: AdapterMode;
   churchSuite: AdapterMode;
   mqtt: AdapterMode;
+  obs: AdapterMode;
 }
 
 export type MqttProtocol = "" | "mqtt" | "mqtts" | "ws" | "wss";
@@ -1514,15 +1515,19 @@ export interface SharedAdapterSettings {
   songSelect?: boolean;
   churchSuite?: boolean;
   mqtt?: Omit<MqttSettings, "hasPassword" | "clientId"> | null;
+  obs?: Omit<ObsSettings, "hasPassword"> | null;
 }
 
 export type ObsProtocol = "ws" | "wss";
+
+export type ObsControlPlacement = "obs" | "transport" | "both";
 
 export interface ObsControl {
   id: string;
   enabled: boolean;
   label: string;
   command: string;
+  placement: ObsControlPlacement;
 }
 
 export interface ObsSettings {
@@ -1558,6 +1563,7 @@ export interface ObsStatus {
 export interface ObsPublicControl {
   id: string;
   label: string;
+  placement: ObsControlPlacement;
   streamAction: ObsStreamAction | null;
 }
 
@@ -3491,6 +3497,7 @@ export const integrationSettingsSchema = z.object({
   songSelect: adapterModeSchema,
   churchSuite: adapterModeSchema,
   mqtt: adapterModeSchema,
+  obs: adapterModeSchema.default("off"),
 });
 
 const mqttTopicPartSchema = z
@@ -3602,6 +3609,7 @@ export const obsControlSchema = z.object({
   enabled: z.boolean().default(true),
   label: z.string().trim().min(1).max(120),
   command: obsCommandStanzaSchema,
+  placement: z.enum(["obs", "transport", "both"]).default("obs"),
 });
 
 export const obsSettingsInputSchema = z.object({
@@ -3621,6 +3629,10 @@ export const sharedAdapterSettingsSchema = z.object({
   churchSuite: z.boolean().optional(),
   mqtt: mqttSettingsInputSchema
     .omit({ password: true, clearPassword: true, clientId: true })
+    .nullable()
+    .optional(),
+  obs: obsSettingsInputSchema
+    .omit({ password: true, clearPassword: true })
     .nullable()
     .optional(),
 });

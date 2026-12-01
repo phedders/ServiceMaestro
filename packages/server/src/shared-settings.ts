@@ -26,6 +26,8 @@ import {
 } from "./display-outputs.js";
 import { getIntegrationSettings } from "./integrations.js";
 import { getMqttSettings, saveMqttSettings } from "./mqtt-settings.js";
+import { getObsSettings, saveObsSettings } from "./obs-settings.js";
+import { resetObsConnection } from "./obs-control.js";
 
 export const SHARED_SETTINGS_RELATIVE_PATH = path.join("settings", "shared.json");
 export const LEGACY_FONT_SETTINGS_RELATIVE_PATH = path.join("settings", "fonts.json");
@@ -76,10 +78,13 @@ export function localSharedAdapterSettings(): SharedAdapterSettings {
     clientId: _clientId,
     ...mqttSettings
   } = mqtt;
+  const obs = getObsSettings();
+  const { hasPassword: _obsHasPassword, ...obsSettings } = obs;
   return {
     ...(modes.songSelect === "shared" ? { songSelect: true } : {}),
     ...(modes.churchSuite === "shared" ? { churchSuite: true } : {}),
     ...(modes.mqtt === "shared" ? { mqtt: mqttSettings } : {}),
+    ...(modes.obs === "shared" ? { obs: obsSettings } : {}),
   };
 }
 
@@ -228,6 +233,13 @@ export function applySharedSettings(shared: SharedSettings): void {
       clientId: getMqttSettings().clientId,
       password: undefined,
     });
+  }
+  if (shared.adapters?.obs && getIntegrationSettings().obs === "shared") {
+    saveObsSettings({
+      ...shared.adapters.obs,
+      password: undefined,
+    });
+    resetObsConnection();
   }
 }
 

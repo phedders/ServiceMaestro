@@ -3,8 +3,11 @@ import { integrationSettingsSchema } from "@sm/shared";
 import { requireAuth, requireRole } from "../auth.js";
 import { getIntegrationSettings, saveIntegrationSettings } from "../integrations.js";
 import { saveSharedSettingsToGit } from "../git-store.js";
+import { live } from "../live.js";
 import { reloadMqttBridge } from "../mqtt-bridge.js";
 import { getMqttSettings, saveMqttSettings } from "../mqtt-settings.js";
+import { resetObsConnection } from "../obs-control.js";
+import { saveObsSettings } from "../obs-settings.js";
 import { readSharedSettings } from "../shared-settings.js";
 
 export async function integrationRoutes(app: FastifyInstance): Promise<void> {
@@ -22,15 +25,25 @@ export async function integrationRoutes(app: FastifyInstance): Promise<void> {
       }
       const before = getIntegrationSettings();
       const settings = saveIntegrationSettings(parsed.data);
-      if (before.mqtt !== "shared" && settings.mqtt === "shared") {
-        const shared = readSharedSettings();
-        if (shared.adapters?.mqtt) {
-          saveMqttSettings({
-            ...shared.adapters.mqtt,
-            clientId: getMqttSettings().clientId,
-            password: undefined,
-          });
-        }
+      if (settings.obs === "off") live.command({ type: "obsForward", value: false });
+      const shared =
+        (before.mqtt !== "shared" && settings.mqtt === "shared") ||
+        (before.obs !== "shared" && settings.obs === "shared")
+          ? readSharedSettings()
+          : null;
+      if (before.mqtt !== "shared" && settings.mqtt === "shared" && shared?.adapters?.mqtt) {
+        saveMqttSettings({
+          ...shared.adapters.mqtt,
+          clientId: getMqttSettings().clientId,
+          password: undefined,
+        });
+      }
+      if (before.obs !== "shared" && settings.obs === "shared" && shared?.adapters?.obs) {
+        saveObsSettings({
+          ...shared.adapters.obs,
+          password: undefined,
+        });
+        resetObsConnection();
       }
       reloadMqttBridge();
       await saveSharedSettingsToGit().catch((error) =>

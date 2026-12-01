@@ -78,7 +78,7 @@ export default function DashboardPage({
       case "preview":
         return <SlidePreview live={live} compact />;
       case "transport":
-        return <Transport live={live} onCommand={onCommand} compact />;
+        return <Transport live={live} onCommand={onCommand} compact notify={notify} />;
       case "quicktext":
         return <QuickText onSend={onQuickText} />;
       default:

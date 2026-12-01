@@ -35,6 +35,7 @@ import {
 } from "./config.js";
 import { getIntegrationSettings } from "./integrations.js";
 import { getMqttSettings } from "./mqtt-settings.js";
+import { getObsSettings } from "./obs-settings.js";
 import { getAppSettings } from "./settings.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -231,6 +232,7 @@ function adapterOption(
 function options(): SystemInfoOption[] {
   const adapters = getIntegrationSettings();
   const mqtt = getMqttSettings();
+  const obs = getObsSettings();
   const settings = getAppSettings();
   const gitRemotes = Object.values(GIT_REPOS).filter((repo) => repo.remote).length;
   const encryption = SECRET_KEY.trim()
@@ -276,6 +278,7 @@ function options(): SystemInfoOption[] {
     adapterOption("SongSelect", adapters.songSelect),
     adapterOption("ChurchSuite", adapters.churchSuite),
     adapterOption("MQTT", adapters.mqtt),
+    adapterOption("OBS", adapters.obs),
     {
       label: "Song approval",
       value:
@@ -326,6 +329,13 @@ function options(): SystemInfoOption[] {
       label: "MQTT broker",
       value: mqtt.brokerUrl.trim() ? "Configured" : "Not configured",
       state: mqtt.brokerUrl.trim() ? "on" : "info",
+    });
+  }
+  if (adapters.obs !== "off") {
+    list.push({
+      label: "OBS WebSocket",
+      value: obs.host.trim() ? obs.host : "Not configured",
+      state: obs.host.trim() ? "on" : "info",
     });
   }
   list.push(

@@ -21,6 +21,13 @@ test("sends OBS page and custom commands with optional source override", () => {
     import { WebSocketServer } from "ws";
     const base = process.env.SM_MODULE_BASE;
     const { saveObsSettings } = await import(base + "obs-settings.js");
+    const { saveIntegrationSettings } = await import(base + "integrations.js");
+    saveIntegrationSettings({
+      songSelect: "off",
+      churchSuite: "off",
+      mqtt: "off",
+      obs: "local",
+    });
     const {
       listObsBrowserSources,
       listObsPublicControls,
@@ -153,12 +160,33 @@ test("sends OBS page and custom commands with optional source override", () => {
     const sources = await listObsBrowserSources();
     const status = await testObsConnection();
     const streamStatus = await refreshObsStatus();
+    saveIntegrationSettings({
+      songSelect: "off",
+      churchSuite: "off",
+      mqtt: "off",
+      obs: "off",
+    });
+    const disabledControls = listObsPublicControls();
+    saveIntegrationSettings({
+      songSelect: "off",
+      churchSuite: "off",
+      mqtt: "off",
+      obs: "local",
+    });
     const controls = listObsPublicControls();
     resetObsConnection();
     await new Promise((resolve) => wss.close(resolve));
 
     console.log(
-      JSON.stringify({ requests, status, streamStatus, sources, controls, disabledError }),
+      JSON.stringify({
+        requests,
+        status,
+        streamStatus,
+        sources,
+        controls,
+        disabledControls,
+        disabledError,
+      }),
     );
   `;
 
@@ -183,6 +211,7 @@ test("sends OBS page and custom commands with optional source override", () => {
   assert.equal(data.requests.length, 8);
   assert.deepEqual(data.sources, ["alpha", "SM Main", "Zulu"]);
   assert.equal(data.streamStatus.streaming, true);
+  assert.deepEqual(data.disabledControls, []);
   assert.deepEqual(
     data.controls.map((control) => [control.label, control.streamAction]),
     [

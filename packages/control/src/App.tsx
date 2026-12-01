@@ -121,6 +121,7 @@ export default function App() {
     songSelect: "off",
     churchSuite: "off",
     mqtt: "off",
+    obs: "off",
   });
   const [churchSuiteConfigured, setChurchSuiteConfigured] = useState<boolean | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -248,7 +249,7 @@ export default function App() {
       const result = await api.integrationSettings();
       setAdapters(result.settings);
     } catch {
-      setAdapters({ songSelect: "off", churchSuite: "off", mqtt: "off" });
+      setAdapters({ songSelect: "off", churchSuite: "off", mqtt: "off", obs: "off" });
     }
   }
 
@@ -308,6 +309,7 @@ export default function App() {
       songSelectEnabled: adapters.songSelect !== "off",
       churchSuiteEnabled: adapters.churchSuite !== "off",
       mqttEnabled: adapters.mqtt !== "off",
+      obsEnabled: adapters.obs !== "off",
       modes: adapters,
       refresh: refreshAdapters,
     }),
@@ -631,7 +633,7 @@ export default function App() {
     await api.logout().catch(() => undefined);
     setUser(null);
     setLive(EMPTY_LIVE);
-    setAdapters({ songSelect: "off", churchSuite: "off", mqtt: "off" });
+    setAdapters({ songSelect: "off", churchSuite: "off", mqtt: "off", obs: "off" });
   };
 
   function toggleMenu() {

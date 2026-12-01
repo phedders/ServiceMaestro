@@ -243,9 +243,11 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 <strong>Forward to OBS-Browser</strong> turns bright red and pulses while active.
                 In that mode <strong>Previous</strong> and <strong>Next</strong> are sent to the
                 OBS <code>obs-browser-hid</code> source as <code>Left</code> and <code>Right</code>{" "}
-                key presses instead of changing the live page queue. Configure the OBS host,
-                password, page instructions, optional source-name override and extra command
-                buttons under <strong>Settings → OBS Control</strong>.
+                key presses instead of changing the live page queue. Enable OBS as a Local or
+                Shared external adapter, then configure the host, password, page instructions,
+                optional source-name override and extra command buttons under{" "}
+                <strong>Settings → OBS Control</strong>. Each extra button can appear in the OBS
+                controls panel, the Transport, or both, and can be reordered by dragging.
               </li>
               <li>
                 <strong>Next ½</strong> scrolls fullscreen and lower-third outputs up by half a page
