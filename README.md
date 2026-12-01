@@ -248,6 +248,7 @@ Git; see [Git-backed shared data](docs/11-git-data-sync.md).
 | Archives, duplicates and users | [docs/23-utility-pages.md](docs/23-utility-pages.md) |
 | WebSocket API | [docs/19-websockets.md](docs/19-websockets.md) |
 | Shell CLI | [docs/20-cli.md](docs/20-cli.md) |
+| Master build prompts | [docs/27-master-prompts.md](docs/27-master-prompts.md) |
 | Windows/macOS desktop packages | [docs/21-desktop.md](docs/21-desktop.md) |
 | Native Linux server packages and `publish-all` | [docs/22-server-packages.md](docs/22-server-packages.md) |
 
