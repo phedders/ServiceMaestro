@@ -6,6 +6,7 @@ const CHURCH_SUITE_KEY = "adapter_churchsuite_mode";
 const MQTT_KEY = "adapter_mqtt_mode";
 const OBS_KEY = "adapter_obs_mode";
 const AV_BRIDGE_KEY = "adapter_av_bridge_mode";
+const X32_KEY = "adapter_x32_mode";
 const LEGACY_SONG_SELECT_KEY = "adapter_songselect_enabled";
 const LEGACY_CHURCH_SUITE_KEY = "adapter_churchsuite_enabled";
 const LEGACY_MQTT_KEY = "adapter_mqtt_enabled";
@@ -24,6 +25,7 @@ const DEFAULTS: IntegrationSettings = {
   mqtt: "off",
   obs: "off",
   avBridge: "off",
+  x32: "off",
 };
 
 function readValue(key: string): string | undefined {
@@ -69,6 +71,7 @@ export function getIntegrationSettings(): IntegrationSettings {
     mqtt: readMode(MQTT_KEY, DEFAULTS.mqtt, [LEGACY_MQTT_KEY]),
     obs: readMode(OBS_KEY, DEFAULTS.obs, [LEGACY_OBS_KEY]),
     avBridge: readMode(AV_BRIDGE_KEY, DEFAULTS.avBridge, LEGACY_AV_BRIDGE_KEYS),
+    x32: readMode(X32_KEY, DEFAULTS.x32),
   };
 }
 
@@ -84,6 +87,7 @@ export function saveIntegrationSettings(settings: IntegrationSettings): Integrat
     write.run(MQTT_KEY, settings.mqtt, now);
     write.run(OBS_KEY, settings.obs ?? DEFAULTS.obs, now);
     write.run(AV_BRIDGE_KEY, settings.avBridge ?? DEFAULTS.avBridge, now);
+    write.run(X32_KEY, settings.x32 ?? DEFAULTS.x32, now);
   });
   apply();
   return getIntegrationSettings();
@@ -107,6 +111,10 @@ export function isObsEnabled(): boolean {
 
 export function isAvBridgeEnabled(): boolean {
   return getIntegrationSettings().avBridge !== "off";
+}
+
+export function isX32Enabled(): boolean {
+  return getIntegrationSettings().x32 !== "off";
 }
 
 export function isAdapterShared(adapter: keyof IntegrationSettings): boolean {

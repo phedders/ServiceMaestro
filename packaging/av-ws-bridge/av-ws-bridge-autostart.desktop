@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Vision Mixer Bridge
-Comment=Start the Vision Mixer Bridge tray and WebSocket service at login
-Exec=visionmixerbridge -model v1hd -midi auto
-TryExec=visionmixerbridge
-Icon=visionmixerbridge
+Name=AV-WS-Bridge
+Comment=Start the AV-WS-Bridge tray and WebSocket service at login
+Exec=av-ws-bridge -model v1hd -midi auto
+TryExec=av-ws-bridge
+Icon=av-ws-bridge
 Terminal=false
 Hidden=false
 X-GNOME-Autostart-enabled=true

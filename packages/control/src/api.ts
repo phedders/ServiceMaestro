@@ -86,6 +86,10 @@ import type {
   AvBridgeSettings,
   AvBridgeSettingsInput,
   AvBridgeStatus,
+  X32Command,
+  X32Settings,
+  X32SettingsInput,
+  X32Status,
   SongVerseOrder,
   SystemInfo,
   TarpPage,
@@ -532,6 +536,21 @@ export const api = {
   avBridgeStatus: () => request<{ status: AvBridgeStatus }>("/api/av-bridge/status"),
   sendAvBridgeCommand: (command: AvBridgeCommand) =>
     request<{ ok: true; status: AvBridgeStatus }>("/api/av-bridge/command", {
+      method: "POST",
+      body: JSON.stringify(command),
+    }),
+  x32Settings: () =>
+    request<{ settings: X32Settings; status: X32Status }>("/api/x32/settings"),
+  saveX32Settings: (settings: X32SettingsInput) =>
+    request<{ settings: X32Settings; status: X32Status }>("/api/x32/settings", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    }),
+  testX32Connection: () =>
+    request<{ status: X32Status }>("/api/x32/test", { method: "POST" }),
+  x32Status: () => request<{ status: X32Status }>("/api/x32/status"),
+  sendX32Command: (command: X32Command) =>
+    request<{ ok: true; status: X32Status }>("/api/x32/command", {
       method: "POST",
       body: JSON.stringify(command),
     }),

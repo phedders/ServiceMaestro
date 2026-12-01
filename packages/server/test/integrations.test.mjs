@@ -62,6 +62,7 @@ test("adapter availability is persisted and removes disabled SongSelect provider
     mqtt: "off",
     obs: "off",
     avBridge: "off",
+    x32: "off",
   });
   assert.deepEqual(data.initialProviderIds, ["songselect"]);
   assert.deepEqual(data.disabledProviders, []);
@@ -72,6 +73,7 @@ test("adapter availability is persisted and removes disabled SongSelect provider
     mqtt: "shared",
     obs: "off",
     avBridge: "off",
+    x32: "off",
   });
   assert.deepEqual(data.restored, {
     songSelect: "local",
@@ -79,6 +81,7 @@ test("adapter availability is persisted and removes disabled SongSelect provider
     mqtt: "off",
     obs: "off",
     avBridge: "off",
+    x32: "off",
   });
 });
 
@@ -130,6 +133,7 @@ test("migrates legacy adapter enable flags to local/off modes", () => {
     mqtt: "local",
     obs: "off",
     avBridge: "off",
+    x32: "off",
   });
   assert.deepEqual(data.saved, {
     songSelect: "shared",
@@ -137,5 +141,6 @@ test("migrates legacy adapter enable flags to local/off modes", () => {
     mqtt: "local",
     obs: "off",
     avBridge: "off",
+    x32: "off",
   });
 });

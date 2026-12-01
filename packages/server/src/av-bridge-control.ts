@@ -44,7 +44,7 @@ function closeSocket(message?: string): void {
   socket = null;
   for (const [id, request] of pending) {
     clearTimeout(request.timer);
-    request.reject(new Error(message ?? "Vision Mixer Bridge connection closed"));
+    request.reject(new Error(message ?? "AV-WS-Bridge connection closed"));
     pending.delete(id);
   }
 }
@@ -69,10 +69,10 @@ export function resetAvBridgeConnection(): void {
 function bridgeUrl(): string {
   const settings = getAvBridgeRuntimeSettings();
   const raw = settings.url.trim();
-  if (!raw) throw new Error("Vision Mixer Bridge URL is not configured");
+  if (!raw) throw new Error("AV-WS-Bridge URL is not configured");
   const parsed = new URL(raw);
   if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") {
-    throw new Error("Vision Mixer Bridge URL must use ws:// or wss://");
+    throw new Error("AV-WS-Bridge URL must use ws:// or wss://");
   }
   if (!parsed.pathname.endsWith("/ws")) {
     parsed.pathname = `${parsed.pathname.replace(/\/$/, "")}/ws`;
@@ -134,7 +134,7 @@ function handleMessage(raw: WebSocket.RawData): void {
     pending.delete(id);
     clearTimeout(request.timer);
     request.reject(
-      new Error(typeof message.error === "string" ? message.error : "Vision Mixer Bridge error"),
+      new Error(typeof message.error === "string" ? message.error : "AV-WS-Bridge error"),
     );
   }
 }
@@ -157,7 +157,7 @@ async function connect(): Promise<void> {
       }
     };
     const timer = setTimeout(() => {
-      const error = new Error("Timed out connecting to the Vision Mixer Bridge");
+      const error = new Error("Timed out connecting to the AV-WS-Bridge");
       try {
         ws.terminate();
       } catch {
@@ -180,7 +180,7 @@ async function connect(): Promise<void> {
     });
     ws.on("close", (code, reason) => {
       const message =
-        reason.toString().trim() || `Vision Mixer Bridge connection closed (${code})`;
+        reason.toString().trim() || `AV-WS-Bridge connection closed (${code})`;
       if (socket === ws) closeSocket(message);
       finish(new Error(message));
     });
@@ -219,13 +219,13 @@ export async function sendAvBridgeCommand(command: AvBridgeCommand): Promise<voi
   await connect();
   const ws = socket;
   if (!ws || ws.readyState !== WebSocket.OPEN) {
-    throw new Error("Vision Mixer Bridge is not connected");
+    throw new Error("AV-WS-Bridge is not connected");
   }
   const id = `sm-${++sequence}`;
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
-      reject(new Error("Vision Mixer Bridge command timed out"));
+      reject(new Error("AV-WS-Bridge command timed out"));
     }, 6_000);
     pending.set(id, { resolve, reject, timer });
     ws.send(

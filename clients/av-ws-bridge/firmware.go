@@ -453,7 +453,7 @@ const firmwarePageHTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vision Mixer Bridge firmware</title>
+<title>AV-WS-Bridge firmware</title>
 <style>
 :root { color-scheme: dark; font-family: system-ui, sans-serif; }
 body { margin: 0; background: #0b1220; color: #e6edf6; }
@@ -471,7 +471,7 @@ pre { white-space: pre-wrap; color: #9fb0c8; }
 </head>
 <body>
 <main>
-<h1>Vision Mixer Bridge firmware</h1>
+<h1>AV-WS-Bridge firmware</h1>
 <p>Connected model: {{MODEL}}</p>
 <div class="panel">
 <form id="form">

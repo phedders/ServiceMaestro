@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 
 const moduleBase = new URL("../dist/", import.meta.url).href;
 
-test("connects to the Vision Mixer Bridge and sends mixer commands", () => {
+test("connects to the AV-WS-Bridge and sends mixer commands", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-av-bridge-"));
   const emptyEnv = path.join(dir, "empty.env");
   const config = path.join(dir, "config.yaml");

@@ -1412,6 +1412,7 @@ export interface IntegrationSettings {
   mqtt: AdapterMode;
   obs: AdapterMode;
   avBridge: AdapterMode;
+  x32: AdapterMode;
 }
 
 export type MqttProtocol = "" | "mqtt" | "mqtts" | "ws" | "wss";
@@ -1490,6 +1491,7 @@ export interface SharedAdapterSettings {
   mqtt?: Omit<MqttSettings, "hasPassword" | "clientId"> | null;
   obs?: Omit<ObsSettings, "hasPassword"> | null;
   avBridge?: Omit<AvBridgeSettings, "hasToken"> | null;
+  x32?: Omit<X32Settings, "hasToken"> | null;
 }
 
 export type ObsProtocol = "ws" | "wss";
@@ -1594,6 +1596,95 @@ export interface AvBridgeCommand {
   input?: number;
   active?: boolean;
   value?: number;
+}
+
+export const X32_CONTROL_TARGETS = [
+  "channel",
+  "dca",
+  "matrix",
+  "bus",
+  "aux",
+  "fx",
+  "main",
+  "mainc",
+] as const;
+
+export type X32ControlTarget = (typeof X32_CONTROL_TARGETS)[number];
+
+export const X32_TARGET_LIMITS: Record<X32ControlTarget, number | null> = {
+  channel: 32,
+  dca: 8,
+  matrix: 6,
+  bus: 16,
+  aux: 8,
+  fx: 8,
+  main: null,
+  mainc: null,
+};
+
+export const X32_TARGET_LABELS: Record<X32ControlTarget, string> = {
+  channel: "Channel",
+  dca: "DCA",
+  matrix: "Matrix",
+  bus: "Bus",
+  aux: "Aux",
+  fx: "FX return",
+  main: "Main LR",
+  mainc: "Main C",
+};
+
+export const X32_TARGET_KEYS: Record<X32ControlTarget, string> = {
+  channel: "ch",
+  dca: "dca",
+  matrix: "matrix",
+  bus: "bus",
+  aux: "aux",
+  fx: "fx",
+  main: "main",
+  mainc: "mainc",
+};
+
+export function x32ControlKey(target: X32ControlTarget, number?: number): string {
+  return X32_TARGET_LIMITS[target] === null
+    ? X32_TARGET_KEYS[target]
+    : `${X32_TARGET_KEYS[target]}${number}`;
+}
+
+export interface X32State {
+  faders: Record<string, number>;
+  mutes: Record<string, boolean>;
+  pans: Record<string, number>;
+}
+
+export interface X32Settings {
+  url: string;
+  hasToken: boolean;
+}
+
+export interface X32SettingsInput extends Omit<X32Settings, "hasToken"> {
+  token?: string;
+  clearToken?: boolean;
+}
+
+export interface X32Status {
+  configured: boolean;
+  connected: boolean;
+  url: string;
+  lastError: string | null;
+  lastConnectedAt: string | null;
+  model: string | null;
+  modelDescription: string | null;
+  midiSource: string | null;
+  midiChannel: number | null;
+  state: X32State;
+}
+
+export interface X32Command {
+  command: "fader" | "mute" | "pan";
+  target: X32ControlTarget;
+  number?: number;
+  value?: number;
+  active?: boolean;
 }
 
 export interface ObsSceneList {
@@ -3461,6 +3552,7 @@ export const integrationSettingsSchema = z.object({
   mqtt: adapterModeSchema,
   obs: adapterModeSchema.default("off"),
   avBridge: adapterModeSchema.default("off"),
+  x32: adapterModeSchema.default("off"),
 });
 
 const mqttTopicPartSchema = z
@@ -3627,6 +3719,48 @@ export const avBridgeCommandSchema = z
     }
   });
 
+export const x32SettingsInputSchema = z.object({
+  url: z.string().trim().max(500).default(""),
+  token: z.string().max(500).optional(),
+  clearToken: z.boolean().optional(),
+});
+
+export const x32CommandSchema = z
+  .object({
+    command: z.enum(["fader", "mute", "pan"]),
+    target: z.enum(X32_CONTROL_TARGETS),
+    number: z.number().int().min(1).max(32).optional(),
+    value: z.number().int().min(0).max(127).optional(),
+    active: z.boolean().optional(),
+  })
+  .superRefine((value, context) => {
+    const limit = X32_TARGET_LIMITS[value.target];
+    if (
+      limit !== null &&
+      (value.number === undefined || value.number < 1 || value.number > limit)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${value.target} number must be 1-${limit}`,
+        path: ["number"],
+      });
+    }
+    if ((value.command === "fader" || value.command === "pan") && value.value === undefined) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "slider commands need a value 0-127",
+        path: ["value"],
+      });
+    }
+    if (value.command === "mute" && value.active === undefined) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "mute commands need active",
+        path: ["active"],
+      });
+    }
+  });
+
 export const obsSettingsInputSchema = z.object({
   host: z.string().trim().max(300).default(""),
   protocol: z.enum(["ws", "wss"]).default("ws"),
@@ -3651,6 +3785,10 @@ export const sharedAdapterSettingsSchema = z.object({
     .nullable()
     .optional(),
   avBridge: avBridgeSettingsInputSchema
+    .omit({ token: true, clearToken: true })
+    .nullable()
+    .optional(),
+  x32: avBridgeSettingsInputSchema
     .omit({ token: true, clearToken: true })
     .nullable()
     .optional(),

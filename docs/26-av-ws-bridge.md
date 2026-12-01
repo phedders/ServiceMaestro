@@ -1,20 +1,21 @@
-# Vision Mixer Bridge
+# AV-WS-Bridge
 
-`clients/visionmixerbridge` is a small static Go binary that runs on the computer connected to a
-vision mixer. It exposes a WebSocket API for Service Maestro and sends MIDI control messages. The
-first supported model is the Roland V-1HD; new mixer models can be added behind the same WebSocket
-API.
+`clients/av-ws-bridge` is a small static Go binary that runs on the computer connected to AV
+hardware. It exposes a WebSocket API for Service Maestro and sends MIDI control messages. The
+current models are the Roland V-1HD vision mixer and Behringer X32/M32 audio desk; new devices can
+be added behind the same WebSocket API.
 
-The mixer and Service Maestro server do not need to be on the same network.
+The hardware and Service Maestro server do not need to be on the same network.
 
 ## Supported models
 
 ```text
 v1hd  Roland V-1HD standard MIDI mode
+x32   Behringer X32 / M32 audio desk
 ```
 
-Use `-model v1hd` and `-list-models` to list models. Future mixers should implement the same Go
-`Model` interface and register a new model name.
+Use `-model v1hd` or `-model x32` and `-list-models` to list models. Future devices should
+implement the same Go `Model` interface and register a new model name.
 
 ## V-1HD controls
 
@@ -32,15 +33,34 @@ The bridge maps the V-1HD Standard Mode MIDI implementation:
 Set the V-1HD MIDI receive source and channel in its menu to match the bridge. The default bridge
 channel is 1.
 
+## X32 controls
+
+The bridge uses the X32 MIDI implementation. MIDI channel 1 carries faders, channel 2 carries
+mutes and channel 3 carries pans. Fader value 95 is approximately 0 dB.
+
+| Target | Fader / mute / pan CC |
+| --- | --- |
+| Channels 1–32 | 0–31 |
+| Aux 1–8 | 32–39 |
+| FX returns 1–8 | 40–47 |
+| Buses 1–16 | 48–63 |
+| Matrices 1–6 | 64–69 |
+| Main LR | 70 |
+| Main C | 71 |
+| DCA 1–8 | 72–79 |
+
+Enable MIDI receive and send on the X32 in **Setup → Config**. The bridge monitors incoming MIDI,
+so front-panel changes update Service Maestro. Mutes and pans are monitored as well as faders.
+
 ## Build
 
 Requires Go 1.25 or newer (for the Linux D-Bus system tray).
 
 ```sh
-make visionmixerbridge
+make av-ws-bridge
 ```
 
-Artifacts are written to `dist/visionmixerbridge/` for Linux amd64/arm64, Windows amd64 and macOS
+Artifacts are written to `dist/av-ws-bridge/` for Linux amd64/arm64, Windows amd64 and macOS
 arm64/amd64. Builds use `CGO_ENABLED=0` and are single static binaries.
 
 ## Run
@@ -48,30 +68,40 @@ arm64/amd64. Builds use `CGO_ENABLED=0` and are single static binaries.
 Linux with a class-compliant USB MIDI device:
 
 ```sh
-./visionmixerbridge-linux-amd64 -listen 0.0.0.0:9123 -model v1hd -midi auto -token 'shared-secret'
+./av-ws-bridge-linux-amd64 -listen 0.0.0.0:9123 -model v1hd -midi auto -token 'shared-secret'
 ```
 
 `-midi auto` chooses the first `/dev/snd/midiC*D*`. Use `-list` to print available raw MIDI
 devices, or specify one:
 
 ```sh
-./visionmixerbridge -model v1hd -midi /dev/snd/midiC1D0 -token 'shared-secret'
+./av-ws-bridge -model v1hd -midi /dev/snd/midiC1D0 -token 'shared-secret'
 ```
 
 Serial MIDI adapter:
 
 ```sh
-./visionmixerbridge -model v1hd -midi serial:/dev/ttyUSB0 -baud 31250 -token 'shared-secret'
+./av-ws-bridge -model v1hd -midi serial:/dev/ttyUSB0 -baud 31250 -token 'shared-secret'
 ```
 
 TCP MIDI relay:
 
 ```sh
-./visionmixerbridge -model v1hd -midi tcp://127.0.0.1:7000 -token 'shared-secret'
+./av-ws-bridge -model v1hd -midi tcp://127.0.0.1:7000 -token 'shared-secret'
 ```
 
 Windows and macOS builds support `serial:` and `tcp://` transports. Linux also supports direct
 ALSA raw MIDI devices.
+
+X32 instance on a second port:
+
+```sh
+./av-ws-bridge -listen 0.0.0.0:9124 -model x32 -midi /dev/snd/midiC2D0 -token 'x32-secret'
+```
+
+Run separate bridge instances when connecting both a vision mixer and an audio desk. Each model
+uses one MIDI transport; use explicit `-midi` device paths when both are connected to the same
+computer.
 
 WebSocket endpoint:
 
@@ -102,25 +132,25 @@ The tray menu shows:
 - health endpoint
 - **Update firmware…**, which opens a native file picker when one is available and otherwise opens
   the firmware upload page
-- **Quit Vision Mixer Bridge**
+- **Quit AV-WS-Bridge**
 
 Use `-tray=false` for headless/server use.
 
-Desktop files are included in `packaging/visionmixerbridge/`:
+Desktop files are included in `packaging/av-ws-bridge/`:
 
-- `visionmixerbridge.desktop` — application launcher
-- `visionmixerbridge-autostart.desktop` — login autostart entry
-- `visionmixerbridge.svg` — application icon
+- `av-ws-bridge.desktop` — application launcher
+- `av-ws-bridge-autostart.desktop` — login autostart entry
+- `av-ws-bridge.svg` — application icon
 
-`make visionmixerbridge` copies them beside the binaries in `dist/visionmixerbridge/`.
+`make av-ws-bridge` copies them beside the binaries in `dist/av-ws-bridge/`.
 
 Install for the current user:
 
 ```sh
-install -Dm755 dist/visionmixerbridge/visionmixerbridge-linux-amd64 ~/.local/bin/visionmixerbridge
-install -Dm644 packaging/visionmixerbridge/visionmixerbridge.desktop ~/.local/share/applications/visionmixerbridge.desktop
-install -Dm644 packaging/visionmixerbridge/visionmixerbridge-autostart.desktop ~/.config/autostart/visionmixerbridge.desktop
-install -Dm644 packaging/visionmixerbridge/visionmixerbridge.svg ~/.local/share/icons/hicolor/scalable/apps/visionmixerbridge.svg
+install -Dm755 dist/av-ws-bridge/av-ws-bridge-linux-amd64 ~/.local/bin/av-ws-bridge
+install -Dm644 packaging/av-ws-bridge/av-ws-bridge.desktop ~/.local/share/applications/av-ws-bridge.desktop
+install -Dm644 packaging/av-ws-bridge/av-ws-bridge-autostart.desktop ~/.config/autostart/av-ws-bridge.desktop
+install -Dm644 packaging/av-ws-bridge/av-ws-bridge.svg ~/.local/share/icons/hicolor/scalable/apps/av-ws-bridge.svg
 ```
 
 Update the desktop `Exec` path if the binary is not on `PATH`.
@@ -155,7 +185,7 @@ the `/firmware/status` endpoint.
 Headless update from the command line:
 
 ```sh
-./visionmixerbridge -model v1hd -midi auto -firmware update.syx
+./av-ws-bridge -model v1hd -midi auto -firmware update.syx
 ```
 
 The command sends the file and exits. Do not power off the mixer while messages are being sent.
@@ -186,6 +216,21 @@ and broadcasts mixer state:
 State is also updated from MIDI received from the mixer, so front-panel changes are reflected in
 Service Maestro.
 
+X32 commands use `target` and `number`:
+
+```json
+{"type":"command","id":"1","command":"fader","target":"dca","number":1,"value":95}
+{"type":"command","id":"2","command":"mute","target":"channel","number":4,"active":true}
+{"type":"command","id":"3","command":"pan","target":"matrix","number":6,"value":64}
+```
+
+Targets are `channel`, `aux`, `fx`, `bus`, `matrix`, `main`, `mainc` and `dca`. X32 state
+broadcasts contain the monitored values:
+
+```json
+{"type":"state","state":{"faders":{"dca1":95,"ch4":100},"mutes":{"dca1":false,"ch4":true},"pans":{"matrix6":64}}}
+```
+
 ## Service Maestro configuration
 
 Enable **AV Bridge** under Settings → External adapters, then set the bridge WebSocket URL and
@@ -199,3 +244,16 @@ token under Settings → AV Bridge. The Live page then shows:
 The AV Bridge adapter supports Off, Local and Shared modes. The bridge URL follows shared settings
 in Shared mode; the token remains local. Select the mixer model with the bridge `-model` flag; the
 first supported model is `v1hd`.
+
+### X32 adapter and dynamic sliders
+
+Enable **X32** under Settings → External adapters, then set the X32 bridge WebSocket URL and token
+under Settings → X32.
+
+The Live page shows an X32 panel. Its add-slider row selects a target type and number; the current
+selection is saved in the browser so each operator can choose their own DCA, channel, matrix, bus,
+aux, FX or main faders. Sliders monitor incoming X32 MIDI and send fader changes back to the desk.
+Each slider also has a mute button. Use **Remove** to drop a slider from the panel.
+
+The X32 adapter supports Off, Local and Shared modes in the same way as AV Bridge. Use a separate
+bridge instance and URL for X32 when also using a V-1HD bridge.

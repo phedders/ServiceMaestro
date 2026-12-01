@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=AV-WS-Bridge
+GenericName=AV control bridge
+Comment=WebSocket and MIDI bridge for vision mixers and audio desks
+Exec=av-ws-bridge -model v1hd -midi auto
+TryExec=av-ws-bridge
+Icon=av-ws-bridge
+Terminal=false
+Categories=AudioVideo;Utility;
+Keywords=mixer;video;audio;midi;websocket;roland;v1hd;behringer;x32;
+StartupNotify=false
+StartupWMClass=av-ws-bridge

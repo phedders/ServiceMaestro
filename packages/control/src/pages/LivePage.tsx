@@ -30,6 +30,7 @@ import { FontSelect } from "../components/FontSelect";
 import { MqttControls } from "../components/MqttControls";
 import { ObsControls } from "../components/ObsControls";
 import { AvBridgeControls } from "../components/AvBridgeControls";
+import { X32Controls } from "../components/X32Controls";
 import { QuickText } from "../components/QuickText";
 import { findPreviewScreen, loadPreviewScreenId } from "../preview-screen";
 import { compactDate } from "../service-date";
@@ -675,6 +676,8 @@ export default function LivePage({
 
       <ObsControls notify={notify} />
       <AvBridgeControls notify={notify} />
+
+      <X32Controls notify={notify} />
 
       <ReadOnlyFieldset className="panel wide-panel">
         <div className="panel-heading">

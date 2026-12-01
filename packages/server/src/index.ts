@@ -14,6 +14,7 @@ import { shutdownGit } from "./git-store.js";
 import { startMqttBridge, stopMqttBridge } from "./mqtt-bridge.js";
 import { resetObsConnection } from "./obs-control.js";
 import { resetAvBridgeConnection } from "./av-bridge-control.js";
+import { resetX32Connection } from "./x32-control.js";
 import { getAppSettings } from "./settings.js";
 import { startSongSelectWatcher } from "./songselect-watch.js";
 import { prepareControlTls } from "./tls.js";
@@ -83,6 +84,7 @@ async function shutdown(signal: string): Promise<void> {
   stopMqttBridge();
   resetObsConnection();
   resetAvBridgeConnection();
+  resetX32Connection();
   stopSongSelectWatcher();
   stopActivityRetention();
   stopHeartbeats.forEach((stop) => stop());

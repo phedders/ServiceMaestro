@@ -57,7 +57,7 @@ export async function avBridgeRoutes(app: FastifyInstance): Promise<void> {
         return { status: await refreshAvBridgeStatus() };
       } catch (error) {
         return reply.code(502).send({
-          error: error instanceof Error ? error.message : "Could not connect to the Vision Mixer Bridge",
+          error: error instanceof Error ? error.message : "Could not connect to the AV-WS-Bridge",
           status: getAvBridgeStatus(),
         });
       }

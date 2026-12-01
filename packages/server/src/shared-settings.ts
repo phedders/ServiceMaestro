@@ -30,6 +30,8 @@ import { getObsSettings, saveObsSettings } from "./obs-settings.js";
 import { resetObsConnection } from "./obs-control.js";
 import { getAvBridgeSettings, saveAvBridgeSettings } from "./av-bridge-settings.js";
 import { resetAvBridgeConnection } from "./av-bridge-control.js";
+import { getX32Settings, saveX32Settings } from "./x32-settings.js";
+import { resetX32Connection } from "./x32-control.js";
 
 export const SHARED_SETTINGS_RELATIVE_PATH = path.join("settings", "shared.json");
 export const LEGACY_FONT_SETTINGS_RELATIVE_PATH = path.join("settings", "fonts.json");
@@ -84,12 +86,15 @@ export function localSharedAdapterSettings(): SharedAdapterSettings {
   const { hasPassword: _obsHasPassword, ...obsSettings } = obs;
   const avBridge = getAvBridgeSettings();
   const { hasToken: _avBridgeHasToken, ...avBridgeSettings } = avBridge;
+  const x32 = getX32Settings();
+  const { hasToken: _x32HasToken, ...x32Settings } = x32;
   return {
     ...(modes.songSelect === "shared" ? { songSelect: true } : {}),
     ...(modes.churchSuite === "shared" ? { churchSuite: true } : {}),
     ...(modes.mqtt === "shared" ? { mqtt: mqttSettings } : {}),
     ...(modes.obs === "shared" ? { obs: obsSettings } : {}),
     ...(modes.avBridge === "shared" ? { avBridge: avBridgeSettings } : {}),
+    ...(modes.x32 === "shared" ? { x32: x32Settings } : {}),
   };
 }
 
@@ -252,6 +257,13 @@ export function applySharedSettings(shared: SharedSettings): void {
       token: undefined,
     });
     resetAvBridgeConnection();
+  }
+  if (shared.adapters?.x32 && getIntegrationSettings().x32 === "shared") {
+    saveX32Settings({
+      ...shared.adapters.x32,
+      token: undefined,
+    });
+    resetX32Connection();
   }
 }
 

@@ -231,8 +231,8 @@ func main() {
 	listen := flag.String("listen", "0.0.0.0:9123", "HTTP/WebSocket listen address")
 	midi := flag.String("midi", "auto", "auto, /dev/snd/midiC*D*, tcp://host:port or serial:<device>")
 	baud := flag.Int("baud", 31250, "serial MIDI baud rate")
-	channel := flag.Int("channel", 1, "MIDI channel 1-16")
-	modelName := flag.String("model", "v1hd", "vision mixer model (v1hd)")
+	channel := flag.Int("channel", 1, "MIDI channel 1-16 for V-1HD models")
+	modelName := flag.String("model", "v1hd", "device model (v1hd or x32)")
 	token := flag.String("token", envOr("VISIONMIXER_TOKEN", envOr("V1HD_TOKEN", "")), "optional WebSocket and firmware token")
 	trayEnabled := flag.Bool("tray", true, "show a system tray icon when a desktop session is available")
 	firmwareFile := flag.String("firmware", "", "send a .syx or .mid firmware file and exit")
@@ -294,8 +294,8 @@ func main() {
 			bridge.handleWS(w, r, bridgeToken)
 			return
 		}
-		fmt.Fprintf(w, "Vision Mixer Bridge %s\nModel: %s\nMIDI: %s\nWebSocket: /ws\nFirmware: /firmware\n", version, model.Description(), bridge.transportDescription())
+		fmt.Fprintf(w, "AV-WS-Bridge %s\nModel: %s\nMIDI: %s\nWebSocket: /ws\nFirmware: /firmware\n", version, model.Description(), bridge.transportDescription())
 	})
-	log.Printf("Vision Mixer Bridge %s listening on %s (model: %s, MIDI: %s)", version, *listen, model.Description(), bridge.transportDescription())
+	log.Printf("AV-WS-Bridge %s listening on %s (model: %s, MIDI: %s)", version, *listen, model.Description(), bridge.transportDescription())
 	log.Fatal(http.ListenAndServe(*listen, mux))
 }

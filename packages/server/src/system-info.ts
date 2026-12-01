@@ -38,6 +38,7 @@ import { getIntegrationSettings } from "./integrations.js";
 import { getMqttSettings } from "./mqtt-settings.js";
 import { getObsSettings } from "./obs-settings.js";
 import { getAvBridgeSettings } from "./av-bridge-settings.js";
+import { getX32Settings } from "./x32-settings.js";
 import { getObsStatus } from "./obs-control.js";
 import { getAppSettings } from "./settings.js";
 
@@ -254,6 +255,7 @@ function options(): SystemInfoOption[] {
   const mqtt = getMqttSettings();
   const obs = getObsSettings();
   const avBridge = getAvBridgeSettings();
+  const x32 = getX32Settings();
   const settings = getAppSettings();
   const gitRemotes = Object.values(GIT_REPOS).filter((repo) => repo.remote).length;
   const encryption = SECRET_KEY.trim()
@@ -301,6 +303,7 @@ function options(): SystemInfoOption[] {
     adapterOption("MQTT", adapters.mqtt),
     adapterOption("OBS", adapters.obs),
     adapterOption("AV Bridge", adapters.avBridge),
+    adapterOption("X32", adapters.x32),
     {
       label: "Song approval",
       value:
@@ -362,9 +365,16 @@ function options(): SystemInfoOption[] {
   }
   if (adapters.avBridge !== "off") {
     list.push({
-      label: "Vision Mixer Bridge",
+      label: "AV-WS-Bridge",
       value: avBridge.url.trim() ? avBridge.url : "Not configured",
       state: avBridge.url.trim() ? "on" : "info",
+    });
+  }
+  if (adapters.x32 !== "off") {
+    list.push({
+      label: "X32 bridge",
+      value: x32.url.trim() ? x32.url : "Not configured",
+      state: x32.url.trim() ? "on" : "info",
     });
   }
   list.push(

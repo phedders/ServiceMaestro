@@ -1,4 +1,4 @@
-module servicemaestro/visionmixerbridge
+module servicemaestro/av-ws-bridge
 
 go 1.25.0
 

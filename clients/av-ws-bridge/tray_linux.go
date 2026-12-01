@@ -139,7 +139,7 @@ func promptFirmware(bridge *Bridge, listen, token string) {
 
 func statusMenu(bridge *Bridge, model Model, channel int, baud int, listen string, token string, refresh func()) *systray.Menu {
 	menu := systray.NewMenu()
-	menu.Add("Vision Mixer Bridge", func() {}).SetDisabled(true)
+	menu.Add("AV-WS-Bridge", func() {}).SetDisabled(true)
 	menu.Add("Model: "+model.Description(), func() {}).SetDisabled(true)
 	menu.Add("MIDI: "+bridge.transportDescription(), func() {}).SetDisabled(true)
 	menu.Add(fmt.Sprintf("Channel: %d", channel), func() {}).SetDisabled(true)
@@ -198,7 +198,7 @@ func statusMenu(bridge *Bridge, model Model, channel int, baud int, listen strin
 	})
 
 	menu.AddSeparator()
-	menu.Add("Quit Vision Mixer Bridge", func() {
+	menu.Add("Quit AV-WS-Bridge", func() {
 		os.Exit(0)
 	})
 	return menu
@@ -206,9 +206,9 @@ func statusMenu(bridge *Bridge, model Model, channel int, baud int, listen strin
 
 func startTray(bridge *Bridge, model Model, channel int, baud int, listen string, token string) {
 	tray := systray.New().
-		SetAppName("Vision Mixer Bridge").
+		SetAppName("AV-WS-Bridge").
 		SetIcon(trayIcon()).
-		SetTooltip("Vision Mixer Bridge · " + model.Description()).
+		SetTooltip("AV-WS-Bridge · " + model.Description()).
 		SetMenu(statusMenu(bridge, model, channel, baud, listen, token, func() {}))
 
 	var refresh func()

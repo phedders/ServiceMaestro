@@ -51,7 +51,7 @@ export function AvBridgeSettingsPanel({
         url: form.url.trim(),
       });
       apply(result.settings, result.status);
-      notify("Vision Mixer Bridge settings saved");
+      notify("AV-WS-Bridge settings saved");
     } catch (error) {
       notify(
         error instanceof ApiError ? error.message : "Could not save AV Bridge settings",
@@ -69,12 +69,12 @@ export function AvBridgeSettingsPanel({
       setStatus(result.status);
       notify(
         result.status.connected
-          ? "Connected to the Vision Mixer Bridge"
-          : "Vision Mixer Bridge did not report a connection",
+          ? "Connected to the AV-WS-Bridge"
+          : "AV-WS-Bridge did not report a connection",
       );
     } catch (error) {
       notify(
-        error instanceof ApiError ? error.message : "Could not connect to the Vision Mixer Bridge",
+        error instanceof ApiError ? error.message : "Could not connect to the AV-WS-Bridge",
         "error",
       );
     } finally {
@@ -98,7 +98,7 @@ export function AvBridgeSettingsPanel({
         <div>
           <h2>AV Bridge</h2>
           <p className="muted">
-            Connect to the Vision Mixer Bridge WebSocket. The bridge talks to the mixer over MIDI;
+            Connect to the AV-WS-Bridge WebSocket. The bridge talks to the mixer over MIDI;
             this server can run in another room.
           </p>
         </div>
@@ -125,7 +125,7 @@ export function AvBridgeSettingsPanel({
             value={form.url}
             onChange={(event) => update({ url: event.target.value })}
             placeholder="ws://client-room-pc:9123/ws"
-            title="WebSocket URL exposed by the Vision Mixer Bridge"
+            title="WebSocket URL exposed by the AV-WS-Bridge"
           />
         </label>
         <label>

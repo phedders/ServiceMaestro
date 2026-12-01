@@ -65,6 +65,7 @@ import { integrationRoutes } from "./routes/integrations.js";
 import { mqttRoutes } from "./routes/mqtt.js";
 import { obsRoutes } from "./routes/obs.js";
 import { avBridgeRoutes } from "./routes/av-bridge.js";
+import { x32Routes } from "./routes/x32.js";
 import { layoutRoutes } from "./routes/layout.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { imageRoutes } from "./routes/images.js";
@@ -188,6 +189,7 @@ export async function buildApp(
   await app.register(mqttRoutes);
   await app.register(obsRoutes);
   await app.register(avBridgeRoutes);
+  await app.register(x32Routes);
   await app.register(layoutRoutes);
   await app.register(settingsRoutes);
   await app.register(imageRoutes);

@@ -28,6 +28,7 @@ import { ReadOnlyFieldset } from "../page-access";
 import { AccountPanel } from "../components/AccountPanel";
 import { ObsSettingsPanel } from "../components/ObsSettingsPanel";
 import { AvBridgeSettingsPanel } from "../components/AvBridgeSettingsPanel";
+import { X32SettingsPanel } from "../components/X32SettingsPanel";
 import { LayoutSettingsPanel } from "../components/LayoutSettingsPanel";
 import { BrandingPanel } from "../components/BrandingPanel";
 import {
@@ -52,6 +53,7 @@ const SETTINGS_QUICK_LINKS = [
   { id: "settings-adapters", label: "Adapters" },
   { id: "settings-obs", label: "OBS" },
   { id: "settings-av-bridge", label: "AV Bridge" },
+  { id: "settings-x32", label: "X32" },
   { id: "settings-openlp", label: "OpenLP" },
   { id: "settings-display", label: "Display & print" },
   { id: "settings-security", label: "Security" },
@@ -82,6 +84,7 @@ export default function SettingsPage({
     mqttEnabled,
     obsEnabled,
     avBridgeEnabled,
+    x32Enabled,
     modes,
     refresh: refreshAdapters,
   } = useAdapters();
@@ -837,7 +840,9 @@ export default function SettingsPage({
               ? "OBS"
               : key === "avBridge"
                 ? "AV Bridge"
-                : "MQTT";
+                : key === "x32"
+                  ? "X32"
+                  : "MQTT";
       notify(`${label} adapter set to ${result.settings[key]}`);
     } catch (error) {
       notify(
@@ -990,6 +995,7 @@ export default function SettingsPage({
           (link) =>
             (link.id !== "settings-obs" || obsEnabled) &&
             (link.id !== "settings-av-bridge" || avBridgeEnabled) &&
+            (link.id !== "settings-x32" || x32Enabled) &&
             (link.id !== "settings-security" || sslEnabled !== null) &&
             (link.id !== "settings-layout" || Boolean(layoutEditor)),
         ).map((link) => (
@@ -1065,6 +1071,12 @@ export default function SettingsPage({
                     description:
                       "Local or shared bridge URL for a remote vision mixer. The bridge token always stays local.",
                   },
+                  {
+                    key: "x32",
+                    label: "X32",
+                    description:
+                      "Local or shared AV-WS-Bridge URL for a Behringer X32 audio desk. The bridge token always stays local.",
+                  },
                 ] as const
               ).map((adapter) => (
                 <div className="adapter-mode-row" key={adapter.key}>
@@ -1104,6 +1116,8 @@ export default function SettingsPage({
         {user.role === "admin" && obsEnabled && <ObsSettingsPanel notify={notify} />}
 
         {user.role === "admin" && avBridgeEnabled && <AvBridgeSettingsPanel notify={notify} />}
+
+        {user.role === "admin" && x32Enabled && <X32SettingsPanel notify={notify} />}
 
         {user.role === "admin" && <BrandingPanel notify={notify} />}
 

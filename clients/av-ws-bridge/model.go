@@ -15,6 +15,8 @@ type WsMessage struct {
 	Command string `json:"command,omitempty"`
 	Bank    string `json:"bank,omitempty"`
 	Input   int    `json:"input,omitempty"`
+	Target  string `json:"target,omitempty"`
+	Number  int    `json:"number,omitempty"`
 	Active  *bool  `json:"active,omitempty"`
 	Value   *int   `json:"value,omitempty"`
 	Bytes   []int  `json:"bytes,omitempty"`

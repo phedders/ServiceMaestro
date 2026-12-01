@@ -10,6 +10,8 @@ import { resetObsConnection } from "../obs-control.js";
 import { saveObsSettings } from "../obs-settings.js";
 import { resetAvBridgeConnection } from "../av-bridge-control.js";
 import { saveAvBridgeSettings } from "../av-bridge-settings.js";
+import { resetX32Connection } from "../x32-control.js";
+import { saveX32Settings } from "../x32-settings.js";
 import { readSharedSettings } from "../shared-settings.js";
 
 export async function integrationRoutes(app: FastifyInstance): Promise<void> {
@@ -29,10 +31,12 @@ export async function integrationRoutes(app: FastifyInstance): Promise<void> {
       const settings = saveIntegrationSettings(parsed.data);
       if (settings.obs === "off") live.command({ type: "obsForward", value: false });
       if (settings.avBridge === "off") resetAvBridgeConnection();
+      if (settings.x32 === "off") resetX32Connection();
       const shared =
         (before.mqtt !== "shared" && settings.mqtt === "shared") ||
         (before.obs !== "shared" && settings.obs === "shared") ||
-        (before.avBridge !== "shared" && settings.avBridge === "shared")
+        (before.avBridge !== "shared" && settings.avBridge === "shared") ||
+        (before.x32 !== "shared" && settings.x32 === "shared")
           ? readSharedSettings()
           : null;
       if (before.mqtt !== "shared" && settings.mqtt === "shared" && shared?.adapters?.mqtt) {
@@ -59,6 +63,13 @@ export async function integrationRoutes(app: FastifyInstance): Promise<void> {
           token: undefined,
         });
         resetAvBridgeConnection();
+      }
+      if (before.x32 !== "shared" && settings.x32 === "shared" && shared?.adapters?.x32) {
+        saveX32Settings({
+          ...shared.adapters.x32,
+          token: undefined,
+        });
+        resetX32Connection();
       }
       reloadMqttBridge();
       await saveSharedSettingsToGit().catch((error) =>
