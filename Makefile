@@ -16,7 +16,7 @@ PACKAGE_BUNDLE_DIR ?= dist/package-bundle
 IMAGE_TAGS = --tag "$(IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest")
 PACKAGES_IMAGE_TAGS = --tag "$(PACKAGES_IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(PACKAGES_IMAGE):latest")
 
-.PHONY: help image image-bun bun-linux v1hd-bridge deb desktop desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages package-bundle package-bundle-image login publish publish-all
+.PHONY: help image image-bun bun-linux visionmixerbridge deb desktop desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages package-bundle package-bundle-image login publish publish-all
 
 help:
 	@printf '%s\n' \
@@ -24,7 +24,7 @@ help:
 		'  make image            Build $(IMAGE):$(TAG)' \
 		'  make image-bun        Build the Alpine/musl Bun image' \
 		'  make bun-linux        Build glibc and musl Linux Bun binaries in dist/bun' \
-		'  make v1hd-bridge      Build the Roland V-1HD WebSocket/MIDI bridge for all platforms' \
+		'  make visionmixerbridge      Build the Vision Mixer WebSocket/MIDI bridge for all platforms' \
 		'  make deb              Build the CLI Debian package' \
 		'  make server-packages  Build server .deb, .rpm and .src.rpm' \
 		'  make server-deb       Build the server Debian package' \
@@ -79,14 +79,14 @@ bun-linux:
 		packages/server/dist/index.js
 	file dist/bun/service-maestro-linux-x64 dist/bun/service-maestro-linux-x64-musl
 
-v1hd-bridge:
-	mkdir -p dist/v1hd-bridge
-	cd clients/v1hd-bridge && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/v1hd-bridge/v1hd-bridge-linux-amd64 .
-	cd clients/v1hd-bridge && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../../dist/v1hd-bridge/v1hd-bridge-linux-arm64 .
-	cd clients/v1hd-bridge && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/v1hd-bridge/v1hd-bridge-windows-amd64.exe .
-	cd clients/v1hd-bridge && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../../dist/v1hd-bridge/v1hd-bridge-darwin-arm64 .
-	cd clients/v1hd-bridge && CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/v1hd-bridge/v1hd-bridge-darwin-amd64 .
-	file dist/v1hd-bridge/*
+visionmixerbridge:
+	mkdir -p dist/visionmixerbridge
+	cd clients/visionmixerbridge && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/visionmixerbridge/visionmixerbridge-linux-amd64 .
+	cd clients/visionmixerbridge && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../../dist/visionmixerbridge/visionmixerbridge-linux-arm64 .
+	cd clients/visionmixerbridge && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/visionmixerbridge/visionmixerbridge-windows-amd64.exe .
+	cd clients/visionmixerbridge && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../../dist/visionmixerbridge/visionmixerbridge-darwin-arm64 .
+	cd clients/visionmixerbridge && CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../dist/visionmixerbridge/visionmixerbridge-darwin-amd64 .
+	file dist/visionmixerbridge/*
 
 deb:
 	VERSION="$(VERSION)" "$(CURDIR)/tools/build-deb"

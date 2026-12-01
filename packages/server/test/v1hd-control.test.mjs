@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 
 const moduleBase = new URL("../dist/", import.meta.url).href;
 
-test("connects to the V-1HD bridge and sends mixer commands", () => {
+test("connects to the Vision Mixer Bridge and sends mixer commands", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-v1hd-"));
   const emptyEnv = path.join(dir, "empty.env");
   const config = path.join(dir, "config.yaml");
@@ -40,7 +40,7 @@ test("connects to the V-1HD bridge and sends mixer commands", () => {
         ws.close(4001, "bad token");
         return;
       }
-      ws.send(JSON.stringify({ type: "hello", version: "0.1.0", midiSource: "/dev/snd/midiC1D0", midiChannel: 1 }));
+      ws.send(JSON.stringify({ type: "hello", version: "0.2.0", model: "v1hd", modelDescription: "Roland V-1HD (MIDI)", midiSource: "/dev/snd/midiC1D0", midiChannel: 1 }));
       ws.send(JSON.stringify({ type: "state", state }));
       ws.on("message", (raw) => {
         const message = JSON.parse(raw.toString());
@@ -103,6 +103,8 @@ test("connects to the V-1HD bridge and sends mixer commands", () => {
   const data = JSON.parse(result.stdout);
 
   assert.equal(data.connected.connected, true);
+  assert.equal(data.connected.model, "v1hd");
+  assert.equal(data.connected.modelDescription, "Roland V-1HD (MIDI)");
   assert.equal(data.connected.midiSource, "/dev/snd/midiC1D0");
   assert.equal(data.requests.length, 4);
   assert.deepEqual(

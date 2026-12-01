@@ -243,7 +243,7 @@ Git; see [Git-backed shared data](docs/11-git-data-sync.md).
 | Tarp presentations | [docs/14-tarp.md](docs/14-tarp.md) |
 | Transition stingers | [docs/15-stingers.md](docs/15-stingers.md) |
 | MQTT bridge | [docs/16-mqtt.md](docs/16-mqtt.md) |
-| Roland V-1HD bridge | [docs/26-v1hd-bridge.md](docs/26-v1hd-bridge.md) |
+| Vision Mixer Bridge | [docs/26-visionmixerbridge.md](docs/26-visionmixerbridge.md) |
 | Archived modules | [docs/25-archived-modules.md](docs/25-archived-modules.md) |
 | Archives, duplicates and users | [docs/23-utility-pages.md](docs/23-utility-pages.md) |
 | WebSocket API | [docs/19-websockets.md](docs/19-websockets.md) |

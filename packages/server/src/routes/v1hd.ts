@@ -57,7 +57,7 @@ export async function v1hdRoutes(app: FastifyInstance): Promise<void> {
         return { status: await refreshV1HdStatus() };
       } catch (error) {
         return reply.code(502).send({
-          error: error instanceof Error ? error.message : "Could not connect to the V-1HD bridge",
+          error: error instanceof Error ? error.message : "Could not connect to the Vision Mixer Bridge",
           status: getV1HdStatus(),
         });
       }

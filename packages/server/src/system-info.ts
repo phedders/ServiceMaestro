@@ -362,7 +362,7 @@ function options(): SystemInfoOption[] {
   }
   if (adapters.v1hd !== "off") {
     list.push({
-      label: "V-1HD bridge",
+      label: "Vision Mixer Bridge",
       value: v1hd.url.trim() ? v1hd.url : "Not configured",
       state: v1hd.url.trim() ? "on" : "info",
     });

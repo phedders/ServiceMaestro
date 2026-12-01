@@ -1581,6 +1581,8 @@ export interface V1HdStatus {
   url: string;
   lastError: string | null;
   lastConnectedAt: string | null;
+  model: string | null;
+  modelDescription: string | null;
   midiSource: string | null;
   midiChannel: number | null;
   state: V1HdState;

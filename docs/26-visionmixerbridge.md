@@ -1,11 +1,22 @@
-# Roland V-1HD bridge
+# Vision Mixer Bridge
 
-`clients/v1hd-bridge` is a small static Go binary that runs on the computer connected to a Roland
-V-1HD. It exposes a WebSocket API for Service Maestro and sends the V-1HD MIDI control messages.
+`clients/visionmixerbridge` is a small static Go binary that runs on the computer connected to a
+vision mixer. It exposes a WebSocket API for Service Maestro and sends MIDI control messages. The
+first supported model is the Roland V-1HD; new mixer models can be added behind the same WebSocket
+API.
 
 The mixer and Service Maestro server do not need to be on the same network.
 
-## Controls
+## Supported models
+
+```text
+v1hd  Roland V-1HD standard MIDI mode
+```
+
+Use `-model v1hd` and `-list-models` to list models. Future mixers should implement the same Go
+`Model` interface and register a new model name.
+
+## V-1HD controls
 
 The bridge maps the V-1HD Standard Mode MIDI implementation:
 
@@ -26,10 +37,10 @@ channel is 1.
 Requires Go 1.23 or newer.
 
 ```sh
-make v1hd-bridge
+make visionmixerbridge
 ```
 
-Artifacts are written to `dist/v1hd-bridge/` for Linux amd64/arm64, Windows amd64 and macOS
+Artifacts are written to `dist/visionmixerbridge/` for Linux amd64/arm64, Windows amd64 and macOS
 arm64/amd64. Builds use `CGO_ENABLED=0` and are single static binaries.
 
 ## Run
@@ -37,26 +48,26 @@ arm64/amd64. Builds use `CGO_ENABLED=0` and are single static binaries.
 Linux with a class-compliant USB MIDI device:
 
 ```sh
-./v1hd-bridge-linux-amd64 -listen 0.0.0.0:9123 -midi auto -token 'shared-secret'
+./visionmixerbridge-linux-amd64 -listen 0.0.0.0:9123 -model v1hd -midi auto -token 'shared-secret'
 ```
 
 `-midi auto` chooses the first `/dev/snd/midiC*D*`. Use `-list` to print available raw MIDI
 devices, or specify one:
 
 ```sh
-./v1hd-bridge -midi /dev/snd/midiC1D0 -token 'shared-secret'
+./visionmixerbridge -model v1hd -midi /dev/snd/midiC1D0 -token 'shared-secret'
 ```
 
 Serial MIDI adapter:
 
 ```sh
-./v1hd-bridge -midi serial:/dev/ttyUSB0 -baud 31250 -token 'shared-secret'
+./visionmixerbridge -model v1hd -midi serial:/dev/ttyUSB0 -baud 31250 -token 'shared-secret'
 ```
 
 TCP MIDI relay:
 
 ```sh
-./v1hd-bridge -midi tcp://127.0.0.1:7000 -token 'shared-secret'
+./visionmixerbridge -model v1hd -midi tcp://127.0.0.1:7000 -token 'shared-secret'
 ```
 
 Windows and macOS builds support `serial:` and `tcp://` transports. Linux also supports direct

@@ -22,6 +22,8 @@ let connecting: Promise<void> | null = null;
 let connected = false;
 let lastError: string | null = null;
 let lastConnectedAt: string | null = null;
+let model: string | null = null;
+let modelDescription: string | null = null;
 let midiSource: string | null = null;
 let midiChannel: number | null = null;
 let state = emptyState();
@@ -42,7 +44,7 @@ function closeSocket(message?: string): void {
   socket = null;
   for (const [id, request] of pending) {
     clearTimeout(request.timer);
-    request.reject(new Error(message ?? "V-1HD bridge connection closed"));
+    request.reject(new Error(message ?? "Vision Mixer Bridge connection closed"));
     pending.delete(id);
   }
 }
@@ -57,6 +59,8 @@ export function resetV1HdConnection(): void {
   }
   closeSocket();
   lastError = null;
+  model = null;
+  modelDescription = null;
   midiSource = null;
   midiChannel = null;
   state = emptyState();
@@ -65,10 +69,10 @@ export function resetV1HdConnection(): void {
 function bridgeUrl(): string {
   const settings = getV1HdRuntimeSettings();
   const raw = settings.url.trim();
-  if (!raw) throw new Error("V-1HD bridge URL is not configured");
+  if (!raw) throw new Error("Vision Mixer Bridge URL is not configured");
   const parsed = new URL(raw);
   if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") {
-    throw new Error("V-1HD bridge URL must use ws:// or wss://");
+    throw new Error("Vision Mixer Bridge URL must use ws:// or wss://");
   }
   if (!parsed.pathname.endsWith("/ws")) {
     parsed.pathname = `${parsed.pathname.replace(/\/$/, "")}/ws`;
@@ -89,6 +93,10 @@ function handleMessage(raw: WebSocket.RawData): void {
     connected = true;
     lastError = null;
     lastConnectedAt = new Date().toISOString();
+    if (typeof message.model === "string") model = message.model;
+    if (typeof message.modelDescription === "string") {
+      modelDescription = message.modelDescription;
+    }
     if (typeof message.midiSource === "string") midiSource = message.midiSource;
     if (typeof message.midiChannel === "number") midiChannel = message.midiChannel;
     return;
@@ -126,7 +134,7 @@ function handleMessage(raw: WebSocket.RawData): void {
     pending.delete(id);
     clearTimeout(request.timer);
     request.reject(
-      new Error(typeof message.error === "string" ? message.error : "V-1HD bridge error"),
+      new Error(typeof message.error === "string" ? message.error : "Vision Mixer Bridge error"),
     );
   }
 }
@@ -149,7 +157,7 @@ async function connect(): Promise<void> {
       }
     };
     const timer = setTimeout(() => {
-      const error = new Error("Timed out connecting to the V-1HD bridge");
+      const error = new Error("Timed out connecting to the Vision Mixer Bridge");
       try {
         ws.terminate();
       } catch {
@@ -172,7 +180,7 @@ async function connect(): Promise<void> {
     });
     ws.on("close", (code, reason) => {
       const message =
-        reason.toString().trim() || `V-1HD bridge connection closed (${code})`;
+        reason.toString().trim() || `Vision Mixer Bridge connection closed (${code})`;
       if (socket === ws) closeSocket(message);
       finish(new Error(message));
     });
@@ -211,13 +219,13 @@ export async function sendV1HdCommand(command: V1HdCommand): Promise<void> {
   await connect();
   const ws = socket;
   if (!ws || ws.readyState !== WebSocket.OPEN) {
-    throw new Error("V-1HD bridge is not connected");
+    throw new Error("Vision Mixer Bridge is not connected");
   }
   const id = `sm-${++sequence}`;
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
-      reject(new Error("V-1HD bridge command timed out"));
+      reject(new Error("Vision Mixer Bridge command timed out"));
     }, 6_000);
     pending.set(id, { resolve, reject, timer });
     ws.send(
@@ -243,6 +251,8 @@ export function getV1HdStatus(): V1HdStatus {
     url: settings.url,
     lastError,
     lastConnectedAt,
+    model,
+    modelDescription,
     midiSource,
     midiChannel,
     state,

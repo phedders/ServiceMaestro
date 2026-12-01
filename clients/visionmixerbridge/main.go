@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -15,22 +14,24 @@ import (
 	"github.com/coder/websocket"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 type Bridge struct {
-	store     *StateStore
+	store     *ModelStore
+	model     Model
 	transport Transport
 	channel   byte
 	clients   map[*websocket.Conn]struct{}
 	mu        sync.Mutex
 }
 
-func newBridge(transport Transport, channel int) *Bridge {
+func newBridge(transport Transport, channel int, model Model) *Bridge {
 	if channel < 1 || channel > 16 {
 		channel = 1
 	}
 	return &Bridge{
-		store:     &StateStore{},
+		store:     newModelStore(model),
+		model:     model,
 		transport: transport,
 		channel:   byte(channel),
 		clients:   make(map[*websocket.Conn]struct{}),
@@ -72,7 +73,7 @@ func (b *Bridge) readTransport() {
 		if count == 0 {
 			continue
 		}
-		state, changed := b.store.applyMidi(buffer[:count])
+		state, changed := b.store.applyMIDI(buffer[:count])
 		if changed {
 			b.broadcast(stateJSON(state))
 		}
@@ -110,10 +111,13 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 
 	ctx := r.Context()
 	_ = writeJSON(ctx, conn, map[string]any{
-		"type":        "hello",
-		"version":     version,
-		"midiSource":  b.transport.Description(),
-		"midiChannel": b.channel,
+		"type":             "hello",
+		"version":          version,
+		"model":            b.model.Name(),
+		"modelDescription": b.model.Description(),
+		"commands":         b.model.Commands(),
+		"midiSource":       b.transport.Description(),
+		"midiChannel":      b.channel,
 	})
 	_ = writeJSON(ctx, conn, StateMessage{Type: "state", State: b.store.snapshot()})
 
@@ -150,11 +154,13 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 func (b *Bridge) health(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("content-type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"ok":          true,
-		"version":     version,
-		"midiSource":  b.transport.Description(),
-		"midiChannel": b.channel,
-		"state":       b.store.snapshot(),
+		"ok":               true,
+		"version":          version,
+		"model":            b.model.Name(),
+		"modelDescription": b.model.Description(),
+		"midiSource":       b.transport.Description(),
+		"midiChannel":      b.channel,
+		"state":            b.store.snapshot(),
 	})
 }
 
@@ -163,10 +169,18 @@ func main() {
 	midi := flag.String("midi", "auto", "auto, /dev/snd/midiC*D*, tcp://host:port or serial:<device>")
 	baud := flag.Int("baud", 31250, "serial MIDI baud rate")
 	channel := flag.Int("channel", 1, "MIDI channel 1-16")
-	token := flag.String("token", os.Getenv("V1HD_TOKEN"), "optional WebSocket token")
+	modelName := flag.String("model", "v1hd", "vision mixer model (v1hd)")
+	token := flag.String("token", envOr("VISIONMIXER_TOKEN", envOr("V1HD_TOKEN", "")), "optional WebSocket token")
 	list := flag.Bool("list", false, "list raw MIDI devices and exit")
+	listModels := flag.Bool("list-models", false, "list supported vision mixer models and exit")
 	flag.Parse()
 
+	if *listModels {
+		for _, name := range availableModels() {
+			fmt.Println(name)
+		}
+		return
+	}
 	if *list {
 		devices := rawMIDIDevices()
 		if len(devices) == 0 {
@@ -179,12 +193,16 @@ func main() {
 		return
 	}
 
+	model, err := newModel(*modelName)
+	if err != nil {
+		log.Fatal(err)
+	}
 	transport, err := openTransport(*midi, *baud)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer transport.Close()
-	bridge := newBridge(transport, *channel)
+	bridge := newBridge(transport, *channel, model)
 	go bridge.readTransport()
 
 	mux := http.NewServeMux()
@@ -194,8 +212,8 @@ func main() {
 			bridge.handleWS(w, r, strings.TrimSpace(*token))
 			return
 		}
-		fmt.Fprintf(w, "Roland V-1HD bridge %s\nMIDI: %s\nWebSocket: /ws\n", version, transport.Description())
+		fmt.Fprintf(w, "Vision Mixer Bridge %s\nModel: %s\nMIDI: %s\nWebSocket: /ws\n", version, model.Description(), transport.Description())
 	})
-	log.Printf("Roland V-1HD bridge %s listening on %s (MIDI: %s)", version, *listen, transport.Description())
+	log.Printf("Vision Mixer Bridge %s listening on %s (model: %s, MIDI: %s)", version, *listen, model.Description(), transport.Description())
 	log.Fatal(http.ListenAndServe(*listen, mux))
 }

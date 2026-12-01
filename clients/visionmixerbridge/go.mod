@@ -1,4 +1,4 @@
-module servicemaestro/v1hd-bridge
+module servicemaestro/visionmixerbridge
 
 go 1.23
 

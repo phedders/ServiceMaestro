@@ -51,7 +51,7 @@ export function V1HdSettingsPanel({
         url: form.url.trim(),
       });
       apply(result.settings, result.status);
-      notify("V-1HD bridge settings saved");
+      notify("Vision Mixer Bridge settings saved");
     } catch (error) {
       notify(
         error instanceof ApiError ? error.message : "Could not save V-1HD settings",
@@ -69,12 +69,12 @@ export function V1HdSettingsPanel({
       setStatus(result.status);
       notify(
         result.status.connected
-          ? "Connected to the V-1HD bridge"
-          : "V-1HD bridge did not report a connection",
+          ? "Connected to the Vision Mixer Bridge"
+          : "Vision Mixer Bridge did not report a connection",
       );
     } catch (error) {
       notify(
-        error instanceof ApiError ? error.message : "Could not connect to the V-1HD bridge",
+        error instanceof ApiError ? error.message : "Could not connect to the Vision Mixer Bridge",
         "error",
       );
     } finally {
@@ -98,7 +98,7 @@ export function V1HdSettingsPanel({
         <div>
           <h2>Roland V-1HD</h2>
           <p className="muted">
-            Connect to the local V-1HD bridge WebSocket. The bridge talks to the mixer over MIDI;
+            Connect to the local Vision Mixer Bridge WebSocket. The bridge talks to the mixer over MIDI;
             this server can run in another room.
           </p>
         </div>
@@ -125,7 +125,7 @@ export function V1HdSettingsPanel({
             value={form.url}
             onChange={(event) => update({ url: event.target.value })}
             placeholder="ws://client-room-pc:9123/ws"
-            title="WebSocket URL exposed by the V-1HD bridge"
+            title="WebSocket URL exposed by the Vision Mixer Bridge"
           />
         </label>
         <label>
@@ -151,6 +151,10 @@ export function V1HdSettingsPanel({
 
       {status && (
         <div className="config-kv v1hd-status-grid">
+          <div>
+            <span>Model</span>
+            <strong>{status.modelDescription ?? status.model ?? "—"}</strong>
+          </div>
           <div>
             <span>MIDI source</span>
             <code>{status.midiSource ?? "Not connected"}</code>
