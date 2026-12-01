@@ -35,6 +35,12 @@ samples/*
 # Production bind-mount data (never commit)
 library/
 
+# Local-only helper scripts and imports (never commit)
+local/
+clone-git-songs/
+get-ff-cookie
+getcookie-ff
+
 # Accidental URL-like Git path working trees
 packages/server/http:/
 
