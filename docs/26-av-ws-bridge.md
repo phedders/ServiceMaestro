@@ -207,7 +207,9 @@ V-1HD and X32 in one bridge process:
 
 A bare `-device` value can also be a MIDI path or transport such as
 `/dev/snd/by-id/usb-KUWEE_Technology_MIDI_Pedal_CD70134331323033-00`. It uses the `-model` flag and
-derives a device id from the path:
+derives a device id from the path. ALSA `by-id` and `by-path` aliases often point at a `controlC*`
+node rather than the raw `midiC*D*` node; the bridge resolves the card to its raw MIDI device
+automatically and keeps the stable alias for reconnects.
 
 ```sh
 ./av-ws-bridge -model chocolate \

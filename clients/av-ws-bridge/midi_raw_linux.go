@@ -7,37 +7,83 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 )
 
 type rawTransport struct {
 	*os.File
-	path string
+	path        string
+	description string
 }
 
 func (r *rawTransport) Description() string {
-	return r.path
+	return r.description
+}
+
+// resolveRawMIDIPath accepts a raw MIDI node or a stable /dev/snd/by-id or
+// /dev/snd/by-path alias. ALSA often points the stable aliases at controlC*
+// rather than midiC*D*, so map the card number to its raw MIDI node.
+func resolveRawMIDIPath(requested string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(requested)
+	if err != nil {
+		return "", err
+	}
+	base := filepath.Base(resolved)
+	if strings.HasPrefix(base, "midiC") {
+		return resolved, nil
+	}
+	if strings.HasPrefix(base, "controlC") {
+		card := strings.TrimPrefix(base, "controlC")
+		matches, _ := filepath.Glob(fmt.Sprintf("/dev/snd/midiC%sD*", card))
+		sort.Strings(matches)
+		if len(matches) > 0 {
+			return matches[0], nil
+		}
+		return "", fmt.Errorf("%s points to %s, which has no raw MIDI device", requested, resolved)
+	}
+	return "", fmt.Errorf("%s does not resolve to a raw MIDI device", requested)
 }
 
 func rawMIDIDevices() []string {
-	patterns := []string{
-		"/dev/snd/midiC*D*",
-		"/dev/snd/by-id/*",
-		"/dev/snd/by-path/*",
-	}
-	seen := make(map[string]bool)
-	matches := make([]string, 0)
-	for _, pattern := range patterns {
+	actual, _ := filepath.Glob("/dev/snd/midiC*D*")
+	sort.Strings(actual)
+	aliases := make(map[string]string)
+	for _, pattern := range []string{"/dev/snd/by-id/*", "/dev/snd/by-path/*"} {
 		found, _ := filepath.Glob(pattern)
-		for _, device := range found {
-			if seen[device] {
+		sort.Strings(found)
+		for _, alias := range found {
+			resolved, err := resolveRawMIDIPath(alias)
+			if err != nil {
 				continue
 			}
-			seen[device] = true
-			matches = append(matches, device)
+			if _, exists := aliases[resolved]; !exists {
+				aliases[resolved] = alias
+			}
 		}
 	}
-	sort.Strings(matches)
-	return matches
+	devices := make([]string, 0, len(actual))
+	seen := make(map[string]bool)
+	for _, path := range actual {
+		if alias, ok := aliases[path]; ok {
+			if !seen[alias] {
+				seen[alias] = true
+				devices = append(devices, alias)
+			}
+			continue
+		}
+		if !seen[path] {
+			seen[path] = true
+			devices = append(devices, path)
+		}
+	}
+	for resolved, alias := range aliases {
+		if !seen[resolved] && !seen[alias] {
+			seen[alias] = true
+			devices = append(devices, alias)
+		}
+	}
+	sort.Strings(devices)
+	return devices
 }
 
 func openRawTransport(requested string) (Transport, error) {
@@ -49,9 +95,13 @@ func openRawTransport(requested string) (Transport, error) {
 		}
 		path = devices[0]
 	}
-	file, err := os.OpenFile(path, os.O_RDWR, 0)
+	resolved, err := resolveRawMIDIPath(path)
 	if err != nil {
-		return nil, fmt.Errorf("open raw MIDI device %s: %w", path, err)
+		return nil, fmt.Errorf("resolve raw MIDI device %s: %w", path, err)
 	}
-	return &rawTransport{File: file, path: path}, nil
+	file, err := os.OpenFile(resolved, os.O_RDWR, 0)
+	if err != nil {
+		return nil, fmt.Errorf("open raw MIDI device %s: %w", resolved, err)
+	}
+	return &rawTransport{File: file, path: resolved, description: path}, nil
 }
