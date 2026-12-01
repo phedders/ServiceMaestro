@@ -63,7 +63,7 @@ test("connects multiple AV-WS-Bridge connections and devices", () => {
           ws.close(4001, "bad token");
           return;
         }
-        ws.send(JSON.stringify({ type: "hello", device, connected: true, version: "0.7.0", model, modelDescription, midiSource: "/dev/snd/test", midiChannel: 1 }));
+        ws.send(JSON.stringify({ type: "hello", device, connected: true, version: "0.7.1", model, modelDescription, midiSource: "/dev/snd/test", midiChannel: 1 }));
         ws.send(JSON.stringify({ type: "state", state }));
         ws.on("message", (raw) => {
           const message = JSON.parse(raw.toString());
@@ -237,6 +237,70 @@ test("connects multiple AV-WS-Bridge connections and devices", () => {
   assert.equal(data.beforeReset.devices[1].state.faders.dca1, 95);
   assert.equal(data.hits.length, 1);
   assert.equal(data.hits[0].chord, "Note 36 (ch 1) + Note 38 (ch 1)");
+
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("does not crash when an AV-WS-Bridge connection is unavailable", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-av-bridge-down-"));
+  const emptyEnv = path.join(dir, "empty.env");
+  const config = path.join(dir, "config.yaml");
+  fs.writeFileSync(emptyEnv, "");
+  fs.writeFileSync(config, "{}\n");
+
+  const script = `
+    const base = process.env.SM_MODULE_BASE;
+    const { saveIntegrationSettings } = await import(base + "integrations.js");
+    const { saveAvBridgeSettings } = await import(base + "av-bridge-settings.js");
+    const { getAvBridgeStatus, resetAvBridgeConnection, startAvBridgeControl } =
+      await import(base + "av-bridge-control.js");
+
+    saveIntegrationSettings({
+      songSelect: "off",
+      churchSuite: "off",
+      mqtt: "off",
+      obs: "off",
+      avBridge: "local",
+      x32: "off",
+      midi: "off",
+    });
+    saveAvBridgeSettings({
+      connections: [{ id: "down", url: "http://127.0.0.1:1", token: "" }],
+      devices: [{
+        connectionId: "down",
+        id: "v1hd",
+        enabled: true,
+        model: "v1hd",
+        modelDescription: "Roland V-1HD (MIDI)",
+        x32Sliders: [],
+        mappings: [],
+      }],
+    });
+    startAvBridgeControl();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const status = getAvBridgeStatus();
+    resetAvBridgeConnection();
+    console.log(JSON.stringify(status));
+  `;
+
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      SM_ENV_FILE: emptyEnv,
+      SM_CONFIG_FILE: config,
+      SM_DATA_DIR: dir,
+      SM_GIT_ENABLED: "false",
+      SM_SSL_ENABLED: "false",
+      SM_MODULE_BASE: moduleBase,
+    },
+    timeout: 30_000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const status = JSON.parse(result.stdout);
+  assert.equal(status.connections[0].connected, false);
+  assert.equal(status.devices[0].connected, false);
+  assert.match(status.devices[0].lastError ?? "", /ECONNREFUSED|connect/i);
 
   fs.rmSync(dir, { recursive: true, force: true });
 });

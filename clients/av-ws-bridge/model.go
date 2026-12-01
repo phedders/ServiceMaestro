@@ -141,3 +141,25 @@ func envOr(name, fallback string) string {
 	}
 	return fallback
 }
+
+func formatMidiEvent(event MidiEvent) string {
+	parts := []string{event.Type}
+	if event.Channel != 0 {
+		parts = append(parts, fmt.Sprintf("ch=%d", event.Channel))
+	}
+	if event.Number != 0 || event.Type == "noteOn" || event.Type == "noteOff" {
+		parts = append(parts, fmt.Sprintf("number=%d", event.Number))
+	}
+	if event.Value != 0 || event.Type == "noteOn" || event.Type == "noteOff" ||
+		event.Type == "controlChange" || event.Type == "pitchBend" ||
+		event.Type == "channelPressure" || event.Type == "polyAftertouch" {
+		parts = append(parts, fmt.Sprintf("value=%d", event.Value))
+	}
+	if event.ChordName != "" {
+		parts = append(parts, "chord="+event.ChordName)
+	}
+	if len(event.Raw) > 0 {
+		parts = append(parts, fmt.Sprintf("raw=% X", event.Raw))
+	}
+	return strings.Join(parts, " ")
+}

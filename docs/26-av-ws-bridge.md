@@ -53,6 +53,31 @@ The M-VAVE Chocolate can be used over its USB-C MIDI interface, its MIDI TRS out
 Bluetooth MIDI bridge that exposes a MIDI transport to the computer (for example a serial or TCP
 MIDI relay). Use the transport name that the operating system or relay exposes.
 
+### Debugging MIDI traffic
+
+Add `-debug` to log raw MIDI bytes, parsed events, WebSocket commands and event broadcasts:
+
+```sh
+./av-ws-bridge -debug -model generic -midi '/dev/snd/by-id/...'
+```
+
+Example output:
+
+```text
+debug[default] RX 90 24 7F 80 24 00
+debug[default] event noteOn ch=1 number=36 value=127 raw=[ 90  24  7F]
+debug[default] event noteOff ch=1 number=36 value=0 raw=[ 80  24  0]
+debug[default] broadcast MIDI events: 2
+```
+
+If no `RX` lines appear, the pedal is not sending MIDI to the opened transport or another process
+has the device open. If raw bytes appear but no events, include the raw lines when reporting the
+problem.
+
+Some Chocolate modes intentionally send no MIDI, including the Keyboard A/B modes. Select Program
+Change or the advanced custom mode, and configure note or 127/0 control-change press/release
+messages when using chords.
+
 Events include `noteOn`, `noteOff`, `controlChange`, `programChange`, `pitchBend`, `channelPressure`,
 `polyAftertouch`, `sysex` and MIDI clock/transport messages. Each event carries `channel`, `number`,
 `value`, `status`, `data` and `raw` fields.

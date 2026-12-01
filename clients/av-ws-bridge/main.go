@@ -16,7 +16,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-const version = "0.7.0"
+const version = "0.7.1"
 
 type Bridge struct {
 	id              string
@@ -39,6 +39,7 @@ type Bridge struct {
 	mu              sync.Mutex
 	firmwareMu      sync.Mutex
 	firmware        FirmwareStatus
+	debug           bool
 }
 
 func newBridge(id string, transport Transport, channel int, model Model) *Bridge {
@@ -117,6 +118,14 @@ func (b *Bridge) connectionStatus() (bool, string, string) {
 	b.transportMu.Lock()
 	defer b.transportMu.Unlock()
 	return b.connected && b.transport != nil, b.lastError, b.lastConnectedAt
+}
+
+func (b *Bridge) debugf(format string, args ...any) {
+	if !b.debug {
+		return
+	}
+	values := append([]any{b.id}, args...)
+	log.Printf("debug[%s] "+format, values...)
 }
 
 func (b *Bridge) transportDescription() string {
@@ -235,6 +244,7 @@ func (b *Bridge) writeMIDI(data []byte) error {
 	if b.transport == nil || !b.connected {
 		return errors.New("device is not connected")
 	}
+	b.debugf("TX % X", data)
 	_, err := b.transport.Write(data)
 	return err
 }
@@ -253,6 +263,7 @@ func (b *Bridge) broadcastConnection() {
 }
 
 func (b *Bridge) broadcastMidiEvents(events []MidiEvent) {
+	b.debugf("broadcast MIDI events: %d", len(events))
 	payload, err := json.Marshal(map[string]any{
 		"type":   "midi",
 		"device": b.id,
@@ -306,11 +317,16 @@ func (b *Bridge) readTransport(transport Transport, generation int) {
 		if count == 0 {
 			continue
 		}
+		b.debugf("RX % X", buffer[:count])
 		state, changed, events := b.store.applyMIDI(buffer[:count])
+		for _, event := range events {
+			b.debugf("event %s", formatMidiEvent(event))
+		}
 		if len(events) > 0 {
 			b.broadcastMidiEvents(events)
 		}
 		if changed {
+			b.debugf("state changed")
 			b.broadcast(stateJSON(state))
 		}
 	}
@@ -336,6 +352,7 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 		return
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
+	b.debugf("WS client connected: %s", r.RemoteAddr)
 	b.mu.Lock()
 	b.clients[conn] = r.RemoteAddr
 	b.mu.Unlock()
@@ -343,6 +360,7 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 		b.mu.Lock()
 		delete(b.clients, conn)
 		b.mu.Unlock()
+		b.debugf("WS client disconnected: %s", r.RemoteAddr)
 	}()
 
 	ctx := r.Context()
@@ -382,6 +400,7 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request, token string) 
 			_ = writeJSON(ctx, conn, ErrorMessage{Type: "error", ID: message.ID, Error: "firmware update in progress"})
 			continue
 		}
+		b.debugf("WS command %s id=%s", message.Command, message.ID)
 		out, state, err := b.store.applyCommand(message, b.channel)
 		if err != nil {
 			_ = writeJSON(ctx, conn, ErrorMessage{Type: "error", ID: message.ID, Error: err.Error()})
@@ -430,6 +449,7 @@ func main() {
 	configFile := flag.String("config", "", "config file (default ~/.config/AV-WS-Bridge/config.json)")
 	token := flag.String("token", envOr("VISIONMIXER_TOKEN", envOr("V1HD_TOKEN", "")), "optional WebSocket and firmware token")
 	trayEnabled := flag.Bool("tray", true, "show a system tray icon when a desktop session is available")
+	debug := flag.Bool("debug", false, "log MIDI traffic, commands and bridge events")
 	firmwareFile := flag.String("firmware", "", "send a .syx or .mid firmware file and exit")
 	firmwareDevice := flag.String("firmware-device", "", "device id for -firmware (default first device)")
 	list := flag.Bool("list", false, "list raw MIDI devices and exit")
@@ -544,6 +564,7 @@ func main() {
 			log.Fatalf("device %s: %v", deviceConfig.ID, err)
 		}
 		bridge := newConfiguredBridge(deviceConfig, model, reconnect)
+		bridge.debug = *debug
 		hub.add(bridge)
 		bridge.start()
 		log.Printf("device %s configured: model=%s MIDI=%s", bridge.id, model.Description(), bridge.transportDescription())

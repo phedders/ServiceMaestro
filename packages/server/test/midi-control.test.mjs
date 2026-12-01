@@ -70,7 +70,7 @@ test("discovers a bridge controller and receives MIDI and chord events", () => {
         type: "hello",
         device: "generic",
         connected: true,
-        version: "0.7.0",
+        version: "0.7.1",
         model: "generic",
         modelDescription: "Generic MIDI controller (all MIDI events)",
         midiSource: "/dev/snd/midiC3D0",

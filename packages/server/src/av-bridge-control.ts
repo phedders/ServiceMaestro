@@ -291,13 +291,19 @@ function handleMessage(runtime: DeviceRuntime, raw: WebSocket.RawData): void {
   }
 }
 
+function connectInBackground(runtime: DeviceRuntime): void {
+  void connectDevice(runtime).catch((error) => {
+    runtime.lastError = redact(error instanceof Error ? error.message : String(error));
+  });
+}
+
 function scheduleReconnect(runtime: DeviceRuntime): void {
   if (runtime.reconnectTimer || !runtime.device.enabled) return;
   const generation = runtime.generation;
   runtime.reconnectTimer = setTimeout(() => {
     runtime.reconnectTimer = null;
     if (runtime.generation !== generation || !runtimes.has(runtime.key)) return;
-    void connectDevice(runtime);
+    connectInBackground(runtime);
   }, RECONNECT_MS);
 }
 
@@ -432,7 +438,7 @@ export function reloadAvBridgeConnections(): AvBridgeStatus {
       pending: new Map(),
     };
     runtimes.set(runtime.key, runtime);
-    void connectDevice(runtime);
+    connectInBackground(runtime);
   }
   return getAvBridgeStatus();
 }
@@ -483,7 +489,7 @@ export async function refreshAvBridgeStatus(): Promise<AvBridgeStatus> {
       if (!device.enabled) continue;
       const runtime = runtimeFor(device.connectionId, device.id);
       if (runtime && !runtime.socket && !runtime.connecting) {
-        void connectDevice(runtime);
+        connectInBackground(runtime);
       }
     }
     if (runtimes.size === 0 && settings.devices.some((device) => device.enabled)) {

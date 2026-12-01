@@ -160,7 +160,8 @@ acceptance specifications. Do not remove or regress capabilities from earlier pr
 > change inputs, transformer A/B, A-B fader and output fade) and the X32/M32 model (MIDI ch 1/2/3
 > faders/mutes/pans for channels, auxes, FX, buses, matrices, mains and DCAs, running-status-safe
 > monitoring). Add a `generic` input model for MIDI foot controllers such as the M-VAVE Chocolate that forwards
-> all MIDI events and emits ordered chord events for overlapping presses. Add SysEx firmware uploads
+> all MIDI events and emits ordered chord events for overlapping presses, plus a `-debug` mode that
+> traces raw MIDI RX/TX, parsed events, commands and broadcasts. Add SysEx firmware uploads
 > from a native picker/browser page/CLI, progress and locking.
 > Add cross-platform static builds, desktop/autostart files, docs, and Service Maestro AV Bridge and
 > X32 adapters with Off/Local/Shared modes, encrypted local tokens and Live controls, including
