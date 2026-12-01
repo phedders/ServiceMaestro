@@ -46,7 +46,20 @@ export function normalizeLayout(config: LayoutConfig): LayoutConfig {
   for (const id of LAYOUT_PAGE_IDS) {
     if (!seen.has(id)) navOrder.push(id);
   }
-  return { version: 1, navOrder };
+  const pages: Record<string, Record<string, number[]>> = {};
+  for (const [page, containers] of Object.entries(config.pages ?? {})) {
+    if (!page.trim() || !containers || typeof containers !== "object") continue;
+    const cleanContainers: Record<string, number[]> = {};
+    for (const [container, order] of Object.entries(containers)) {
+      if (!Array.isArray(order)) continue;
+      const clean = order.filter(
+        (value): value is number => Number.isInteger(value) && value >= 0 && value <= 5000,
+      );
+      if (clean.length) cleanContainers[container] = clean;
+    }
+    if (Object.keys(cleanContainers).length) pages[page] = cleanContainers;
+  }
+  return { version: 1, navOrder, pages };
 }
 
 function readStored(): StoredLayout {

@@ -29,12 +29,14 @@ test("saves and reads local and shared navigation layouts", () => {
     const saved = saveLocalLayout({
       version: 1,
       navOrder: ["songs", "live", "songs"],
+      pages: { songs: { "0/1": [1, 0] } },
     });
     const local = getLayoutState();
 
     const shared = {
       version: 1,
       navOrder: ["help", "bible", "songs", "live", "images", "setlists", "reports", "churchsuite"],
+      pages: { settings: { "2": [1, 0] } },
     };
     const file = sharedLayoutPath();
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -64,6 +66,7 @@ test("saves and reads local and shared navigation layouts", () => {
   assert.equal(data.saved.source, "local");
   assert.deepEqual(data.saved.config.navOrder.slice(0, 2), ["songs", "live"]);
   assert.equal(data.saved.config.navOrder.length, 8);
+  assert.deepEqual(data.saved.config.pages, { songs: { "0/1": [1, 0] } });
   assert.equal(data.local.source, "local");
   assert.deepEqual(data.local.config, data.saved.config);
   assert.equal(data.sharedState.source, "shared");
@@ -72,6 +75,7 @@ test("saves and reads local and shared navigation layouts", () => {
     "bible",
     "songs",
   ]);
+  assert.deepEqual(data.sharedState.config.pages, { settings: { "2": [1, 0] } });
 
   fs.rmSync(dir, { recursive: true, force: true });
 });

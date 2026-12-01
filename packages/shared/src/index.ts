@@ -149,6 +149,8 @@ export type LayoutPageId = (typeof LAYOUT_PAGE_IDS)[number];
 export interface LayoutConfig {
   version: 1;
   navOrder: LayoutPageId[];
+  /** Per-page, per-container child order overrides. */
+  pages: Record<string, Record<string, number[]>>;
 }
 
 export type LayoutSource = "default" | "local" | "shared";
@@ -161,6 +163,7 @@ export interface LayoutState {
 export const DEFAULT_LAYOUT_CONFIG: LayoutConfig = {
   version: 1,
   navOrder: [...LAYOUT_PAGE_IDS],
+  pages: {},
 };
 
 export interface PasskeySummary {
@@ -3574,6 +3577,15 @@ export const layoutConfigSchema = z
   .object({
     version: z.literal(1),
     navOrder: z.array(z.enum(LAYOUT_PAGE_IDS)).max(LAYOUT_PAGE_IDS.length),
+    pages: z
+      .record(
+        z.string().trim().min(1).max(100),
+        z.record(
+          z.string().trim().max(500),
+          z.array(z.number().int().min(0).max(5000)).max(500),
+        ),
+      )
+      .default({}),
   })
   .refine((value) => new Set(value.navOrder).size === value.navOrder.length, {
     message: "Layout navigation order contains duplicate pages",

@@ -26,6 +26,7 @@ import { api, ApiError } from "./api";
 import { EMPTY_LIVE } from "./empty";
 import { PageAccessProvider } from "./page-access";
 import { MqttControls } from "./components/MqttControls";
+import { PageLayoutController } from "./components/PageLayoutController";
 import { AccountPanel } from "./components/AccountPanel";
 import Login from "./components/Login";
 import LivePage from "./pages/LivePage";
@@ -815,7 +816,12 @@ export default function App() {
 
   function beginLayoutMode() {
     setLayoutDraft(
-      (current) => current ?? { version: 1, navOrder: [...layoutState.config.navOrder] },
+      (current) =>
+        current ?? {
+          version: 1,
+          navOrder: [...layoutState.config.navOrder],
+          pages: { ...layoutState.config.pages },
+        },
     );
     setLayoutMode(true);
   }
@@ -833,13 +839,29 @@ export default function App() {
   function moveNav(id: LayoutPageId, targetId: LayoutPageId, after: boolean) {
     if (id === targetId) return;
     setLayoutDraft((current) => {
-      const base = current?.navOrder ?? layoutState.config.navOrder;
-      const order = base.filter((entry) => entry !== id);
+      const base = current ?? layoutState.config;
+      const order = [...base.navOrder].filter((entry) => entry !== id);
       let index = order.indexOf(targetId);
       if (index < 0) index = order.length;
       else if (after) index += 1;
       order.splice(index, 0, id);
-      return { version: 1, navOrder: order };
+      return { ...base, version: 1, navOrder: order };
+    });
+  }
+
+  function updatePageLayout(pageName: string, containerPath: string, order: number[]) {
+    setLayoutDraft((current) => {
+      const base = current ?? layoutState.config;
+      return {
+        ...base,
+        pages: {
+          ...base.pages,
+          [pageName]: {
+            ...(base.pages[pageName] ?? {}),
+            [containerPath]: order,
+          },
+        },
+      };
     });
   }
 
@@ -1287,7 +1309,7 @@ export default function App() {
       {layoutMode && (
         <div className="layout-mode-bar" role="status">
           <strong>Layout mode</strong>
-          <span>Drag the navigation tabs to rearrange pages.</span>
+          <span>Drag navigation tabs and page sections, rows, buttons, chips or fields.</span>
           <div className="layout-mode-actions">
             <button type="button" className="button primary small" onClick={finishLayoutMode}>
               Done
@@ -1298,6 +1320,12 @@ export default function App() {
           </div>
         </div>
       )}
+      <PageLayoutController
+        page={page}
+        layoutMode={layoutMode}
+        config={layoutDraft ?? layoutState.config}
+        onChange={updatePageLayout}
+      />
       <aside className="sidebar">
         <div className="brand">
           <img

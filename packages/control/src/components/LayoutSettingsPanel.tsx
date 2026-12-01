@@ -13,6 +13,52 @@ export const LAYOUT_PAGE_LABELS: Record<LayoutPageId, string> = {
   help: "Help",
 };
 
+const EXTRA_PAGE_LABELS: Record<string, string> = {
+  settings: "Settings",
+  outputs: "Outputs",
+  users: "Users",
+  tarp: "Tarp",
+  backgrounds: "Backgrounds",
+  stingers: "Stingers",
+  dedupe: "Duplicates",
+  archives: "Archives",
+  account: "My account",
+  mqtt: "MQTT",
+};
+
+function pageLabel(page: string): string {
+  return (
+    LAYOUT_PAGE_LABELS[page as LayoutPageId] ??
+    EXTRA_PAGE_LABELS[page] ??
+    page
+  );
+}
+
+function pageChanges(
+  saved: LayoutConfig,
+  draft: LayoutConfig | null,
+): Array<{ page: string; count: number }> {
+  if (!draft) return [];
+  const pages = new Set([
+    ...Object.keys(saved.pages ?? {}),
+    ...Object.keys(draft.pages ?? {}),
+  ]);
+  const changes: Array<{ page: string; count: number }> = [];
+  for (const page of pages) {
+    const before = saved.pages?.[page] ?? {};
+    const after = draft.pages?.[page] ?? {};
+    const containers = new Set([...Object.keys(before), ...Object.keys(after)]);
+    let count = 0;
+    for (const container of containers) {
+      if (JSON.stringify(before[container] ?? []) !== JSON.stringify(after[container] ?? [])) {
+        count += 1;
+      }
+    }
+    if (count) changes.push({ page, count });
+  }
+  return changes.sort((a, b) => pageLabel(a.page).localeCompare(pageLabel(b.page)));
+}
+
 function orderKey(config: LayoutConfig): string {
   return config.navOrder.join(",");
 }
@@ -32,7 +78,9 @@ export function LayoutSettingsPanel({
 }) {
   const [saving, setSaving] = useState<"local" | "shared" | null>(null);
   const current = draft ?? layout.config;
-  const changed = Boolean(draft && orderKey(draft) !== orderKey(layout.config));
+  const navChanged = Boolean(draft && orderKey(draft) !== orderKey(layout.config));
+  const pageLayoutChanges = pageChanges(layout.config, draft);
+  const changed = navChanged || pageLayoutChanges.length > 0;
   const moved = current.navOrder
     .map((id, index) => {
       const previous = layout.config.navOrder.indexOf(id);
@@ -77,7 +125,18 @@ export function LayoutSettingsPanel({
         <>
           <p className={changed ? "banner warning" : "hint"}>
             {changed
-              ? `${moved.length} navigation tab${moved.length === 1 ? "" : "s"} changed.`
+              ? [
+                  navChanged
+                    ? `${moved.length} navigation tab${moved.length === 1 ? "" : "s"} changed`
+                    : "",
+                  pageLayoutChanges.length
+                    ? `${pageLayoutChanges.length} page${
+                        pageLayoutChanges.length === 1 ? "" : "s"
+                      } reordered`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               : "The draft matches the saved layout."}
           </p>
           <ol className="layout-change-list">
@@ -98,7 +157,19 @@ export function LayoutSettingsPanel({
             })}
           </ol>
           {moved.length > 0 && (
-            <p className="hint">Changes: {moved.join(" · ")}</p>
+            <p className="hint">Navigation changes: {moved.join(" · ")}</p>
+          )}
+          {pageLayoutChanges.length > 0 && (
+            <ul className="layout-page-change-list">
+              {pageLayoutChanges.map((change) => (
+                <li key={change.page}>
+                  <span>{pageLabel(change.page)}</span>
+                  <span className="muted">
+                    {change.count} container{change.count === 1 ? "" : "s"} reordered
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
           <div className="button-row">
             <button
