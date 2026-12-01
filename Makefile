@@ -8,6 +8,7 @@ VERSION ?= $(shell node -p "require('./package.json').version")
 DEB_VERSION ?= $(subst -,~,$(VERSION))
 TAG ?= $(VERSION)
 DOCKER ?= docker
+BUN ?= $(if $(wildcard $(HOME)/.bun/bin/bun),$(HOME)/.bun/bin/bun,bun)
 GHCR_USER ?= $(if $(GITHUB_ACTOR),$(GITHUB_ACTOR),phedders)
 PUBLISH_LATEST ?= 1
 PACKAGE_BUNDLE_DIR ?= dist/package-bundle
@@ -15,12 +16,14 @@ PACKAGE_BUNDLE_DIR ?= dist/package-bundle
 IMAGE_TAGS = --tag "$(IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest")
 PACKAGES_IMAGE_TAGS = --tag "$(PACKAGES_IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(PACKAGES_IMAGE):latest")
 
-.PHONY: help image deb desktop desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages package-bundle package-bundle-image login publish publish-all
+.PHONY: help image image-bun bun-linux deb desktop desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages package-bundle package-bundle-image login publish publish-all
 
 help:
 	@printf '%s\n' \
 		'Service Maestro targets:' \
 		'  make image            Build $(IMAGE):$(TAG)' \
+		'  make image-bun        Build the Alpine/musl Bun image' \
+		'  make bun-linux        Build glibc and musl Linux Bun binaries in dist/bun' \
 		'  make deb              Build the CLI Debian package' \
 		'  make server-packages  Build server .deb, .rpm and .src.rpm' \
 		'  make server-deb       Build the server Debian package' \
@@ -43,6 +46,7 @@ help:
 		'  DEB_VERSION=$(DEB_VERSION)' \
 		'  PUBLISH_LATEST=$(PUBLISH_LATEST)' \
 		'  DOCKER=$(DOCKER)' \
+		'  BUN=$(BUN)' \
 		'  GHCR_USER=$(GHCR_USER)'
 
 
@@ -58,6 +62,21 @@ image:
 		--build-arg "SM_BUILD_TIME=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
 		$(IMAGE_TAGS) \
 		.
+
+image-bun:
+	@test -n "$(TAG)" || { echo "TAG is empty; set TAG=... or add a version to package.json"; exit 1; }
+	$(DOCKER) build -f Dockerfile.bun -t "$(IMAGE):$(TAG)-bun" .
+
+bun-linux:
+	npm run build
+	mkdir -p dist/bun
+	$(BUN) build --compile --target=bun-linux-x64 \
+		--outfile dist/bun/service-maestro-linux-x64 \
+		packages/server/dist/index.js
+	$(BUN) build --compile --target=bun-linux-x64-musl \
+		--outfile dist/bun/service-maestro-linux-x64-musl \
+		packages/server/dist/index.js
+	file dist/bun/service-maestro-linux-x64 dist/bun/service-maestro-linux-x64-musl
 
 deb:
 	VERSION="$(VERSION)" "$(CURDIR)/tools/build-deb"

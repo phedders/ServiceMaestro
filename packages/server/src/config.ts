@@ -336,8 +336,12 @@ export const BRANDING_LOGO_FILE = optionalOptionString(
   "SM_BRANDING_LOGO_FILE",
   brandingConfig.logoFile,
 );
-export const CONTROL_DIST = path.resolve(packageRoot, "../control/dist");
-export const DISPLAY_DIR = path.resolve(packageRoot, "../display");
+export const CONTROL_DIST = path.resolve(
+  optionString("SM_CONTROL_DIST", undefined, path.resolve(packageRoot, "../control/dist")),
+);
+export const DISPLAY_DIR = path.resolve(
+  optionString("SM_DISPLAY_DIR", undefined, path.resolve(packageRoot, "../display")),
+);
 export const SONGS_DIR = path.resolve(
   optionString("SM_SONGS_DIR", pathsConfig.songs, path.join(packageRoot, "../../samples")),
 );

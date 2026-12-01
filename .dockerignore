@@ -11,3 +11,8 @@ samples
 *.md
 !packages/**/README.md
 npm-debug.log*
+
+dataold
+library
+.env
+*.log

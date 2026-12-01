@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import Database from "better-sqlite3";
+import type BetterSqlite3 from "better-sqlite3";
+import Database from "./sqlite.js";
 import type {
   BibleBook,
   BiblePassage,
@@ -63,7 +64,7 @@ function baseCode(file: string): string {
   return path.basename(file).replace(/\.(sqlite3?|db|json)$/i, "").replace(/[^a-zA-Z0-9_-]/g, "");
 }
 
-function tableNames(db: Database.Database): Set<string> {
+function tableNames(db: BetterSqlite3.Database): Set<string> {
   return new Set(
     (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map(
       (row) => row.name,
@@ -71,7 +72,7 @@ function tableNames(db: Database.Database): Set<string> {
   );
 }
 
-function readInfo(db: Database.Database, table: string, keyColumn = "key"): Map<string, string> {
+function readInfo(db: BetterSqlite3.Database, table: string, keyColumn = "key"): Map<string, string> {
   try {
     return new Map(
       (

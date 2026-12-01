@@ -1,0 +1,72 @@
+# syntax=docker/dockerfile:1
+
+# Bun's Alpine image supplies the musl-linked Bun compiler. The actual build
+# runs in node:alpine so the existing npm workspace build and lockfile are used
+# unchanged.
+FROM oven/bun:1.4.5-alpine AS bun
+
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+
+ARG SM_BUILD_COMMIT=""
+ARG SM_BUILD_REF=""
+ARG SM_BUILD_BRANCH=""
+ARG SM_BUILD_TIME=""
+ENV SM_BUILD_COMMIT=$SM_BUILD_COMMIT \
+    SM_BUILD_REF=$SM_BUILD_REF \
+    SM_BUILD_BRANCH=$SM_BUILD_BRANCH \
+    SM_BUILD_TIME=$SM_BUILD_TIME
+
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY tools ./tools
+COPY packages ./packages
+# The Bun build uses bun:sqlite, so the native better-sqlite3 addon does not
+# need to be compiled in this stage. Node deployments still install it normally.
+RUN npm ci --ignore-scripts
+RUN npm run build
+
+# Compile the server against the musl target. Bun builds use the built-in
+# bun:sqlite module (see packages/server/src/sqlite.ts), so the executable has
+# no external native addon and the runtime image is just the binary plus assets.
+RUN bun build --compile --target=bun-linux-x64-musl \
+      --outfile /app/service-maestro \
+      packages/server/dist/index.js
+
+FROM alpine:3.22
+
+RUN apk add --no-cache libstdc++ ca-certificates tzdata \
+      git git-lfs openssh-client openssl \
+  && addgroup -g 10001 sm \
+  && adduser -D -u 10001 -G sm -H -s /sbin/nologin sm
+
+WORKDIR /app
+COPY --from=build /app/service-maestro /app/service-maestro
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/build-info.json ./build-info.json
+COPY --from=build /app/packages/control/dist ./packages/control/dist
+COPY --from=build /app/packages/display ./packages/display
+
+ENV SM_HOST=0.0.0.0 \
+    SM_PORT=8080 \
+    SM_DISPLAY_PORT=8081 \
+    SM_DATA_DIR=/data \
+    SM_FONTS_DIR=/data/fonts \
+    SM_CONTROL_DIST=/app/packages/control/dist \
+    SM_DISPLAY_DIR=/app/packages/display \
+    SM_SONGS_DIR=/library/songs \
+    SM_BIBLE_DIR=/library/bible \
+    SM_IMAGES_DIR=/library/images \
+    SM_SSL_ENABLED=false
+
+RUN mkdir -p /data /library/songs /library/bible /library/images \
+  && chown -R 10001:10001 /data /library
+
+USER 10001:10001
+EXPOSE 8080 8081
+VOLUME ["/data"]
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${SM_PORT}/api/health" || exit 1
+
+ENTRYPOINT ["/app/service-maestro"]

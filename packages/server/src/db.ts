@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import Database from "better-sqlite3";
+import Database from "./sqlite.js";
 import { ADMIN_PASSWORD, ASSETS_DIR, DATA_DIR } from "./config.js";
 import { hashPassword } from "./password.js";
 import {
