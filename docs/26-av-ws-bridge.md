@@ -376,25 +376,35 @@ Connection changes are broadcast as:
 
 ## Service Maestro configuration
 
-Enable **AV Bridge** under Settings → External adapters, then set the bridge WebSocket URL and
-token under Settings → AV Bridge. With multi-device mode, use the V-1HD endpoint:
+Enable **AV Bridge** under Settings → External adapters, then configure it under Settings → AV
+Bridge. The adapter supports:
 
-```text
-ws://client-computer:9123/ws/v1hd
-```
+- Multiple AV-WS-Bridge connections, each with its own URL and local encrypted token.
+- Multiple discovered devices per connection.
+- Per-device enable/disable and configuration by model.
 
-V-1HD bank, transformer and fade controls appear only when the bridge reports the `v1hd` model.
-If the endpoint reports a generic MIDI controller, the Live page hides the V-1HD controls and points
-to the MIDI controller adapter instead. The Live page then shows:
+For each connection, enter the bridge HTTP or WebSocket base URL, then use **Discover devices**.
+Enable the devices to use. A bridge URL such as `http://client-computer:9123` or
+`ws://client-computer:9123/ws` is accepted; device WebSocket paths are built automatically.
 
-- Bank A and Bank B input buttons
-- Transformer A/B buttons
-- Transformer slider
-- Output fade slider
+Device types:
 
-The AV Bridge adapter supports Off, Local and Shared modes. The bridge URL follows shared settings
-in Shared mode; the token remains local. Select the mixer model with the bridge `-model` flag; the
-first supported model is `v1hd`.
+- `v1hd` — bank A/B inputs, transformer A/B, transformer slider and output fade appear on the Live
+  page for each enabled V-1HD device.
+- `x32` — configure the DCA, channel, matrix, bus, aux, FX or main sliders in Settings → AV Bridge.
+  Each enabled X32 device gets its own monitor/control panel on the Live page.
+- `generic` — no fixed Live controls. The settings panel shows received MIDI events and chord events;
+  use **Map** or **Add mapping** to send a matching event to a Service Maestro API endpoint.
+
+Generic mappings match event type, optional channel, number, value and chord name. Blank fields
+match any value. The target method, API path and JSON body are editable and support placeholders
+such as `{{event}}`, `{{type}}`, `{{channel}}`, `{{number}}`, `{{value}}`, `{{chord}}`,
+`{{chordName}}` and `{{raw}}`. Mappings use an internal admin session and cannot target
+authentication, user, integration, MQTT, MIDI, security, activity, Git, settings or transfer
+endpoints.
+
+The AV Bridge adapter supports Off, Local and Shared modes. Connections, devices, X32 slider
+configuration and mappings follow shared settings; bridge tokens stay local.
 
 ### X32 adapter and dynamic sliders
 
@@ -412,13 +422,13 @@ selection is saved in the browser so each operator can choose their own DCA, cha
 aux, FX or main faders. Sliders monitor incoming X32 MIDI and send fader changes back to the desk.
 Each slider also has a mute button. Use **Remove** to drop a slider from the panel.
 
-The X32 adapter supports Off, Local and Shared modes in the same way as AV Bridge. One bridge
-process can serve both adapters using `/ws/v1hd` and `/ws/x32`.
+The standalone X32 adapter remains available for single-device setups. The AV Bridge adapter can
+also manage multiple X32 devices alongside V-1HD and generic devices.
 
 ### MIDI controller adapter
 
-Enable **MIDI controller** under Settings → External adapters. In the MIDI controller page set the
-AV-WS-Bridge HTTP base URL, the bridge token, and discover/select the generic controller device.
+The standalone **MIDI controller** adapter remains available for a single generic device. The AV
+Bridge adapter can also manage generic devices and their event mappings directly.
 
 The page shows the latest MIDI events, including chords with their ordered names. Use **Map** on an
 event to create an API mapping. A mapping matches event type, optional channel, number and value,

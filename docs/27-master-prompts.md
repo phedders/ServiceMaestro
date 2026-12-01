@@ -140,10 +140,11 @@ acceptance specifications. Do not remove or regress capabilities from earlier pr
 > as an Off/Local/Shared adapter using obs-websocket: host/protocol/password, page previous/next
 > stanzas, custom command buttons with OBS/Transport/Both placement, optional source-name override
 > with source selector, scene list preview/program switching, stream controls with confirmation,
-> and live program/preview scene colouring. Add a MIDI controller adapter that discovers
-> AV-WS-Bridge devices, streams every MIDI event and ordered chord event, and maps event selectors
-> to protected Service Maestro API endpoints. Sync non-secret adapter settings in Shared mode; keep
-> passwords/tokens local.
+> and live program/preview scene colouring. Add an AV Bridge adapter that manages multiple
+> AV-WS-Bridge connections and multiple discovered devices per connection, with per-device V-1HD
+> controls, X32 slider configuration and generic MIDI event/chord-to-API mappings. Keep the
+> standalone MIDI controller adapter for a single generic device. Sync non-secret adapter settings
+> in Shared mode; keep passwords/tokens local.
 
 ## 12. AV-WS-Bridge hardware bridge
 

@@ -537,6 +537,15 @@ export const api = {
     }),
   testAvBridgeConnection: () =>
     request<{ status: AvBridgeStatus }>("/api/av-bridge/test", { method: "POST" }),
+  discoverAvBridgeDevices: (input: {
+    connectionId?: string;
+    url?: string;
+    token?: string;
+  }) =>
+    request<{ devices: MidiDeviceInfo[] }>(
+      "/api/av-bridge/discover",
+      { method: "POST", body: JSON.stringify(input) },
+    ),
   avBridgeStatus: () => request<{ status: AvBridgeStatus }>("/api/av-bridge/status"),
   sendAvBridgeCommand: (command: AvBridgeCommand) =>
     request<{ ok: true; status: AvBridgeStatus }>("/api/av-bridge/command", {

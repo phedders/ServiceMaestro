@@ -79,9 +79,9 @@ export function isAllowedMidiApiPath(path: string): boolean {
   );
 }
 
-function bridgeHttpUrl(settings: ReturnType<typeof getMidiRuntimeSettings>): URL {
-  const raw = settings.bridgeUrl.trim();
-  if (!raw) throw new Error("MIDI controller bridge URL is not configured");
+export function bridgeHttpBase(rawUrl: string): URL {
+  const raw = rawUrl.trim();
+  if (!raw) throw new Error("Bridge URL is not configured");
   const parsed = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `http://${raw}`);
   if (parsed.protocol === "ws:") parsed.protocol = "http:";
   if (parsed.protocol === "wss:") parsed.protocol = "https:";
@@ -93,6 +93,10 @@ function bridgeHttpUrl(settings: ReturnType<typeof getMidiRuntimeSettings>): URL
   parsed.search = "";
   parsed.hash = "";
   return parsed;
+}
+
+function bridgeHttpUrl(settings: ReturnType<typeof getMidiRuntimeSettings>): URL {
+  return bridgeHttpBase(settings.bridgeUrl);
 }
 
 function bridgeWebSocketUrl(settings: ReturnType<typeof getMidiRuntimeSettings>): string {
@@ -127,11 +131,13 @@ function normalizeDevice(raw: unknown): MidiDeviceInfo | null {
   };
 }
 
-export async function discoverMidiDevices(): Promise<MidiDeviceInfo[]> {
-  const settings = getMidiRuntimeSettings();
-  const target = bridgeHttpUrl(settings);
+export async function discoverBridgeDevices(
+  rawUrl: string,
+  token: string,
+): Promise<MidiDeviceInfo[]> {
+  const target = bridgeHttpBase(rawUrl);
   target.pathname = `${target.pathname.replace(/\/$/, "")}/devices`;
-  if (settings.token) target.searchParams.set("token", settings.token);
+  if (token) target.searchParams.set("token", token);
   const response = await fetch(target, {
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(8_000),
@@ -145,7 +151,12 @@ export async function discoverMidiDevices(): Promise<MidiDeviceInfo[]> {
     .filter((device): device is MidiDeviceInfo => device !== null);
 }
 
-function normalizeEvent(raw: unknown): MidiEvent | null {
+export async function discoverMidiDevices(): Promise<MidiDeviceInfo[]> {
+  const settings = getMidiRuntimeSettings();
+  return discoverBridgeDevices(settings.bridgeUrl, settings.token ?? "");
+}
+
+export function normalizeMidiEvent(raw: unknown): MidiEvent | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const value = raw as Record<string, unknown>;
   if (typeof value.type !== "string" || !value.type) return null;
@@ -270,21 +281,25 @@ async function invokeMapping(mapping: MidiMapping, event: MidiEvent): Promise<vo
   }
 }
 
+export function runMidiMappings(mappings: MidiMapping[], event: MidiEvent): void {
+  for (const mapping of mappings) {
+    if (matchesMidiMapping(mapping, event)) {
+      void invokeMapping(mapping, event);
+    }
+  }
+}
+
 function handleMidiEvents(rawEvents: unknown): void {
   if (!Array.isArray(rawEvents)) return;
   const settings = getMidiRuntimeSettings();
   for (const raw of rawEvents) {
-    const event = normalizeEvent(raw);
+    const event = normalizeMidiEvent(raw);
     if (!event) continue;
     if (event.sequence === undefined) event.sequence = ++sequence;
     else sequence = Math.max(sequence, event.sequence);
     status.events = [...status.events, event].slice(-MAX_EVENTS);
     status.lastEventAt = now();
-    for (const mapping of settings.mappings) {
-      if (matchesMidiMapping(mapping, event)) {
-        void invokeMapping(mapping, event);
-      }
-    }
+    runMidiMappings(settings.mappings, event);
   }
 }
 

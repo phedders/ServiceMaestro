@@ -8965,6 +8965,57 @@ body.resizing-live-queue {
   padding-bottom: 8px;
 }
 
+.avbridge-connection {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.avbridge-connection .panel-heading {
+  margin-bottom: 0;
+}
+
+.avbridge-connection-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) minmax(180px, 1fr) auto auto;
+  gap: 10px 14px;
+  align-items: end;
+}
+
+.avbridge-device-list {
+  display: grid;
+  gap: 10px;
+}
+
+.avbridge-device-row {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.avbridge-device-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.avbridge-device-head .checkbox {
+  min-width: 150px;
+}
+
+.avbridge-device-body {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-soft);
+}
+
 .avbridge-status-grid {
   margin-top: 12px;
 }
@@ -9096,6 +9147,7 @@ body.resizing-live-queue {
   .avbridge-settings-grid,
   .avbridge-bank-grid,
   .avbridge-slider-grid,
+  .avbridge-connection-grid,
   .x32-add-row {
     grid-template-columns: 1fr;
   }

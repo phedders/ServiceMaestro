@@ -13,7 +13,7 @@ import { startHeartbeat } from "./heartbeat.js";
 import { shutdownGit } from "./git-store.js";
 import { startMqttBridge, stopMqttBridge } from "./mqtt-bridge.js";
 import { resetObsConnection } from "./obs-control.js";
-import { resetAvBridgeConnection } from "./av-bridge-control.js";
+import { resetAvBridgeConnection, startAvBridgeControl } from "./av-bridge-control.js";
 import { resetX32Connection } from "./x32-control.js";
 import { startMidiController, stopMidiController } from "./midi-control.js";
 import { getAppSettings } from "./settings.js";
@@ -57,6 +57,7 @@ if (tls) {
 const display = await buildDisplayApp();
 startMqttBridge(app);
 startMidiController(app);
+startAvBridgeControl();
 const stopHeartbeats = [
   startHeartbeat(io),
   startHeartbeat(outputIo),

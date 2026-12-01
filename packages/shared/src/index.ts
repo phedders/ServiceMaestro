@@ -1491,7 +1491,7 @@ export interface SharedAdapterSettings {
   churchSuite?: boolean;
   mqtt?: Omit<MqttSettings, "hasPassword" | "clientId"> | null;
   obs?: Omit<ObsSettings, "hasPassword"> | null;
-  avBridge?: Omit<AvBridgeSettings, "hasToken"> | null;
+  avBridge?: AvBridgeSharedSettings | null;
   x32?: Omit<X32Settings, "hasToken"> | null;
   midi?: Omit<MidiSettings, "hasToken"> | null;
 }
@@ -1569,33 +1569,97 @@ export interface AvBridgeState {
   outputFade: number;
 }
 
-export interface AvBridgeSettings {
+export interface AvBridgeConnection {
+  id: string;
   url: string;
   hasToken: boolean;
 }
 
-export interface AvBridgeSettingsInput extends Omit<AvBridgeSettings, "hasToken"> {
+export interface AvBridgeConnectionInput extends Omit<AvBridgeConnection, "hasToken"> {
   token?: string;
   clearToken?: boolean;
 }
 
-export interface AvBridgeStatus {
-  configured: boolean;
-  connected: boolean;
+export interface AvBridgeX32Slider {
+  id: string;
+  target: X32ControlTarget;
+  number?: number;
+  label: string;
+}
+
+export interface AvBridgeDevice {
+  connectionId: string;
+  id: string;
+  enabled: boolean;
+  model: string;
+  modelDescription: string;
+  x32Sliders: AvBridgeX32Slider[];
+  mappings: MidiMapping[];
+}
+
+export interface AvBridgeSettings {
+  connections: AvBridgeConnection[];
+  devices: AvBridgeDevice[];
+}
+
+export interface AvBridgeSettingsInput {
+  connections: AvBridgeConnectionInput[];
+  devices: AvBridgeDevice[];
+}
+
+export interface AvBridgeSharedConnection {
+  id: string;
   url: string;
+}
+
+export interface AvBridgeSharedSettings {
+  connections: AvBridgeSharedConnection[];
+  devices: AvBridgeDevice[];
+}
+
+export interface AvBridgeDeviceStatus {
+  connectionId: string;
+  id: string;
+  enabled: boolean;
+  model: string;
+  modelDescription: string;
+  connected: boolean;
+  deviceConnected: boolean;
+  midiSource: string;
+  midiChannel: number | null;
+  state: AvBridgeState | X32State | Record<string, unknown>;
   lastError: string | null;
   lastConnectedAt: string | null;
-  model: string | null;
-  modelDescription: string | null;
-  midiSource: string | null;
-  midiChannel: number | null;
-  state: AvBridgeState;
+  lastEventAt: string | null;
+  events: MidiEvent[];
+  x32Sliders: AvBridgeX32Slider[];
+  mappings: MidiMapping[];
+}
+
+export interface AvBridgeConnectionStatus {
+  id: string;
+  url: string;
+  connected: boolean;
+  deviceCount: number;
+  connectedDevices: number;
+  lastError: string | null;
+  lastConnectedAt: string | null;
+}
+
+export interface AvBridgeStatus {
+  configured: boolean;
+  connections: AvBridgeConnectionStatus[];
+  devices: AvBridgeDeviceStatus[];
 }
 
 export interface AvBridgeCommand {
-  command: "input" | "transformer" | "fader" | "outputFade";
+  connectionId: string;
+  deviceId: string;
+  command: "input" | "transformer" | "fader" | "outputFade" | "mute" | "pan";
   bank?: AvBridgeBank;
   input?: number;
+  target?: X32ControlTarget;
+  number?: number;
   active?: boolean;
   value?: number;
 }
@@ -3771,19 +3835,88 @@ export const obsSourceNameSchema = z.object({
   sourceName: z.string().trim().min(1).max(200),
 });
 
-export const avBridgeSettingsInputSchema = z.object({
+export const midiMappingSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  enabled: z.boolean().default(true),
+  label: z.string().trim().min(1).max(200),
+  eventType: z.enum(MIDI_MAPPING_EVENT_TYPES).default("any"),
+  channel: z.number().int().min(1).max(16).nullable().default(null),
+  number: z.number().int().min(0).max(16383).nullable().default(null),
+  value: z.number().int().min(0).max(16383).nullable().default(null),
+  chordName: z.string().trim().max(300).nullable().default(null),
+  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("POST"),
+  path: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine((value) => value.startsWith("/api/"), {
+      message: "The API path must start with /api/",
+    }),
+  bodyTemplate: z.string().max(4000).default(""),
+});
+
+export const avBridgeConnectionSchema = z.object({
+  id: z.string().trim().min(1).max(100),
   url: z.string().trim().max(500).default(""),
   token: z.string().max(500).optional(),
   clearToken: z.boolean().optional(),
 });
 
+export const avBridgeX32SliderSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  target: z.enum(X32_CONTROL_TARGETS),
+  number: z.number().int().min(1).max(32).optional(),
+  label: z.string().trim().min(1).max(100),
+});
+
+export const avBridgeDeviceSchema = z.object({
+  connectionId: z.string().trim().min(1).max(100),
+  id: z.string().trim().min(1).max(100),
+  enabled: z.boolean().default(true),
+  model: z.string().trim().max(80).default(""),
+  modelDescription: z.string().trim().max(200).default(""),
+  x32Sliders: z.array(avBridgeX32SliderSchema).max(64).default([]),
+  mappings: z.array(midiMappingSchema).max(200).default([]),
+});
+
+export const avBridgeSettingsInputSchema = z.object({
+  connections: z.array(avBridgeConnectionSchema).max(20).default([]),
+  devices: z.array(avBridgeDeviceSchema).max(100).default([]),
+});
+
+export const avBridgeDiscoverSchema = z.object({
+  connectionId: z.string().trim().max(100).optional(),
+  url: z.string().trim().max(500).optional(),
+  token: z.string().max(500).optional(),
+});
+
+export const avBridgeSharedSettingsSchema = z.object({
+  connections: z
+    .array(avBridgeConnectionSchema.omit({ token: true, clearToken: true }))
+    .max(20)
+    .default([]),
+  devices: z.array(avBridgeDeviceSchema).max(100).default([]),
+});
+
 export const avBridgeCommandSchema = z
   .object({
-    command: z.enum(["input", "transformer", "fader", "outputFade"]),
+    connectionId: z.string().trim().min(1).max(100),
+    deviceId: z.string().trim().min(1).max(100),
+    command: z.enum([
+      "input",
+      "transformer",
+      "fader",
+      "outputFade",
+      "mute",
+      "pan",
+    ]),
     bank: z.enum(["A", "B"]).optional(),
     input: z.number().int().min(1).max(4).optional(),
+    target: z.enum(X32_CONTROL_TARGETS).optional(),
+    number: z.number().int().min(1).max(32).optional(),
     active: z.boolean().optional(),
-    value: z.number().int().min(0).max(127).optional(),
+    value: z.number().int().min(0).max(16383).optional(),
   })
   .superRefine((value, context) => {
     if (value.command === "input" && (!value.bank || !value.input)) {
@@ -3800,15 +3933,63 @@ export const avBridgeCommandSchema = z
         path: ["active"],
       });
     }
-    if (
-      (value.command === "fader" || value.command === "outputFade") &&
-      value.value === undefined
-    ) {
+    if (value.command === "outputFade" && value.value === undefined) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "slider commands need a value 0-127",
+        message: "output fade needs a value 0-127",
         path: ["value"],
       });
+    }
+    if (value.command === "fader") {
+      if (value.target) {
+        const limit = X32_TARGET_LIMITS[value.target];
+        if (limit !== null && (value.number === undefined || value.number > limit)) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `${value.target} number must be 1-${limit}`,
+            path: ["number"],
+          });
+        }
+      }
+      if (value.value === undefined) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "fader commands need a value",
+          path: ["value"],
+        });
+      }
+    }
+    if (value.command === "mute") {
+      if (!value.target) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "mute commands need a target",
+          path: ["target"],
+        });
+      }
+      if (value.active === undefined) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "mute commands need active",
+          path: ["active"],
+        });
+      }
+    }
+    if (value.command === "pan") {
+      if (!value.target) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "pan commands need a target",
+          path: ["target"],
+        });
+      }
+      if (value.value === undefined) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "pan commands need a value 0-127",
+          path: ["value"],
+        });
+      }
     }
   });
 
@@ -3866,27 +4047,6 @@ export const obsSettingsInputSchema = z.object({
   commands: z.array(obsControlSchema).max(100).default([]),
 });
 
-export const midiMappingSchema = z.object({
-  id: z.string().trim().min(1).max(100),
-  enabled: z.boolean().default(true),
-  label: z.string().trim().min(1).max(200),
-  eventType: z.enum(MIDI_MAPPING_EVENT_TYPES).default("any"),
-  channel: z.number().int().min(1).max(16).nullable().default(null),
-  number: z.number().int().min(0).max(16383).nullable().default(null),
-  value: z.number().int().min(0).max(16383).nullable().default(null),
-  chordName: z.string().trim().max(300).nullable().default(null),
-  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("POST"),
-  path: z
-    .string()
-    .trim()
-    .min(1)
-    .max(500)
-    .refine((value) => value.startsWith("/api/"), {
-      message: "The API path must start with /api/",
-    }),
-  bodyTemplate: z.string().max(4000).default(""),
-});
-
 export const midiSettingsInputSchema = z.object({
   bridgeUrl: z.string().trim().max(500).default(""),
   deviceId: z.string().trim().max(100).default(""),
@@ -3906,11 +4066,8 @@ export const sharedAdapterSettingsSchema = z.object({
     .omit({ password: true, clearPassword: true })
     .nullable()
     .optional(),
-  avBridge: avBridgeSettingsInputSchema
-    .omit({ token: true, clearToken: true })
-    .nullable()
-    .optional(),
-  x32: avBridgeSettingsInputSchema
+  avBridge: avBridgeSharedSettingsSchema.nullable().optional(),
+  x32: x32SettingsInputSchema
     .omit({ token: true, clearToken: true })
     .nullable()
     .optional(),

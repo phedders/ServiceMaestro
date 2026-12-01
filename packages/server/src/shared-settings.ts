@@ -29,7 +29,7 @@ import { getMqttSettings, saveMqttSettings } from "./mqtt-settings.js";
 import { getObsSettings, saveObsSettings } from "./obs-settings.js";
 import { resetObsConnection } from "./obs-control.js";
 import { getAvBridgeSettings, saveAvBridgeSettings } from "./av-bridge-settings.js";
-import { resetAvBridgeConnection } from "./av-bridge-control.js";
+import { reloadAvBridgeConnections } from "./av-bridge-control.js";
 import { getX32Settings, saveX32Settings } from "./x32-settings.js";
 import { resetX32Connection } from "./x32-control.js";
 import { getMidiSettings, saveMidiSettings } from "./midi-settings.js";
@@ -87,7 +87,10 @@ export function localSharedAdapterSettings(): SharedAdapterSettings {
   const obs = getObsSettings();
   const { hasPassword: _obsHasPassword, ...obsSettings } = obs;
   const avBridge = getAvBridgeSettings();
-  const { hasToken: _avBridgeHasToken, ...avBridgeSettings } = avBridge;
+  const avBridgeSettings = {
+    connections: avBridge.connections.map(({ hasToken: _hasToken, ...connection }) => connection),
+    devices: avBridge.devices,
+  };
   const x32 = getX32Settings();
   const { hasToken: _x32HasToken, ...x32Settings } = x32;
   const midi = getMidiSettings();
@@ -257,11 +260,8 @@ export function applySharedSettings(shared: SharedSettings): void {
     resetObsConnection();
   }
   if (shared.adapters?.avBridge && getIntegrationSettings().avBridge === "shared") {
-    saveAvBridgeSettings({
-      ...shared.adapters.avBridge,
-      token: undefined,
-    });
-    resetAvBridgeConnection();
+    saveAvBridgeSettings(shared.adapters.avBridge);
+    reloadAvBridgeConnections();
   }
   if (shared.adapters?.x32 && getIntegrationSettings().x32 === "shared") {
     saveX32Settings({

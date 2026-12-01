@@ -367,10 +367,17 @@ function options(): SystemInfoOption[] {
     });
   }
   if (adapters.avBridge !== "off") {
+    const configuredConnections = avBridge.connections.filter((connection) =>
+      connection.url.trim(),
+    ).length;
+    const enabledDevices = avBridge.devices.filter((device) => device.enabled).length;
     list.push({
       label: "AV-WS-Bridge",
-      value: avBridge.url.trim() ? avBridge.url : "Not configured",
-      state: avBridge.url.trim() ? "on" : "info",
+      value:
+        configuredConnections || enabledDevices
+          ? `${configuredConnections} connection(s), ${enabledDevices} device(s)`
+          : "Not configured",
+      state: configuredConnections && enabledDevices ? "on" : "info",
     });
   }
   if (adapters.x32 !== "off") {

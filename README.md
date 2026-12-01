@@ -24,7 +24,7 @@ there is no required cloud service.
 - Snapshot-based live sessions: editing a set list never changes the running service.
 - Previous/next, blank/show, page selection, item queue, transpose, line count, footer,
   quick text, Bible verse-number toggle and item autoplay controls.
-- Keyboard shortcuts, MQTT controls, MIDI foot-controller event mapping and a shell CLI.
+- Keyboard shortcuts, MQTT controls, multiple AV-WS-Bridge connections with V-1HD/X32/generic MIDI device support and event mapping, and a shell CLI.
 - Fade or scroll transitions for page changes, with per-output settings and a fullscreen transport override.
 - Publish revisions and safely apply updates after the current item or immediately.
 - Per-user accounts, passkey login, module permissions and an activity log.

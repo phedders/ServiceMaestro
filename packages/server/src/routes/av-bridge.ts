@@ -1,12 +1,17 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { avBridgeCommandSchema, avBridgeSettingsInputSchema } from "@sm/shared";
+import {
+  avBridgeCommandSchema,
+  avBridgeDiscoverSchema,
+  avBridgeSettingsInputSchema,
+} from "@sm/shared";
 import { requireAuth, requirePermission } from "../auth.js";
 import { saveSharedSettingsToGit } from "../git-store.js";
 import { getIntegrationSettings, isAvBridgeEnabled } from "../integrations.js";
 import {
+  discoverAvBridgeDevices,
   getAvBridgeStatus,
   refreshAvBridgeStatus,
-  resetAvBridgeConnection,
+  reloadAvBridgeConnections,
   sendAvBridgeCommand,
 } from "../av-bridge-control.js";
 import { getAvBridgeSettings, saveAvBridgeSettings } from "../av-bridge-settings.js";
@@ -39,13 +44,35 @@ export async function avBridgeRoutes(app: FastifyInstance): Promise<void> {
         });
       }
       const settings = saveAvBridgeSettings(parsed.data);
-      resetAvBridgeConnection();
+      const status = reloadAvBridgeConnections();
       if (getIntegrationSettings().avBridge === "shared") {
         await saveSharedSettingsToGit().catch((error) =>
           request.log.warn({ err: error }, "shared AV Bridge settings save failed"),
         );
       }
-      return { settings, status: getAvBridgeStatus() };
+      return { settings, status };
+    },
+  );
+
+  app.post(
+    "/api/av-bridge/discover",
+    { preHandler: [requireAuth, requirePermission("settings"), requireAvBridge] },
+    async (request, reply) => {
+      const parsed = avBridgeDiscoverSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "Invalid AV Bridge discovery request",
+          issues: parsed.error.issues,
+        });
+      }
+      try {
+        return { devices: await discoverAvBridgeDevices(parsed.data) };
+      } catch (error) {
+        return reply.code(502).send({
+          error:
+            error instanceof Error ? error.message : "Could not discover AV-WS-Bridge devices",
+        });
+      }
     },
   );
 
