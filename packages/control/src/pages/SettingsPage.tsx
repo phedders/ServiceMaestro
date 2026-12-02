@@ -999,7 +999,7 @@ export default function SettingsPage({
             (link.id !== "settings-av-bridge" || avBridgeEnabled) &&
             (link.id !== "settings-x32" || x32Enabled) &&
             (link.id !== "settings-security" || sslEnabled !== null) &&
-            (link.id !== "settings-layout" || Boolean(layoutEditor)),
+            (link.id !== "settings-layout" || Boolean(layoutEditor?.draft)),
         ).map((link) => (
           <a
             key={link.id}
@@ -1016,7 +1016,7 @@ export default function SettingsPage({
         <AccountPanel user={user} notify={notify} />
       </div>
 
-      {user.role === "admin" && layoutEditor && (
+      {user.role === "admin" && layoutEditor?.draft && (
         <LayoutSettingsPanel
           layout={layoutEditor.layout}
           draft={layoutEditor.draft}
