@@ -1,9 +1,11 @@
 import {
   avBridgeSettingsInputSchema,
+  DEFAULT_INTEGRATION_PLACEMENTS,
   type AvBridgeConnection,
   type AvBridgeDevice,
   type AvBridgeSettings,
   type AvBridgeSettingsInput,
+  type IntegrationPlacement,
 } from "@sm/shared";
 import { db } from "./db.js";
 import { decryptSecret, encryptSecret } from "./secrets.js";
@@ -23,10 +25,15 @@ interface TokenMapSecret {
 interface StoredSettings {
   connections: Array<{ id: string; url: string }>;
   devices: AvBridgeDevice[];
+  placements: IntegrationPlacement[];
 }
 
 function emptySettings(): StoredSettings {
-  return { connections: [], devices: [] };
+  return {
+    connections: [],
+    devices: [],
+    placements: [...DEFAULT_INTEGRATION_PLACEMENTS],
+  };
 }
 
 function legacyDeviceId(url: string): string {
@@ -56,6 +63,7 @@ function migrateLegacy(raw: Record<string, unknown>): StoredSettings {
         mappings: [],
       },
     ],
+    placements: [...DEFAULT_INTEGRATION_PLACEMENTS],
   };
 }
 
@@ -79,6 +87,7 @@ function readStored(): StoredSettings {
         url: connection.url,
       })),
       devices: parsed.data.devices,
+      placements: parsed.data.placements,
     };
   } catch {
     return emptySettings();
@@ -129,7 +138,7 @@ export function getAvBridgeSettings(): AvBridgeSettings {
     ...connection,
     hasToken: Boolean(tokens[connection.id]),
   }));
-  return { connections, devices: stored.devices };
+  return { connections, devices: stored.devices, placements: stored.placements };
 }
 
 export function getAvBridgeRuntimeSettings(): AvBridgeSettingsInput {
@@ -141,6 +150,7 @@ export function getAvBridgeRuntimeSettings(): AvBridgeSettingsInput {
       token: tokens[connection.id] ?? "",
     })),
     devices: stored.devices,
+    placements: stored.placements,
   };
 }
 
@@ -164,6 +174,7 @@ export function saveAvBridgeSettings(input: AvBridgeSettingsInput): AvBridgeSett
       url: connection.url,
     })),
     devices: parsed.devices,
+    placements: parsed.placements,
   };
   writeStored(stored, tokens);
   return getAvBridgeSettings();

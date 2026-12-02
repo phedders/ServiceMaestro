@@ -1,5 +1,9 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { IntegrationSettings } from "@sm/shared";
+import {
+  DEFAULT_ADAPTER_PLACEMENTS,
+  type AdapterPlacements,
+  type IntegrationSettings,
+} from "@sm/shared";
 
 export interface AdapterAvailability {
   songSelectEnabled: boolean;
@@ -10,6 +14,7 @@ export interface AdapterAvailability {
   x32Enabled: boolean;
   midiEnabled: boolean;
   modes: IntegrationSettings;
+  placements: AdapterPlacements;
   refresh: () => Promise<void>;
 }
 
@@ -30,6 +35,7 @@ const AdapterContext = createContext<AdapterAvailability>({
     x32: "off",
     midi: "off",
   },
+  placements: DEFAULT_ADAPTER_PLACEMENTS,
   refresh: async () => undefined,
 });
 

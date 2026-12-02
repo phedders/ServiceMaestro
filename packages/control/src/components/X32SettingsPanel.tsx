@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { X32Settings, X32SettingsInput, X32Status } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
+import { IntegrationPlacementPicker } from "./IntegrationPlacementPicker";
 
 function toInput(settings: X32Settings): X32SettingsInput {
   const { hasToken: _hasToken, ...rest } = settings;
@@ -13,7 +14,7 @@ export function X32SettingsPanel({
 }: {
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
-  const { modes } = useAdapters();
+  const { modes, refresh } = useAdapters();
   const [form, setForm] = useState<X32SettingsInput | null>(null);
   const [saved, setSaved] = useState<X32Settings | null>(null);
   const [status, setStatus] = useState<X32Status | null>(null);
@@ -52,6 +53,7 @@ export function X32SettingsPanel({
       });
       apply(result.settings, result.status);
       notify("X32 settings saved");
+      void refresh();
     } catch (error) {
       notify(
         error instanceof ApiError ? error.message : "Could not save X32 settings",
@@ -118,6 +120,11 @@ export function X32SettingsPanel({
           ? "The bridge URL follows the team shared settings; the token remains local."
           : "This server uses its own local bridge URL and token."}
       </p>
+
+      <IntegrationPlacementPicker
+        value={form.placements}
+        onChange={(placements) => update({ placements })}
+      />
 
       <div className="avbridge-settings-grid">
         <label>

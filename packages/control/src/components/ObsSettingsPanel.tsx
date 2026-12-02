@@ -7,6 +7,7 @@ import type {
 } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
+import { IntegrationPlacementPicker } from "./IntegrationPlacementPicker";
 
 function toInput(settings: ObsSettings): ObsSettingsInput {
   const { hasPassword: _hasPassword, ...rest } = settings;
@@ -28,7 +29,7 @@ export function ObsSettingsPanel({
 }: {
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
-  const { modes } = useAdapters();
+  const { modes, refresh } = useAdapters();
   const [form, setForm] = useState<ObsSettingsInput | null>(null);
   const [saved, setSaved] = useState<ObsSettings | null>(null);
   const [status, setStatus] = useState<ObsStatus | null>(null);
@@ -221,6 +222,7 @@ export function ObsSettingsPanel({
       });
       apply(result.settings, result.status);
       notify("OBS settings saved");
+      void refresh();
     } catch (error) {
       notify(
         error instanceof ApiError ? error.message : "Could not save OBS settings",
@@ -286,6 +288,11 @@ export function ObsSettingsPanel({
           ? "Host, protocol, page instructions and command buttons follow the team shared settings; the OBS password remains local to this server."
           : "This server uses its own local OBS connection and controls."}
       </p>
+
+      <IntegrationPlacementPicker
+        value={form.placements}
+        onChange={(placements) => update({ placements })}
+      />
 
       <div className="obs-settings-grid">
         <label>

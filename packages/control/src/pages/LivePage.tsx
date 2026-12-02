@@ -18,6 +18,7 @@ import {
   type SetlistSummary,
   type SmartWrapModule,
 } from "@sm/shared";
+import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
 import { ReadOnlyFieldset } from "../page-access";
 import { SaveButton } from "../components/SaveButton";
@@ -27,6 +28,7 @@ import { SlidePreview } from "../components/SlidePreview";
 import { Transport } from "../components/Transport";
 import { ItemList, PageList } from "../components/LivePanels";
 import { FontSelect } from "../components/FontSelect";
+import { MidiControls } from "../components/MidiControls";
 import { MqttControls } from "../components/MqttControls";
 import { ObsControls } from "../components/ObsControls";
 import { AvBridgeControls } from "../components/AvBridgeControls";
@@ -137,6 +139,7 @@ export default function LivePage({
   onStarted: (state: LiveState) => void;
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
+  const { placements } = useAdapters();
   const [setlists, setSetlists] = useState<SetlistSummary[]>([]);
   const [selected, setSelected] = useState("");
   const [mode, setMode] = useState<"live" | "rehearsal">("live");
@@ -584,7 +587,12 @@ export default function LivePage({
             )}
           </h2>
         </div>
-        <Transport live={live} onCommand={onCommand} notify={notify} />
+        <Transport
+          live={live}
+          onCommand={onCommand}
+          notify={notify}
+          showObsControls={placements.obs.includes("live")}
+        />
         <label className="footer-field">
           <span className="footer-field-label">Footer</span>
           <span className="inline-field">
@@ -687,10 +695,12 @@ export default function LivePage({
         </button>
       </div>
 
-      <ObsControls notify={notify} />
-      <AvBridgeControls notify={notify} />
+      {placements.obs.includes("live") && <ObsControls notify={notify} />}
+      {placements.avBridge.includes("live") && <AvBridgeControls notify={notify} />}
 
-      <X32Controls notify={notify} />
+      {placements.x32.includes("live") && <X32Controls notify={notify} />}
+
+      {placements.midi.includes("live") && <MidiControls />}
 
       <ReadOnlyFieldset className="panel wide-panel">
         <div className="panel-heading">
@@ -700,7 +710,9 @@ export default function LivePage({
         <QuickText onSend={onQuickText} />
       </ReadOnlyFieldset>
 
-      <MqttControls placement="live" notify={notify} />
+      {placements.mqtt.includes("live") && (
+        <MqttControls placement="live" notify={notify} />
+      )}
 
       <ReadOnlyFieldset className="panel wide-panel">
         <div className="panel-heading">

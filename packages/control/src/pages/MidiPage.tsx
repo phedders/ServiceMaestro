@@ -11,6 +11,7 @@ import {
 } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
+import { IntegrationPlacementPicker } from "../components/IntegrationPlacementPicker";
 import { MidiMatchField } from "../components/MidiMatchField";
 import { SaveButton } from "../components/SaveButton";
 import { changeList } from "../form-changes";
@@ -70,7 +71,7 @@ export default function MidiPage({
 }: {
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
-  const { modes } = useAdapters();
+  const { modes, refresh } = useAdapters();
   const [settings, setSettings] = useState<MidiSettings | null>(null);
   const [savedSettings, setSavedSettings] = useState<MidiSettings | null>(null);
   const [status, setStatus] = useState<MidiStatus | null>(null);
@@ -137,6 +138,7 @@ export default function MidiPage({
         bridgeUrl: settings.bridgeUrl.trim(),
         deviceId: settings.deviceId.trim(),
         mappings: settings.mappings,
+        placements: settings.placements,
         ...(token ? { token } : {}),
         ...(clearToken ? { clearToken: true } : {}),
       };
@@ -147,6 +149,7 @@ export default function MidiPage({
       setToken("");
       setClearToken(false);
       notify("MIDI controller settings saved");
+      void refresh();
       return true;
     } catch (error) {
       notify(
@@ -213,6 +216,11 @@ export default function MidiPage({
         { label: "Device", before: savedSettings.deviceId, after: settings.deviceId },
         { label: "Event mappings", before: savedSettings.mappings, after: settings.mappings },
         {
+          label: "Show in",
+          before: savedSettings.placements,
+          after: settings.placements,
+        },
+        {
           label: "Bridge token",
           changed: Boolean(token || clearToken),
           detail: clearToken
@@ -240,6 +248,11 @@ export default function MidiPage({
           ? "Bridge URL, device and mappings follow the team shared settings; the bridge token remains local."
           : "This server uses its own bridge URL, device and mappings."}
       </p>
+
+      <IntegrationPlacementPicker
+        value={settings.placements}
+        onChange={(placements) => update({ placements })}
+      />
 
       <section className="panel">
         <div className="panel-heading">

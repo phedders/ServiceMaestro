@@ -13,11 +13,13 @@ export function Transport({
   onCommand,
   compact = false,
   notify = () => undefined,
+  showObsControls = true,
 }: {
   live: LiveState;
   onCommand: (payload: Record<string, unknown>) => void;
   compact?: boolean;
   notify?: (text: string, kind?: "info" | "error") => void;
+  showObsControls?: boolean;
 }) {
   const active = live.status !== "idle";
   const autoplay = live.autoplay;
@@ -148,7 +150,9 @@ export function Transport({
           </div>
         </div>
       </div>
-      <ObsTransportControls notify={notify} disabled={!active} />
+      {showObsControls && (
+        <ObsTransportControls notify={notify} disabled={!active} />
+      )}
       <div className="transport-row">
         <div className="stepper">
           <span>Transpose</span>

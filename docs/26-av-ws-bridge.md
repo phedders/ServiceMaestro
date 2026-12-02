@@ -484,7 +484,9 @@ queue or send the configured OBS Page Next/Previous keys (default Right/Left) th
 Browser HID source.
 
 The AV Bridge adapter supports Off, Local and Shared modes. Connections, devices, X32 slider
-configuration and mappings follow shared settings; bridge tokens stay local.
+configuration and mappings follow shared settings; bridge tokens stay local. Use **Show in** in
+the AV Bridge settings to place its controls on **Live**, **Automate**, or its own **AV Bridge**
+page.
 
 ### X32 adapter and dynamic sliders
 

@@ -8730,6 +8730,45 @@ body.resizing-live-queue {
   padding-bottom: 16px;
 }
 
+.placement-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.placement-picker-label {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  margin-right: 2px;
+}
+
+.placement-picker .button {
+  padding: 5px 10px;
+  font-size: 0.74rem;
+}
+
+.automate-page,
+.integration-page {
+  display: grid;
+  gap: 16px;
+}
+
+.automate-section {
+  display: grid;
+  gap: 8px;
+}
+
+.automate-section-heading {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .mqtt-controls {
   display: flex;
   flex-wrap: wrap;

@@ -90,6 +90,7 @@ export function localSharedAdapterSettings(): SharedAdapterSettings {
   const avBridgeSettings = {
     connections: avBridge.connections.map(({ hasToken: _hasToken, ...connection }) => connection),
     devices: avBridge.devices,
+    placements: avBridge.placements,
   };
   const x32 = getX32Settings();
   const { hasToken: _x32HasToken, ...x32Settings } = x32;

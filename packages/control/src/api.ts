@@ -6,6 +6,7 @@ import type {
 } from "@simplewebauthn/browser";
 import type {
   ActivityPage,
+  AdapterPlacements,
   AppSettings,
   ArchivesData,
   BackgroundAsset,
@@ -484,7 +485,9 @@ export const api = {
       body: JSON.stringify(settings),
     }),
   integrationSettings: () =>
-    request<{ settings: IntegrationSettings }>("/api/integrations/settings"),
+    request<{ settings: IntegrationSettings; placements: AdapterPlacements }>(
+      "/api/integrations/settings",
+    ),
   saveIntegrationSettings: (settings: IntegrationSettings) =>
     request<{ settings: IntegrationSettings }>("/api/integrations/settings", {
       method: "PUT",

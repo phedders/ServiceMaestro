@@ -135,6 +135,12 @@ export interface SystemInfo {
 
 export const LAYOUT_PAGE_IDS = [
   "live",
+  "automate",
+  "mqtt-controls",
+  "obs-controls",
+  "x32-controls",
+  "avbridge-controls",
+  "midi-controls",
   "setlists",
   "songs",
   "images",
@@ -1416,6 +1422,22 @@ export interface IntegrationSettings {
   midi: AdapterMode;
 }
 
+export const INTEGRATION_PLACEMENTS = ["live", "automate", "self"] as const;
+export type IntegrationPlacement = (typeof INTEGRATION_PLACEMENTS)[number];
+export const DEFAULT_INTEGRATION_PLACEMENTS: IntegrationPlacement[] = ["live", "self"];
+
+export const INTEGRATION_IDS = ["mqtt", "obs", "x32", "avBridge", "midi"] as const;
+export type IntegrationId = (typeof INTEGRATION_IDS)[number];
+export type AdapterPlacements = Record<IntegrationId, IntegrationPlacement[]>;
+
+export const DEFAULT_ADAPTER_PLACEMENTS: AdapterPlacements = {
+  mqtt: [...DEFAULT_INTEGRATION_PLACEMENTS],
+  obs: [...DEFAULT_INTEGRATION_PLACEMENTS],
+  x32: [...DEFAULT_INTEGRATION_PLACEMENTS],
+  avBridge: [...DEFAULT_INTEGRATION_PLACEMENTS],
+  midi: [...DEFAULT_INTEGRATION_PLACEMENTS],
+};
+
 export type MqttProtocol = "" | "mqtt" | "mqtts" | "ws" | "wss";
 export type MqttHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -1469,6 +1491,7 @@ export interface MqttSettings {
   publishInformation: boolean;
   publishEvents: boolean;
   controls: MqttControl[];
+  placements: IntegrationPlacement[];
 }
 
 export interface MqttSettingsInput extends Omit<MqttSettings, "hasPassword"> {
@@ -1541,6 +1564,7 @@ export interface ObsSettings {
   sourceNameOverride: boolean;
   sourceName: string;
   commands: ObsControl[];
+  placements: IntegrationPlacement[];
 }
 
 export interface ObsSettingsInput extends Omit<ObsSettings, "hasPassword"> {
@@ -1620,11 +1644,13 @@ export interface AvBridgeDevice {
 export interface AvBridgeSettings {
   connections: AvBridgeConnection[];
   devices: AvBridgeDevice[];
+  placements: IntegrationPlacement[];
 }
 
 export interface AvBridgeSettingsInput {
   connections: AvBridgeConnectionInput[];
   devices: AvBridgeDevice[];
+  placements: IntegrationPlacement[];
 }
 
 export interface AvBridgeSharedConnection {
@@ -1635,6 +1661,7 @@ export interface AvBridgeSharedConnection {
 export interface AvBridgeSharedSettings {
   connections: AvBridgeSharedConnection[];
   devices: AvBridgeDevice[];
+  placements: IntegrationPlacement[];
 }
 
 export interface AvBridgeDeviceStatus {
@@ -1745,6 +1772,7 @@ export interface X32State {
 export interface X32Settings {
   url: string;
   hasToken: boolean;
+  placements: IntegrationPlacement[];
 }
 
 export interface X32SettingsInput extends Omit<X32Settings, "hasToken"> {
@@ -1848,6 +1876,7 @@ export interface MidiSettings {
   deviceId: string;
   mappings: MidiMapping[];
   hasToken: boolean;
+  placements: IntegrationPlacement[];
 }
 
 export interface MidiSettingsInput extends Omit<MidiSettings, "hasToken"> {
@@ -3833,6 +3862,7 @@ export const mqttSettingsInputSchema = z.object({
   publishInformation: z.boolean().default(true),
   publishEvents: z.boolean().default(true),
   controls: z.array(mqttControlSchema).max(100).default([]),
+  placements: z.array(z.enum(INTEGRATION_PLACEMENTS)).max(3).default([...DEFAULT_INTEGRATION_PLACEMENTS]),
 });
 
 export const mqttControlPublishSchema = z.object({
@@ -3945,6 +3975,7 @@ export const avBridgeDeviceSchema = z.object({
 export const avBridgeSettingsInputSchema = z.object({
   connections: z.array(avBridgeConnectionSchema).max(20).default([]),
   devices: z.array(avBridgeDeviceSchema).max(100).default([]),
+  placements: z.array(z.enum(INTEGRATION_PLACEMENTS)).max(3).default([...DEFAULT_INTEGRATION_PLACEMENTS]),
 });
 
 export const avBridgeDiscoverSchema = z.object({
@@ -3958,6 +3989,7 @@ export const avBridgeSharedSettingsSchema = z.object({
     .array(avBridgeConnectionSchema.omit({ token: true, clearToken: true }))
     .max(20)
     .default([]),
+  placements: z.array(z.enum(INTEGRATION_PLACEMENTS)).max(3).default([...DEFAULT_INTEGRATION_PLACEMENTS]),
   devices: z.array(avBridgeDeviceSchema).max(100).default([]),
 });
 
@@ -4059,6 +4091,7 @@ export const x32SettingsInputSchema = z.object({
   url: z.string().trim().max(500).default(""),
   token: z.string().max(500).optional(),
   clearToken: z.boolean().optional(),
+  placements: z.array(z.enum(INTEGRATION_PLACEMENTS)).max(3).default([...DEFAULT_INTEGRATION_PLACEMENTS]),
 });
 
 export const x32CommandSchema = z
@@ -4107,6 +4140,7 @@ export const obsSettingsInputSchema = z.object({
   sourceNameOverride: z.boolean().default(false),
   sourceName: z.string().trim().max(200).default("current"),
   commands: z.array(obsControlSchema).max(100).default([]),
+  placements: z.array(z.enum(INTEGRATION_PLACEMENTS)).max(3).default([...DEFAULT_INTEGRATION_PLACEMENTS]),
 });
 
 export const midiSettingsInputSchema = z.object({
@@ -4115,6 +4149,7 @@ export const midiSettingsInputSchema = z.object({
   token: z.string().max(500).optional(),
   clearToken: z.boolean().optional(),
   mappings: z.array(midiMappingSchema).max(200).default([]),
+  placements: z.array(z.enum(INTEGRATION_PLACEMENTS)).max(3).default([...DEFAULT_INTEGRATION_PLACEMENTS]),
 });
 
 export const sharedAdapterSettingsSchema = z.object({

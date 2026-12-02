@@ -8,6 +8,7 @@ import type {
 } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
+import { IntegrationPlacementPicker } from "../components/IntegrationPlacementPicker";
 import { SaveButton } from "../components/SaveButton";
 import { changeList } from "../form-changes";
 import { compactDateTime } from "../service-date";
@@ -56,7 +57,7 @@ export default function MqttPage({
 }: {
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
-  const { modes } = useAdapters();
+  const { modes, refresh } = useAdapters();
   const [settings, setSettings] = useState<MqttSettings | null>(null);
   const [savedSettings, setSavedSettings] = useState<MqttSettings | null>(null);
   const [status, setStatus] = useState<MqttStatus | null>(null);
@@ -159,6 +160,7 @@ export default function MqttPage({
       setPassword("");
       setClearPassword(false);
       notify("MQTT settings saved");
+      void refresh();
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not save MQTT settings", "error");
     } finally {
@@ -226,6 +228,11 @@ export default function MqttPage({
           label: "Outgoing controls",
           before: savedSettings.controls,
           after: settings.controls,
+        },
+        {
+          label: "Show in",
+          before: savedSettings.placements,
+          after: settings.placements,
         },
         {
           label: "Broker password",
@@ -563,6 +570,10 @@ export default function MqttPage({
             Add control
           </button>
         </div>
+        <IntegrationPlacementPicker
+          value={settings.placements}
+          onChange={(placements) => update({ placements })}
+        />
         <div className="mqtt-outgoing-list">
           {settings.controls.map((control) => (
             <div

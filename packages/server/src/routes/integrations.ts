@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { integrationSettingsSchema } from "@sm/shared";
 import { requireAuth, requireRole } from "../auth.js";
 import { getIntegrationSettings, saveIntegrationSettings } from "../integrations.js";
+import { getAdapterPlacements } from "../integration-placements.js";
 import { saveSharedSettingsToGit } from "../git-store.js";
 import { live } from "../live.js";
 import { reloadMqttBridge } from "../mqtt-bridge.js";
@@ -19,6 +20,7 @@ import { readSharedSettings } from "../shared-settings.js";
 export async function integrationRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/integrations/settings", { preHandler: requireAuth }, async () => ({
     settings: getIntegrationSettings(),
+    placements: getAdapterPlacements(),
   }));
 
   app.put(

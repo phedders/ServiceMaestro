@@ -9,8 +9,12 @@ import {
 } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
+  DEFAULT_ADAPTER_PLACEMENTS,
   DEFAULT_LAYOUT_CONFIG,
+  INTEGRATION_IDS,
   MODULE_PERMISSIONS,
+  type AdapterPlacements,
+  type IntegrationId,
   type BrandingSettings,
   type DisplayViewLink,
   type IntegrationSettings,
@@ -30,6 +34,8 @@ import { PageLayoutController } from "./components/PageLayoutController";
 import { AccountPanel } from "./components/AccountPanel";
 import Login from "./components/Login";
 import LivePage from "./pages/LivePage";
+import AutomatePage from "./pages/AutomatePage";
+import IntegrationPage from "./pages/IntegrationPage";
 import SetlistsPage from "./pages/SetlistsPage";
 import SongsPage from "./pages/SongsPage";
 import BiblePage from "./pages/BiblePage";
@@ -61,6 +67,12 @@ import {
 
 type Page =
   | "live"
+  | "automate"
+  | "mqtt-controls"
+  | "obs-controls"
+  | "x32-controls"
+  | "avbridge-controls"
+  | "midi-controls"
   | "setlists"
   | "songs"
   | "images"
@@ -90,6 +102,12 @@ interface Toast {
 
 const PAGE_MODULE: Partial<Record<Page, PermissionModule>> = {
   live: "live",
+  automate: "live",
+  "mqtt-controls": "live",
+  "obs-controls": "live",
+  "x32-controls": "live",
+  "avbridge-controls": "live",
+  "midi-controls": "live",
   setlists: "setlists",
   songs: "songs",
   images: "images",
@@ -117,6 +135,42 @@ const NAV_ITEMS: Array<{
     label: "Live control",
     icon: "▶",
     title: "Open live control, transport and display settings",
+  },
+  {
+    id: "automate",
+    label: "Automate",
+    icon: "⚡",
+    title: "Open automation controls for connected systems",
+  },
+  {
+    id: "mqtt-controls",
+    label: "MQTT",
+    icon: "⇄",
+    title: "Open MQTT controls",
+  },
+  {
+    id: "obs-controls",
+    label: "OBS",
+    icon: "◉",
+    title: "Open OBS controls",
+  },
+  {
+    id: "x32-controls",
+    label: "X32",
+    icon: "▤",
+    title: "Open X32 audio controls",
+  },
+  {
+    id: "avbridge-controls",
+    label: "AV Bridge",
+    icon: "⇋",
+    title: "Open AV-WS-Bridge controls",
+  },
+  {
+    id: "midi-controls",
+    label: "MIDI controller",
+    icon: "⌨",
+    title: "Open MIDI controller status and recent events",
   },
   {
     id: "setlists",
@@ -193,6 +247,9 @@ export default function App() {
     x32: "off",
     midi: "off",
   });
+  const [adapterPlacements, setAdapterPlacements] = useState<AdapterPlacements>(
+    DEFAULT_ADAPTER_PLACEMENTS,
+  );
   const [churchSuiteConfigured, setChurchSuiteConfigured] = useState<boolean | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState<{
@@ -322,6 +379,7 @@ export default function App() {
     try {
       const result = await api.integrationSettings();
       setAdapters(result.settings);
+      setAdapterPlacements(result.placements);
     } catch {
       setAdapters({
         songSelect: "off",
@@ -332,6 +390,7 @@ export default function App() {
         x32: "off",
         midi: "off",
       });
+      setAdapterPlacements(DEFAULT_ADAPTER_PLACEMENTS);
     }
   }
 
@@ -396,9 +455,10 @@ export default function App() {
       x32Enabled: adapters.x32 !== "off",
       midiEnabled: adapters.midi !== "off",
       modes: adapters,
+      placements: adapterPlacements,
       refresh: refreshAdapters,
     }),
-    [adapters],
+    [adapters, adapterPlacements],
   );
   const churchSuiteAvailable =
     adapterContext.churchSuiteEnabled &&
@@ -713,6 +773,7 @@ export default function App() {
       x32: "off",
       midi: "off",
     });
+    setAdapterPlacements(DEFAULT_ADAPTER_PLACEMENTS);
   };
 
   function toggleMenu() {
@@ -764,6 +825,18 @@ export default function App() {
     switch (page) {
       case "live":
         return "Live control";
+      case "automate":
+        return "Automate";
+      case "mqtt-controls":
+        return "MQTT";
+      case "obs-controls":
+        return "OBS";
+      case "x32-controls":
+        return "X32";
+      case "avbridge-controls":
+        return "AV Bridge";
+      case "midi-controls":
+        return "MIDI controller";
       case "setlists":
         return "Set lists";
       case "songs":
@@ -826,8 +899,27 @@ export default function App() {
     user?.readPermissions.setlists === true ||
     user?.readPermissions.tarp === true;
 
+  const integrationEnabled: Record<IntegrationId, boolean> = {
+    mqtt: adapters.mqtt !== "off",
+    obs: adapters.obs !== "off",
+    x32: adapters.x32 !== "off",
+    avBridge: adapters.avBridge !== "off",
+    midi: adapters.midi !== "off",
+  };
+  const showIn = (id: IntegrationId, placement: "live" | "automate" | "self") =>
+    integrationEnabled[id] && adapterPlacements[id].includes(placement);
+  const automateVisible =
+    canReadModule("live") &&
+    INTEGRATION_IDS.some((id) => showIn(id, "automate"));
+
   const navVisibility: Record<LayoutPageId, boolean> = {
     live: canReadModule("live"),
+    automate: automateVisible,
+    "mqtt-controls": canReadModule("live") && showIn("mqtt", "self"),
+    "obs-controls": canReadModule("live") && showIn("obs", "self"),
+    "x32-controls": canReadModule("live") && showIn("x32", "self"),
+    "avbridge-controls": canReadModule("live") && showIn("avBridge", "self"),
+    "midi-controls": canReadModule("live") && showIn("midi", "self"),
     setlists: canReadModule("setlists"),
     songs: canReadModule("songs"),
     images: canReadModule("images"),
@@ -899,6 +991,12 @@ export default function App() {
 
   const readablePageOrder: Page[] = [
     "live",
+    "automate",
+    "mqtt-controls",
+    "obs-controls",
+    "x32-controls",
+    "avbridge-controls",
+    "midi-controls",
     "setlists",
     "songs",
     "images",
@@ -919,6 +1017,16 @@ export default function App() {
     if (candidate === "help" || candidate === "account") return true;
     if (candidate === "archives") return canUseArchives;
     if (candidate === "churchsuite") return churchSuiteAvailable;
+    if (
+      candidate === "automate" ||
+      candidate === "mqtt-controls" ||
+      candidate === "obs-controls" ||
+      candidate === "x32-controls" ||
+      candidate === "avbridge-controls" ||
+      candidate === "midi-controls"
+    ) {
+      return navVisibility[candidate];
+    }
     return canReadModule(PAGE_MODULE[candidate]);
   }
 
@@ -927,7 +1035,7 @@ export default function App() {
     if (canOpenPage(page)) return;
     const fallback = readablePageOrder.find(canOpenPage) ?? "help";
     setPage(fallback);
-  }, [user, page, canUseArchives]);
+  }, [user, page, canUseArchives, adapterPlacements, adapters, churchSuiteAvailable]);
   const menuPageActive = (
     [
       "backgrounds",
@@ -1133,7 +1241,7 @@ export default function App() {
             }}
             title="Configure MQTT broker, commands and outgoing controls"
           >
-            <span>MQTT</span>
+            <span>MQTT settings</span>
             <span className="nav-dropdown-external" aria-hidden="true">
               ⇄
             </span>
@@ -1150,7 +1258,7 @@ export default function App() {
             }}
             title="Discover MIDI controller events and map them to API endpoints"
           >
-            <span>MIDI controller</span>
+            <span>MIDI settings</span>
             <span className="nav-dropdown-external" aria-hidden="true">
               ⌨
             </span>
@@ -1167,6 +1275,42 @@ export default function App() {
         icon: "▶",
         label: "Live control",
         title: "Open live control, transport and display settings",
+      },
+      {
+        page: "automate",
+        icon: "⚡",
+        label: "Automate",
+        title: "Open automation controls for connected systems",
+      },
+      {
+        page: "mqtt-controls",
+        icon: "⇄",
+        label: "MQTT",
+        title: "Open MQTT controls",
+      },
+      {
+        page: "obs-controls",
+        icon: "◉",
+        label: "OBS",
+        title: "Open OBS controls",
+      },
+      {
+        page: "x32-controls",
+        icon: "▤",
+        label: "X32",
+        title: "Open X32 audio controls",
+      },
+      {
+        page: "avbridge-controls",
+        icon: "⇋",
+        label: "AV Bridge",
+        title: "Open AV-WS-Bridge controls",
+      },
+      {
+        page: "midi-controls",
+        icon: "⌨",
+        label: "MIDI controller",
+        title: "Open MIDI controller status and recent events",
       },
       {
         page: "setlists",
@@ -1741,6 +1885,22 @@ export default function App() {
               }}
               notify={notify}
             />
+          )}
+          {page === "automate" && <AutomatePage notify={notify} />}
+          {page === "mqtt-controls" && (
+            <IntegrationPage integration="mqtt" notify={notify} />
+          )}
+          {page === "obs-controls" && (
+            <IntegrationPage integration="obs" notify={notify} />
+          )}
+          {page === "x32-controls" && (
+            <IntegrationPage integration="x32" notify={notify} />
+          )}
+          {page === "avbridge-controls" && (
+            <IntegrationPage integration="avBridge" notify={notify} />
+          )}
+          {page === "midi-controls" && (
+            <IntegrationPage integration="midi" notify={notify} />
           )}
           {page === "setlists" && (
             <SetlistsPage

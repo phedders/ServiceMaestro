@@ -17,6 +17,7 @@ import {
 } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
+import { IntegrationPlacementPicker } from "../components/IntegrationPlacementPicker";
 import { MidiMatchField } from "../components/MidiMatchField";
 import { SaveButton } from "../components/SaveButton";
 import { changeList } from "../form-changes";
@@ -37,6 +38,7 @@ function toInput(settings: AvBridgeSettings): AvBridgeSettingsInput {
       clearToken: false,
     })),
     devices: settings.devices,
+    placements: settings.placements,
   };
 }
 
@@ -382,7 +384,7 @@ export function AvBridgeSettingsPanel({
 }: {
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
-  const { modes } = useAdapters();
+  const { modes, refresh } = useAdapters();
   const [settings, setSettings] = useState<AvBridgeSettingsInput | null>(null);
   const [savedSettings, setSavedSettings] = useState<AvBridgeSettings | null>(null);
   const [status, setStatus] = useState<AvBridgeStatus | null>(null);
@@ -591,6 +593,7 @@ export function AvBridgeSettingsPanel({
       setSavedSettings(result.settings);
       setStatus(result.status);
       notify("AV Bridge settings saved");
+      void refresh();
     } catch (error) {
       notify(
         error instanceof ApiError ? error.message : "Could not save AV Bridge settings",
@@ -632,6 +635,11 @@ export function AvBridgeSettingsPanel({
         },
         { label: "Bridge devices", before: savedSettings.devices, after: settings.devices },
         {
+          label: "Show in",
+          before: savedSettings.placements,
+          after: settings.placements,
+        },
+        {
           label: "Bridge tokens",
           changed: settings.connections.some(
             (connection) => Boolean(connection.token || connection.clearToken),
@@ -662,6 +670,13 @@ export function AvBridgeSettingsPanel({
           ? "Connection URLs, devices and mappings follow shared settings; bridge tokens stay local."
           : "This server uses its own connections, devices, mappings and tokens."}
       </p>
+
+      <IntegrationPlacementPicker
+        value={settings.placements}
+        onChange={(placements) =>
+          setSettings((current) => (current ? { ...current, placements } : current))
+        }
+      />
 
       <div className="button-row">
         <button type="button" className="button ghost" onClick={addConnection}>

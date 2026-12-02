@@ -4,6 +4,12 @@ import { api, ApiError } from "../api";
 
 export const LAYOUT_PAGE_LABELS: Record<LayoutPageId, string> = {
   live: "Live control",
+  automate: "Automate",
+  "mqtt-controls": "MQTT",
+  "obs-controls": "OBS",
+  "x32-controls": "X32",
+  "avbridge-controls": "AV Bridge",
+  "midi-controls": "MIDI controller",
   setlists: "Set lists",
   songs: "Songs",
   images: "Images",
