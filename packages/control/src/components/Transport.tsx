@@ -61,7 +61,7 @@ export function Transport({
           onClick={() => onCommand({ type: "page", delta: -1 })}
           title="Go back one page, or to the previous item when continue-at-boundary is enabled"
         >
-          ← Previous
+          ← Prev
         </button>
         <button
           className="button primary"

@@ -1494,6 +1494,8 @@ body.resizing-live-queue {
   flex: 1;
   padding: 7px 10px;
   font-size: 0.79rem;
+  min-height: 34px;
+  white-space: nowrap;
 }
 
 .transport-segment {
