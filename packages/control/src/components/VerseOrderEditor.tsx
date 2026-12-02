@@ -153,6 +153,8 @@ export function VerseOrderEditor({
     event.dataTransfer.setData("text/plain", payload.name);
   }
 
+  const hasSavedOptions = Boolean((savedOrders && savedOrders.length > 0) || onUseDefault);
+
   return (
     <div
       className={`verse-order-editor ${compact ? "compact" : ""} ${className}`.trim()}
@@ -266,9 +268,12 @@ export function VerseOrderEditor({
         )}
       </div>
 
-      {((savedOrders && savedOrders.length > 0) || onUseDefault) && (
+      {hasSavedOptions && (
         <div className="verse-order-saved">
-          <span className="field-label">Verse order options</span>
+          <div className="verse-order-options-heading">
+            <span className="field-label">Verse order options</span>
+            {hint && <span className="hint verse-order-hint">{hint}</span>}
+          </div>
           <div className="verse-order-saved-list">
             {onUseDefault && (
               <button
@@ -324,7 +329,7 @@ export function VerseOrderEditor({
           </p>
         </details>
       )}
-      {hint && <p className="hint verse-order-hint">{hint}</p>}
+      {hint && !hasSavedOptions && <p className="hint verse-order-hint">{hint}</p>}
     </div>
   );
 }

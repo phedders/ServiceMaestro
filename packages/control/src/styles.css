@@ -5920,6 +5920,17 @@ body.resizing-live-queue {
   gap: 5px;
 }
 
+.verse-order-options-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.verse-order-options-heading .verse-order-hint {
+  margin: 0;
+}
+
 .verse-order-saved-list {
   display: flex;
   flex-wrap: wrap;
