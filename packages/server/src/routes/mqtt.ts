@@ -103,6 +103,7 @@ export async function mqttRoutes(app: FastifyInstance): Promise<void> {
           ...(await publishMqttControl(
             (request.params as { id: string }).id,
             parsed.data.optionIndex,
+            parsed.data.value,
           )),
         };
       } catch (error) {

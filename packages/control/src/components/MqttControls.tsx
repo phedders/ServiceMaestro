@@ -1,7 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { MqttPublicControl } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
+
+function feedbackStyle(control: MqttPublicControl): CSSProperties | undefined {
+  const colour = control.feedback?.active ? control.feedback.colour : null;
+  if (!colour) return undefined;
+  return {
+    borderColor: colour,
+    color: colour,
+    backgroundColor: `${colour}22`,
+    boxShadow: `0 0 0 1px ${colour} inset`,
+  };
+}
 
 export function MqttControls({
   placement,
@@ -15,6 +26,8 @@ export function MqttControls({
   const { mqttEnabled } = useAdapters();
   const [controls, setControls] = useState<MqttPublicControl[]>([]);
   const [selections, setSelections] = useState<Record<string, number>>({});
+  const [sliderValues, setSliderValues] = useState<Record<string, number>>({});
+  const [sliderTouched, setSliderTouched] = useState<Record<string, boolean>>({});
   const [publishing, setPublishing] = useState<string | null>(null);
 
   useEffect(() => {
@@ -22,22 +35,60 @@ export function MqttControls({
       setControls([]);
       return;
     }
-    api
-      .mqttControls()
-      .then((result) => setControls(result.controls))
-      .catch(() => setControls([]));
+    let active = true;
+    const refresh = () => {
+      api
+        .mqttControls()
+        .then((result) => {
+          if (active) setControls(result.controls);
+        })
+        .catch(() => undefined);
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 2500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [mqttEnabled]);
+
+  useEffect(() => {
+    setSliderValues((current) => {
+      const next = { ...current };
+      for (const control of controls) {
+        if (control.type !== "slider" || sliderTouched[control.id]) continue;
+        const feedback = Number(control.feedback?.value);
+        if (Number.isFinite(feedback)) {
+          next[control.id] = Math.max(
+            control.min,
+            Math.min(control.max, Math.round(feedback)),
+          );
+        } else if (next[control.id] == null) {
+          next[control.id] = control.min;
+        }
+      }
+      return next;
+    });
+  }, [controls, sliderTouched]);
 
   if (!mqttEnabled) return null;
   const visible = controls.filter((control) => control.placement === placement);
   if (!visible.length) return null;
 
-  async function publish(control: MqttPublicControl) {
+  async function publish(control: MqttPublicControl, sliderValue?: number) {
     setPublishing(control.id);
     try {
       const optionIndex = control.type === "select" ? selections[control.id] ?? 0 : undefined;
-      await api.publishMqttControl(control.id, optionIndex);
-      notify(`Sent ${control.label}`);
+      const value =
+        control.type === "slider"
+          ? sliderValue ?? sliderValues[control.id] ?? control.min
+          : undefined;
+      await api.publishMqttControl(control.id, optionIndex, value);
+      notify(
+        control.type === "slider"
+          ? `Sent ${control.label} (${value})`
+          : `Sent ${control.label}`,
+      );
       onPublished?.();
     } catch (error) {
       notify(
@@ -51,10 +102,64 @@ export function MqttControls({
 
   const body = (
     <div className={`mqtt-controls ${placement}`}>
-      {visible.map((control) => (
-        <div className="mqtt-control" key={control.id}>
-          {control.type === "select" ? (
-            <>
+      {visible.map((control) => {
+        const style = feedbackStyle(control);
+        if (control.type === "slider") {
+          const value = sliderValues[control.id] ?? control.min;
+          return (
+            <div className="mqtt-control mqtt-slider" key={control.id}>
+              <span className="mqtt-slider-label" style={style}>
+                {control.label}
+              </span>
+              <input
+                type="range"
+                min={control.min}
+                max={control.max}
+                value={value}
+                aria-label={control.label}
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  setSliderTouched((current) => ({ ...current, [control.id]: true }));
+                  setSliderValues((current) => ({ ...current, [control.id]: next }));
+                }}
+                onPointerUp={(event) =>
+                  void publish(control, Number(event.currentTarget.value))
+                }
+                onKeyUp={(event) => {
+                  if (
+                    [
+                      "ArrowLeft",
+                      "ArrowRight",
+                      "ArrowUp",
+                      "ArrowDown",
+                      "Home",
+                      "End",
+                      "PageUp",
+                      "PageDown",
+                    ].includes(event.key)
+                  ) {
+                    void publish(control, Number(event.currentTarget.value));
+                  }
+                }}
+              />
+              <span className="mqtt-slider-value" style={style}>
+                {value}
+              </span>
+              <button
+                type="button"
+                className="button ghost small"
+                onClick={() => void publish(control, value)}
+                disabled={publishing === control.id}
+                title={`Send ${control.label} to MQTT`}
+              >
+                {publishing === control.id ? "Sending…" : "Send"}
+              </button>
+            </div>
+          );
+        }
+        if (control.type === "select") {
+          return (
+            <div className="mqtt-control" key={control.id}>
               <select
                 value={String(selections[control.id] ?? 0)}
                 onChange={(event) =>
@@ -74,26 +179,31 @@ export function MqttControls({
               <button
                 type="button"
                 className="button ghost small"
+                style={style}
                 onClick={() => void publish(control)}
                 disabled={publishing === control.id}
                 title={`Send ${control.label} to MQTT`}
               >
                 {publishing === control.id ? "Sending…" : control.label}
               </button>
-            </>
-          ) : (
+            </div>
+          );
+        }
+        return (
+          <div className="mqtt-control" key={control.id}>
             <button
               type="button"
               className="button ghost small"
+              style={style}
               onClick={() => void publish(control)}
               disabled={publishing === control.id}
               title={`Send ${control.label} to MQTT`}
             >
               {publishing === control.id ? "Sending…" : control.label}
             </button>
-          )}
-        </div>
-      ))}
+          </div>
+        );
+      })}
     </div>
   );
 

@@ -28,7 +28,10 @@ test("stores MQTT credentials encrypted and exposes only public controls", () =>
     const {
       isAllowedMqttApiPath,
       listMqttControls,
+      mqttControlPayload,
       mqttControlTopic,
+      mqttFeedbackIsActive,
+      mqttFeedbackTopic,
     } = await import(process.env.SM_MODULE_BASE + "mqtt-bridge.js");
 
     const initialIntegrations = getIntegrationSettings();
@@ -70,9 +73,31 @@ test("stores MQTT credentials encrypted and exposes only public controls", () =>
           { label: "Sermon", payload: "scene-2" },
         ],
         placement: "live",
+        feedbackTopic: "lights/state",
+        feedbackOnValue: "on,active",
+        feedbackColour: "#22c55e",
+        min: 0,
+        max: 100,
+      }, {
+        id: "volume",
+        enabled: true,
+        label: "Volume",
+        path: "volume",
+        usePrefix: true,
+        type: "slider",
+        payload: '{"level":{{value}}}',
+        options: [],
+        placement: "live",
+        feedbackTopic: "volume/state",
+        feedbackOnValue: "on",
+        feedbackColour: "#f59e0b",
+        min: 0,
+        max: 127,
       }],
     });
     const runtime = getMqttRuntimeSettings();
+    const lights = saved.controls.find((control) => control.id === "lights");
+    const volume = saved.controls.find((control) => control.id === "volume");
     const passwordRow = db
       .prepare("SELECT value FROM app_settings WHERE key = 'mqtt_password'")
       .get();
@@ -99,6 +124,13 @@ test("stores MQTT credentials encrypted and exposes only public controls", () =>
       prefixedTopic: mqttControlTopic("sm/out", "lights/scene", true),
       absoluteTopic: mqttControlTopic("sm/out", "/lighting/scene", false),
       controlUsePrefix: saved.controls[0]?.usePrefix,
+      volumeRange: volume ? [volume.min, volume.max] : null,
+      feedbackTopic: lights ? mqttFeedbackTopic(saved.outgoingPrefix, lights) : null,
+      feedbackActive: lights ? mqttFeedbackIsActive(lights, "ACTIVE") : null,
+      feedbackInactive: lights ? mqttFeedbackIsActive(lights, "off") : null,
+      selectPayload: lights ? mqttControlPayload(lights, 1) : null,
+      sliderPayload: volume ? mqttControlPayload(volume, undefined, 64) : null,
+      clampedSliderPayload: volume ? mqttControlPayload(volume, undefined, 200) : null,
     }));
   `;
 
@@ -138,6 +170,19 @@ test("stores MQTT credentials encrypted and exposes only public controls", () =>
       type: "select",
       placement: "live",
       options: [{ label: "Welcome" }, { label: "Sermon" }],
+      min: 0,
+      max: 100,
+      feedback: null,
+    },
+    {
+      id: "volume",
+      label: "Volume",
+      type: "slider",
+      placement: "live",
+      options: [],
+      min: 0,
+      max: 127,
+      feedback: null,
     },
   ]);
   assert.equal(data.clearedHasPassword, false);
@@ -149,4 +194,11 @@ test("stores MQTT credentials encrypted and exposes only public controls", () =>
   assert.equal(data.prefixedTopic, "sm/out/lights/scene");
   assert.equal(data.absoluteTopic, "/lighting/scene");
   assert.equal(data.controlUsePrefix, true);
+  assert.deepEqual(data.volumeRange, [0, 127]);
+  assert.equal(data.feedbackTopic, "sm/out/lights/state");
+  assert.equal(data.feedbackActive, true);
+  assert.equal(data.feedbackInactive, false);
+  assert.equal(data.selectPayload, "scene-2");
+  assert.equal(data.sliderPayload, '{"level":64}');
+  assert.equal(data.clampedSliderPayload, '{"level":127}');
 });

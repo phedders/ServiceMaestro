@@ -8558,6 +8558,145 @@ body.resizing-live-queue {
   padding: 5px 8px;
 }
 
+.mqtt-outgoing-list {
+  display: grid;
+  gap: 8px;
+}
+
+.mqtt-outgoing-card {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.mqtt-outgoing-card.dragging {
+  opacity: 0.55;
+}
+
+.mqtt-outgoing-card.drag-over {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.mqtt-outgoing-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.mqtt-outgoing-row > input,
+.mqtt-outgoing-row > select,
+.mqtt-outgoing-row > textarea {
+  width: auto;
+}
+
+.mqtt-drag-handle {
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: grab;
+  padding: 3px 6px;
+  font-size: 14px;
+  line-height: 1;
+  user-select: none;
+}
+
+.mqtt-drag-handle:active {
+  cursor: grabbing;
+}
+
+.mqtt-control-enabled {
+  flex: 0 0 auto;
+  gap: 4px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.mqtt-control-label {
+  flex: 1 1 140px;
+  min-width: 100px;
+}
+
+.mqtt-control-path {
+  flex: 1 1 180px;
+  min-width: 130px;
+}
+
+.mqtt-prefix-button {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  font-size: 0.72rem;
+}
+
+.mqtt-control-type {
+  flex: 0 0 92px;
+}
+
+.mqtt-control-placement {
+  flex: 0 0 82px;
+}
+
+.mqtt-control-remove {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+}
+
+.mqtt-control-payload {
+  flex: 1 1 240px;
+  min-width: 160px;
+  height: 32px;
+  min-height: 32px;
+  padding: 6px 8px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.mqtt-control-feedback-topic {
+  flex: 1 1 180px;
+  min-width: 140px;
+}
+
+.mqtt-control-feedback-value {
+  flex: 0 1 120px;
+  min-width: 90px;
+}
+
+.mqtt-control-colour {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 32px;
+  padding: 2px;
+}
+
+.mqtt-mini-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.mqtt-mini-field input {
+  width: 70px;
+  min-width: 60px;
+  padding: 5px 6px;
+}
+
+.mqtt-outgoing-card .mqtt-options {
+  margin-top: 2px;
+  padding-top: 6px;
+}
+
 .mqtt-control-grid .span-2 {
   grid-column: span 2;
 }
@@ -8602,6 +8741,39 @@ body.resizing-live-queue {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.mqtt-slider {
+  gap: 6px;
+}
+
+.mqtt-slider-label {
+  color: var(--muted);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.mqtt-slider input[type="range"] {
+  width: 130px;
+  padding: 0;
+}
+
+.mqtt-slider-value {
+  min-width: 3ch;
+  text-align: right;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mqtt-controls.menu .mqtt-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+}
+
+.mqtt-controls.menu .mqtt-slider input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
 }
 
 .mqtt-controls.menu {
@@ -9016,11 +9188,6 @@ body.resizing-live-queue {
   .adapter-mode-row {
     grid-template-columns: 1fr;
   }
-}
-
-.mqtt-prefix-toggle {
-  align-self: end;
-  padding-bottom: 8px;
 }
 
 .topbar-menu {

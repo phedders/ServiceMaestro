@@ -502,12 +502,15 @@ export const api = {
     }),
   mqttControls: () =>
     request<{ controls: MqttPublicControl[] }>("/api/mqtt/controls"),
-  publishMqttControl: (id: string, optionIndex?: number) =>
+  publishMqttControl: (id: string, optionIndex?: number, value?: number) =>
     request<{ ok: true; topic: string }>(
       `/api/mqtt/controls/${encodeURIComponent(id)}/publish`,
       {
         method: "POST",
-        body: JSON.stringify(optionIndex === undefined ? {} : { optionIndex }),
+        body: JSON.stringify({
+          ...(optionIndex === undefined ? {} : { optionIndex }),
+          ...(value === undefined ? {} : { value }),
+        }),
       },
     ),
 

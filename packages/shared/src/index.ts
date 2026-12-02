@@ -1440,10 +1440,20 @@ export interface MqttControl {
   label: string;
   path: string;
   usePrefix: boolean;
-  type: "button" | "select";
+  type: "button" | "select" | "slider";
   payload: string;
   options: MqttControlOption[];
   placement: "live" | "menu";
+  /** Optional topic that reports the control state. Uses the same prefix setting. */
+  feedbackTopic: string;
+  /** Comma-separated payload value(s) that mark the control active. */
+  feedbackOnValue: string;
+  /** Active feedback colour as a six-digit hex value. */
+  feedbackColour: string;
+  /** Slider minimum. */
+  min: number;
+  /** Slider maximum. */
+  max: number;
 }
 
 export interface MqttSettings {
@@ -1478,12 +1488,22 @@ export interface MqttStatus {
   subscriptions: string[];
 }
 
+export interface MqttControlFeedback {
+  value: string;
+  at: string;
+  active: boolean;
+  colour: string | null;
+}
+
 export interface MqttPublicControl {
   id: string;
   label: string;
-  type: "button" | "select";
+  type: "button" | "select" | "slider";
   placement: "live" | "menu";
   options: Array<{ label: string }>;
+  min: number;
+  max: number;
+  feedback: MqttControlFeedback | null;
 }
 
 export interface SharedAdapterSettings {
@@ -3769,14 +3789,34 @@ export const mqttControlSchema = z
         message: "MQTT control paths cannot contain wildcards or whitespace",
       }),
     usePrefix: z.boolean().default(true),
-    type: z.enum(["button", "select"]).default("button"),
+    type: z.enum(["button", "select", "slider"]).default("button"),
     payload: z.string().max(4000).default(""),
     options: z.array(mqttControlOptionSchema).max(50).default([]),
     placement: z.enum(["live", "menu"]).default("live"),
+    feedbackTopic: z
+      .string()
+      .trim()
+      .max(300)
+      .refine((value) => !/[+#\s]/.test(value), {
+        message: "MQTT feedback topics cannot contain wildcards or whitespace",
+      })
+      .default(""),
+    feedbackOnValue: z.string().trim().max(300).default(""),
+    feedbackColour: z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{6}$/, { message: "Use a six-digit hex colour" })
+      .default("#22c55e"),
+    min: z.number().int().min(-1_000_000).max(1_000_000).default(0),
+    max: z.number().int().min(-1_000_000).max(1_000_000).default(100),
   })
   .refine((value) => value.type !== "select" || value.options.length > 0, {
     message: "Select controls need at least one option",
     path: ["options"],
+  })
+  .refine((value) => value.type !== "slider" || value.min < value.max, {
+    message: "Slider minimum must be lower than maximum",
+    path: ["max"],
   });
 
 export const mqttSettingsInputSchema = z.object({
@@ -3797,6 +3837,7 @@ export const mqttSettingsInputSchema = z.object({
 
 export const mqttControlPublishSchema = z.object({
   optionIndex: z.number().int().min(0).max(49).optional(),
+  value: z.number().int().optional(),
 });
 
 function obsKeyStanza(key: string): string {

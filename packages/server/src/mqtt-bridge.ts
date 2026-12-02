@@ -4,6 +4,7 @@ import { connect as mqttConnect, type IPublishPacket, type MqttClient } from "mq
 import type {
   ActivityEntry,
   LiveState,
+  MqttControl,
   MqttPublicControl,
   MqttSettingsInput,
   MqttStatus,
@@ -40,6 +41,7 @@ let runtime: RuntimeSettings | null = null;
 let internalToken: string | null = null;
 let stopLiveListener: (() => void) | null = null;
 let stopActivityListener: (() => void) | null = null;
+const feedbackState = new Map<string, { value: string; at: string }>();
 
 let status: MqttStatus = emptyStatus(false);
 
@@ -112,6 +114,84 @@ export function mqttControlTopic(
   usePrefix: boolean,
 ): string {
   return usePrefix ? joinTopic(outgoingPrefix, path) : path.trim();
+}
+
+export function mqttFeedbackTopic(
+  outgoingPrefix: string,
+  control: Pick<MqttControl, "feedbackTopic" | "usePrefix">,
+): string {
+  const topic = control.feedbackTopic.trim();
+  return topic ? mqttControlTopic(outgoingPrefix, topic, control.usePrefix) : "";
+}
+
+function normalizeFeedbackValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const record = parsed as Record<string, unknown>;
+      for (const key of ["value", "state", "status", "on", "active"]) {
+        const entry = record[key];
+        if (
+          typeof entry === "string" ||
+          typeof entry === "number" ||
+          typeof entry === "boolean"
+        ) {
+          return String(entry);
+        }
+      }
+    }
+    if (
+      typeof parsed === "string" ||
+      typeof parsed === "number" ||
+      typeof parsed === "boolean"
+    ) {
+      return String(parsed);
+    }
+  } catch {
+    // Plain text feedback is expected for most devices.
+  }
+  return trimmed;
+}
+
+export function mqttFeedbackIsActive(control: MqttControl, value: string): boolean {
+  const expected = control.feedbackOnValue
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  const actual = value.trim().toLowerCase();
+  if (!expected.length) {
+    return Boolean(actual) && !["0", "false", "off", "inactive", "idle"].includes(actual);
+  }
+  return expected.includes(actual);
+}
+
+function feedbackTopics(settings: MqttSettingsInput): string[] {
+  return Array.from(
+    new Set(
+      settings.controls
+        .filter((control) => control.enabled)
+        .map((control) => mqttFeedbackTopic(settings.outgoingPrefix, control))
+        .filter(Boolean),
+    ),
+  );
+}
+
+function handleFeedback(topic: string, payload: Buffer): void {
+  if (!runtime) return;
+  const value = normalizeFeedbackValue(payload.toString("utf8"));
+  const at = now();
+  let matched = false;
+  for (const control of runtime.controls) {
+    if (!control.enabled) continue;
+    if (mqttFeedbackTopic(runtime.outgoingPrefix, control) !== topic) continue;
+    feedbackState.set(control.id, { value, at });
+    matched = true;
+  }
+  if (matched) {
+    publishDebug("MQTT control feedback received", { topic, value });
+  }
 }
 
 function publish(topic: string, payload: string, retain = false): boolean {
@@ -379,24 +459,26 @@ function endClient(): void {
 }
 
 function attachClientHandlers(instance: MqttClient, settings: RuntimeSettings): void {
+  const controlFeedbackTopics = feedbackTopics(settings);
   instance.on("connect", () => {
     status.connected = true;
     status.lastError = null;
     status.lastConnectedAt = now();
     const subscription = `${settings.incomingPrefix.replace(/^\/+|\/+$/g, "")}/#`;
-    instance.subscribe(subscription, { qos: 0 }, (error) => {
+    const subscriptions = [subscription, ...controlFeedbackTopics];
+    instance.subscribe(subscriptions, { qos: 0 }, (error) => {
       if (error) {
         status.lastError = error.message;
-        publishDebug("Could not subscribe to incoming MQTT commands", {
-          subscription,
+        publishDebug("Could not subscribe to MQTT topics", {
+          subscriptions,
           error: error.message,
         });
         return;
       }
-      status.subscriptions = [subscription];
+      status.subscriptions = subscriptions;
       publishDebug("MQTT connected and subscribed", {
         brokerUrl: displayBrokerUrl(settings.brokerUrlEffective),
-        subscription,
+        subscriptions,
       });
       publishStatus();
       publishLiveState(live.getState());
@@ -404,6 +486,9 @@ function attachClientHandlers(instance: MqttClient, settings: RuntimeSettings): 
   });
   instance.on("message", (topic, payload, packet) => {
     status.lastMessageAt = now();
+    if (controlFeedbackTopics.includes(topic)) {
+      handleFeedback(topic, payload);
+    }
     void handleIncoming(topic, payload, packet);
   });
   instance.on("error", (error) => {
@@ -436,6 +521,7 @@ export function reloadMqttBridge(): MqttStatus {
   const clientId =
     settings.clientId.trim() || `service-maestro-${randomUUID().slice(0, 8)}`;
   clearRetained();
+  feedbackState.clear();
   status = {
     ...emptyStatus(enabled),
     configured: Boolean(brokerUrl),
@@ -506,6 +592,7 @@ export function startMqttBridge(app: FastifyInstance): MqttStatus {
 
 export function stopMqttBridge(): void {
   clearRetained();
+  feedbackState.clear();
   endClient();
   stopLiveListener?.();
   stopActivityListener?.();
@@ -524,18 +611,55 @@ export function listMqttControls(): MqttPublicControl[] {
   if (!isMqttEnabled()) return [];
   return getMqttSettings()
     .controls.filter((control) => control.enabled)
-    .map((control) => ({
-      id: control.id,
-      label: control.label,
-      type: control.type,
-      placement: control.placement,
-      options: control.options.map((option) => ({ label: option.label })),
-    }));
+    .map((control) => {
+      const state = feedbackState.get(control.id);
+      const active = state ? mqttFeedbackIsActive(control, state.value) : false;
+      return {
+        id: control.id,
+        label: control.label,
+        type: control.type,
+        placement: control.placement,
+        options: control.options.map((option) => ({ label: option.label })),
+        min: control.min,
+        max: control.max,
+        feedback: state
+          ? {
+              value: state.value,
+              at: state.at,
+              active,
+              colour: active ? control.feedbackColour : null,
+            }
+          : null,
+      };
+    });
+}
+
+export function mqttControlPayload(
+  control: MqttControl,
+  optionIndex?: number,
+  value?: number,
+): string {
+  if (control.type === "select") {
+    const option = control.options[optionIndex ?? 0];
+    if (!option) throw new Error("Choose a valid MQTT control option");
+    return option.payload;
+  }
+  if (control.type === "slider") {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new Error("Choose a value for the slider control");
+    }
+    const numeric = Math.max(control.min, Math.min(control.max, Math.round(value)));
+    return control.payload.trim()
+      ? control.payload.replaceAll("{{value}}", String(numeric))
+      : String(numeric);
+  }
+  return control.payload;
 }
 
 export async function publishMqttControl(
   controlId: string,
   optionIndex?: number,
+  value?: number,
 ): Promise<{ topic: string }> {
   if (!isMqttEnabled()) throw new Error("MQTT adapter is disabled");
   if (!runtime || !client || !status.connected) {
@@ -545,12 +669,7 @@ export async function publishMqttControl(
     (entry) => entry.enabled && entry.id === controlId,
   );
   if (!control) throw new Error("Unknown or disabled MQTT control");
-  let payload = control.payload;
-  if (control.type === "select") {
-    const option = control.options[optionIndex ?? 0];
-    if (!option) throw new Error("Choose a valid MQTT control option");
-    payload = option.payload;
-  }
+  const payload = mqttControlPayload(control, optionIndex, value);
   const topic = mqttControlTopic(
     runtime.outgoingPrefix,
     control.path,
@@ -560,6 +679,7 @@ export async function publishMqttControl(
   publishDebug("MQTT control published", {
     control: control.label,
     topic,
+    payload,
   });
   return { topic };
 }

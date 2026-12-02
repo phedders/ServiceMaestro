@@ -121,10 +121,21 @@ Each control has:
 
 - A button label.
 - A MQTT path or absolute topic.
-- A **+prefix** checkbox. Enabled uses the outgoing information prefix; disabled publishes the path exactly as the absolute topic.
-- A type: single button or dropdown with arguments.
-- A payload, or a list of labelled arguments with payloads.
+- A **+prefix** toggle button. Enabled uses the outgoing information prefix; disabled publishes the path exactly as the absolute topic.
+- A type: **Button**, **Dropdown** or **Slider**.
+- A payload, a list of labelled dropdown arguments, or a slider payload template.
 - A placement: **Live control page** or **Menu dropdown**.
+- Optional feedback settings: a feedback topic, comma-separated active values and an active colour.
+
+Admin controls can be dragged into a new order with the handle on the left of each card. The order controls both the settings list and the order of the Live/Menu buttons.
+
+### Slider controls
+
+A slider has **Min** and **Max** values. The live control shows a range slider and publishes when released (or via **Send**). The payload template supports `{{value}}`; leave the payload as `{{value}}` for a plain numeric payload. The value sent to the API is clamped to the configured range.
+
+### Feedback and button colours
+
+When a feedback topic is configured, the bridge subscribes to it using the same prefix setting as the control. The latest payload is exposed through `/api/mqtt/controls`. If the payload matches one of the comma-separated **Active value(s)**, the Live/Menu button uses the configured colour. Plain-text payloads and JSON payloads with `value`, `state`, `status`, `on` or `active` fields are supported. For sliders, a numeric feedback value also moves the slider while it has not been touched locally.
 
 Control publishing requires the `live` write permission. If the bridge is disconnected, the API returns `409` and the control shows an error notification.
 
@@ -136,6 +147,6 @@ Control publishing requires the `live` write permission. If the bridge is discon
 | `/api/mqtt/settings` (PUT) | admin | Save settings, encrypt credentials and reconnect |
 | `/api/mqtt/status` (GET) | admin | Current connection, subscription, last-message and error state |
 | `/api/mqtt/controls` (GET) | authenticated | List enabled control buttons without publishing details |
-| `/api/mqtt/controls/:id/publish` (POST) | live write | Publish the button payload or selected dropdown argument |
+| `/api/mqtt/controls/:id/publish` (POST) | live write | Publish a button payload, selected dropdown argument or slider `value` |
 
 The adapter toggle is stored locally with the other external-adapter flags and is not shared through `settings/shared.json`.

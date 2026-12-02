@@ -43,6 +43,11 @@ function newControl(): MqttControl {
     payload: "next",
     options: [],
     placement: "live",
+    feedbackTopic: "",
+    feedbackOnValue: "",
+    feedbackColour: "#22c55e",
+    min: 0,
+    max: 100,
   };
 }
 
@@ -59,6 +64,8 @@ export default function MqttPage({
   const [clearPassword, setClearPassword] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [draggedControl, setDraggedControl] = useState<string | null>(null);
+  const [dragOverControl, setDragOverControl] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -116,6 +123,20 @@ export default function MqttPage({
           }
         : current,
     );
+  }
+
+  function moveControl(sourceId: string, targetId: string, after: boolean) {
+    setSettings((current) => {
+      if (!current || sourceId === targetId) return current;
+      const source = current.controls.find((control) => control.id === sourceId);
+      if (!source) return current;
+      const controls = current.controls.filter((control) => control.id !== sourceId);
+      let index = controls.findIndex((control) => control.id === targetId);
+      if (index < 0) index = controls.length;
+      else if (after) index += 1;
+      controls.splice(index, 0, source);
+      return { ...current, controls };
+    });
   }
 
   async function save() {
@@ -542,11 +563,56 @@ export default function MqttPage({
             Add control
           </button>
         </div>
-        <div className="mqtt-control-list">
+        <div className="mqtt-outgoing-list">
           {settings.controls.map((control) => (
-            <div className="mqtt-control-editor" key={control.id}>
-              <div className="mqtt-control-editor-head">
-                <label className="checkbox">
+            <div
+              className={`mqtt-outgoing-card ${
+                draggedControl === control.id ? "dragging" : ""
+              } ${dragOverControl === control.id ? "drag-over" : ""}`.trim()}
+              key={control.id}
+              onDragOver={(event) => {
+                if (!draggedControl) return;
+                event.preventDefault();
+                setDragOverControl(control.id);
+              }}
+              onDragLeave={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                setDragOverControl((current) => (current === control.id ? null : current));
+              }}
+              onDrop={(event) => {
+                if (!draggedControl) return;
+                event.preventDefault();
+                const rect = event.currentTarget.getBoundingClientRect();
+                moveControl(
+                  draggedControl,
+                  control.id,
+                  event.clientY > rect.top + rect.height / 2,
+                );
+                setDraggedControl(null);
+                setDragOverControl(null);
+              }}
+            >
+              <div className="mqtt-outgoing-row">
+                <span
+                  className="mqtt-drag-handle"
+                  draggable
+                  role="button"
+                  tabIndex={-1}
+                  aria-label="Drag to reorder"
+                  title="Drag to reorder"
+                  onDragStart={(event) => {
+                    setDraggedControl(control.id);
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", control.id);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedControl(null);
+                    setDragOverControl(null);
+                  }}
+                >
+                  ⠿
+                </span>
+                <label className="checkbox mqtt-control-enabled" title="Enable this control">
                   <input
                     type="checkbox"
                     checked={control.enabled}
@@ -554,85 +620,164 @@ export default function MqttPage({
                       updateControl(control.id, { enabled: event.target.checked })
                     }
                   />
-                  Enabled
+                  On
                 </label>
-                <strong>{control.label || "Untitled control"}</strong>
+                <input
+                  className="mqtt-control-label"
+                  aria-label="Control label"
+                  placeholder="Label"
+                  value={control.label}
+                  onChange={(event) =>
+                    updateControl(control.id, { label: event.target.value })
+                  }
+                />
+                <input
+                  className="mqtt-control-path"
+                  aria-label="MQTT path"
+                  placeholder="MQTT path"
+                  value={control.path}
+                  onChange={(event) =>
+                    updateControl(control.id, { path: event.target.value })
+                  }
+                />
                 <button
-                  className="button ghost small danger-text"
+                  type="button"
+                  className={`button small mqtt-prefix-button ${
+                    control.usePrefix ? "primary" : "ghost"
+                  }`}
+                  aria-pressed={control.usePrefix}
                   onClick={() =>
-                    update({
-                      controls: settings.controls.filter((entry) => entry.id !== control.id),
+                    updateControl(control.id, { usePrefix: !control.usePrefix })
+                  }
+                  title={`${
+                    control.usePrefix ? "Uses" : "Does not use"
+                  } the outgoing prefix ${settings.outgoingPrefix}`}
+                >
+                  +prefix
+                </button>
+                <select
+                  className="mqtt-control-type"
+                  aria-label="Control type"
+                  title="Control type"
+                  value={control.type}
+                  onChange={(event) => {
+                    const type = event.target.value as MqttControl["type"];
+                    updateControl(control.id, {
+                      type,
+                      ...(type === "slider" &&
+                      (!control.payload.trim() || control.payload === "next")
+                        ? { payload: "{{value}}" }
+                        : {}),
+                    });
+                  }}
+                >
+                  <option value="button">Button</option>
+                  <option value="select">Dropdown</option>
+                  <option value="slider">Slider</option>
+                </select>
+                <select
+                  className="mqtt-control-placement"
+                  aria-label="Placement"
+                  title="Placement"
+                  value={control.placement}
+                  onChange={(event) =>
+                    updateControl(control.id, {
+                      placement: event.target.value as MqttControl["placement"],
                     })
                   }
-                  title="Remove this outgoing control"
                 >
-                  Remove
+                  <option value="live">Live</option>
+                  <option value="menu">Menu</option>
+                </select>
+                <button
+                  type="button"
+                  className="button ghost small mqtt-control-remove danger-text"
+                  aria-label="Remove control"
+                  title="Remove this outgoing control"
+                  onClick={() =>
+                    update({
+                      controls: settings.controls.filter(
+                        (entry) => entry.id !== control.id,
+                      ),
+                    })
+                  }
+                >
+                  ✕
                 </button>
               </div>
-              <div className="mqtt-control-grid">
-                <label>
-                  Button label
-                  <input
-                    value={control.label}
-                    onChange={(event) => updateControl(control.id, { label: event.target.value })}
-                  />
-                </label>
-                <label>
-                  MQTT path
-                  <input
-                    value={control.path}
-                    onChange={(event) => updateControl(control.id, { path: event.target.value })}
-                  />
-                </label>
-                <label className="checkbox mqtt-prefix-toggle">
-                  <input
-                    type="checkbox"
-                    checked={control.usePrefix}
-                    onChange={(event) =>
-                      updateControl(control.id, { usePrefix: event.target.checked })
-                    }
-                    title={`Publish under ${settings.outgoingPrefix} when enabled`}
-                  />
-                  +prefix
-                </label>
-                <label>
-                  Type
-                  <select
-                    value={control.type}
-                    onChange={(event) =>
-                      updateControl(control.id, {
-                        type: event.target.value as MqttControl["type"],
-                      })
-                    }
-                  >
-                    <option value="button">Button</option>
-                    <option value="select">Dropdown + send button</option>
-                  </select>
-                </label>
-                <label>
-                  Placement
-                  <select
-                    value={control.placement}
-                    onChange={(event) =>
-                      updateControl(control.id, {
-                        placement: event.target.value as MqttControl["placement"],
-                      })
-                    }
-                  >
-                    <option value="live">Live control page</option>
-                    <option value="menu">Menu dropdown</option>
-                  </select>
-                </label>
-                {control.type === "button" && (
-                  <label className="span-2">
-                    Payload
-                    <textarea
-                      value={control.payload}
-                      onChange={(event) => updateControl(control.id, { payload: event.target.value })}
-                      rows={2}
-                    />
-                  </label>
+              <div className="mqtt-outgoing-row">
+                {control.type === "slider" && (
+                  <>
+                    <label className="mqtt-mini-field" title="Slider minimum">
+                      <span>Min</span>
+                      <input
+                        type="number"
+                        value={control.min}
+                        onChange={(event) => {
+                          const value = Number(event.target.value);
+                          if (Number.isFinite(value)) {
+                            updateControl(control.id, { min: Math.trunc(value) });
+                          }
+                        }}
+                      />
+                    </label>
+                    <label className="mqtt-mini-field" title="Slider maximum">
+                      <span>Max</span>
+                      <input
+                        type="number"
+                        value={control.max}
+                        onChange={(event) => {
+                          const value = Number(event.target.value);
+                          if (Number.isFinite(value)) {
+                            updateControl(control.id, { max: Math.trunc(value) });
+                          }
+                        }}
+                      />
+                    </label>
+                  </>
                 )}
+                {control.type !== "select" && (
+                  <textarea
+                    className="mqtt-control-payload"
+                    aria-label={control.type === "slider" ? "Slider payload template" : "Payload"}
+                    rows={1}
+                    placeholder={control.type === "slider" ? "{{value}}" : "Payload"}
+                    value={control.payload}
+                    onChange={(event) =>
+                      updateControl(control.id, { payload: event.target.value })
+                    }
+                  />
+                )}
+                <input
+                  className="mqtt-control-feedback-topic"
+                  aria-label="Feedback topic"
+                  placeholder="Feedback topic"
+                  value={control.feedbackTopic}
+                  onChange={(event) =>
+                    updateControl(control.id, { feedbackTopic: event.target.value })
+                  }
+                  title="Optional topic subscribed for this control's state; uses the same prefix setting"
+                />
+                <input
+                  className="mqtt-control-feedback-value"
+                  aria-label="Active feedback value"
+                  placeholder="Active value(s)"
+                  value={control.feedbackOnValue}
+                  onChange={(event) =>
+                    updateControl(control.id, { feedbackOnValue: event.target.value })
+                  }
+                  title="Comma-separated feedback payload values that mark the control active"
+                />
+                <input
+                  type="color"
+                  className="mqtt-control-colour"
+                  aria-label="Active feedback colour"
+                  title="Colour used when the feedback value matches"
+                  value={control.feedbackColour}
+                  onChange={(event) =>
+                    updateControl(control.id, { feedbackColour: event.target.value })
+                  }
+                />
               </div>
               {control.type === "select" && (
                 <div className="mqtt-options">
