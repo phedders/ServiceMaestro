@@ -186,6 +186,7 @@ async function captureConflict(
     paths = [];
   }
   runtime.conflict = {
+    id: randomUUID(),
     repository: runtime.config.name,
     kind,
     message,
@@ -989,32 +990,92 @@ async function pullRuntime(runtime: RepoRuntime): Promise<void> {
   }
 }
 
+async function refreshRepoData(runtime: RepoRuntime): Promise<void> {
+  if (runtime.config.name === "songs") {
+    importSongsFromRepo(runtime);
+    await backfillSongAssets(runtime);
+  }
+  if (runtime.config.name === "setlists") {
+    importSharedSettingsFromRepo(runtime);
+    importTarpFromRepo(runtime);
+    importSetlistsFromRepo(runtime);
+  }
+  if (runtime.config.name === "bibles") {
+    const hasFiles =
+      fs.existsSync(runtime.config.path) &&
+      fs.readdirSync(runtime.config.path).some((name) => /\.(sqlite3?|db|json)$/i.test(name));
+    if (hasFiles) {
+      setBibleDir(runtime.config.path);
+      reloadBibleCatalog();
+    }
+  }
+}
+
 export async function syncGitFromRemotes(): Promise<void> {
   if (!GIT_ENABLED) return;
   for (const runtime of runtimes.values()) {
     await pullRuntime(runtime);
+    if (!runtime.conflict) await refreshRepoData(runtime);
   }
-  const songs = runtimes.get("songs");
-  const setlists = runtimes.get("setlists");
-  if (songs) {
-    importSongsFromRepo(songs);
-    await backfillSongAssets(songs);
+}
+
+function repoRuntime(name: string): RepoRuntime {
+  const runtime = runtimes.get(name);
+  if (!runtime) throw new Error(`Unknown Git repository: ${name}`);
+  return runtime;
+}
+
+export async function pullGitRepo(name: string): Promise<void> {
+  const runtime = repoRuntime(name);
+  await serial(async () => {
+    await pullRuntime(runtime);
+    if (!runtime.conflict) await refreshRepoData(runtime);
+  });
+}
+
+async function pushRuntime(runtime: RepoRuntime): Promise<void> {
+  if (!runtime.config.remote) return;
+  try {
+    await runtime.git.raw(["push", "origin", runtime.config.branch]);
+    runtime.lastPushAt = new Date().toISOString();
+    runtime.lastError = null;
+    runtime.conflict = null;
+  } catch (error) {
+    runtime.lastError = `Push failed: ${safeError(error, runtime.config.remote)}`;
+    await captureConflict(runtime, "push", error);
   }
-  if (setlists) {
-    importSharedSettingsFromRepo(setlists);
-    importTarpFromRepo(setlists);
-    importSetlistsFromRepo(setlists);
+}
+
+export async function pushGitRepo(name: string): Promise<void> {
+  const runtime = repoRuntime(name);
+  await serial(() => pushRuntime(runtime));
+}
+
+export async function resolveGitConflict(
+  name: string,
+  action: "pull" | "retry" | "discard-local",
+): Promise<void> {
+  const runtime = repoRuntime(name);
+  if (action === "retry") {
+    await pushGitRepo(name);
+    return;
   }
-  const bibles = runtimes.get("bibles");
-  if (bibles) {
-    const hasFiles =
-      fs.existsSync(bibles.config.path) &&
-      fs.readdirSync(bibles.config.path).some((name) => /\.(sqlite3?|db|json)$/i.test(name));
-    if (hasFiles) {
-      setBibleDir(bibles.config.path);
-      reloadBibleCatalog();
-    }
+  if (action === "pull") {
+    await pullGitRepo(name);
+    return;
   }
+  if (!runtime.config.remote) {
+    throw new Error("This repository has no remote to pull from");
+  }
+  await serial(async () => {
+    await runtime.git.raw(["fetch", "origin", runtime.config.branch]);
+    await runtime.git.raw(["reset", "--hard", `origin/${runtime.config.branch}`]);
+    runtime.localCommit = (await runtime.git.revparse(["HEAD"])).trim() || null;
+    runtime.lastError = null;
+    runtime.conflict = null;
+    runtime.lastPullAt = new Date().toISOString();
+    await refreshRepoData(runtime);
+  });
 }
 
 export function configureGitAutoSync(): void {
@@ -1225,16 +1286,7 @@ export async function exportAllToGit(): Promise<void> {
 
 export async function pushGit(): Promise<void> {
   for (const runtime of runtimes.values()) {
-    if (!runtime.config.remote) continue;
-    try {
-      await runtime.git.raw(["push", "origin", runtime.config.branch]);
-      runtime.lastPushAt = new Date().toISOString();
-      runtime.lastError = null;
-      runtime.conflict = null;
-    } catch (error) {
-      runtime.lastError = `Push failed: ${safeError(error, runtime.config.remote)}`;
-      await captureConflict(runtime, "push", error);
-    }
+    await pushRuntime(runtime);
   }
 }
 

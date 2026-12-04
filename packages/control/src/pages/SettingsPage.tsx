@@ -150,6 +150,7 @@ export default function SettingsPage({
   const [gitSaving, setGitSaving] = useState(false);
   const [gitSyncing, setGitSyncing] = useState(false);
   const [gitExporting, setGitExporting] = useState(false);
+  const [gitRepoBusy, setGitRepoBusy] = useState<string | null>(null);
   const [openLpUrlDraft, setOpenLpUrlDraft] = useState("");
   const [openLpUsernameDraft, setOpenLpUsernameDraft] = useState("");
   const [openLpPasswordDraft, setOpenLpPasswordDraft] = useState("");
@@ -899,6 +900,61 @@ export default function SettingsPage({
       notify(error instanceof ApiError ? error.message : "Git export failed", "error");
     } finally {
       setGitExporting(false);
+    }
+  }
+
+  async function pullGitRepoNow(name: string) {
+    setGitRepoBusy(name);
+    try {
+      const result = await api.pullGitRepo(name);
+      setGit((current) => (current ? { ...current, repositories: result.repositories } : current));
+      notify(`Pulled ${name}`);
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : `Could not pull ${name}`,
+        "error",
+      );
+    } finally {
+      setGitRepoBusy(null);
+    }
+  }
+
+  async function pushGitRepoNow(name: string) {
+    setGitRepoBusy(name);
+    try {
+      const result = await api.pushGitRepo(name);
+      setGit((current) => (current ? { ...current, repositories: result.repositories } : current));
+      notify(`Pushed ${name}`);
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : `Could not push ${name}`,
+        "error",
+      );
+    } finally {
+      setGitRepoBusy(null);
+    }
+  }
+
+  async function discardGitLocal(name: string) {
+    if (
+      !confirm(
+        `Discard local commits in the ${name} repository and reset to the remote branch? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    setGitRepoBusy(name);
+    try {
+      const result = await api.resolveGitConflict(name, "discard-local");
+      setGit((current) => (current ? { ...current, repositories: result.repositories } : current));
+      notify(`Reset ${name} to the remote branch`);
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : `Could not reset ${name}`,
+        "error",
+      );
+    } finally {
+      setGitRepoBusy(null);
     }
   }
 
@@ -2364,10 +2420,40 @@ export default function SettingsPage({
                       )}
                       <p className="hint">
                         Local {repo.conflict.localCommit?.slice(0, 10) ?? "?"} · remote{" "}
-                        {repo.conflict.remoteCommit?.slice(0, 10) ?? "?"}. Use{" "}
-                        <strong>Pull / sync now</strong> to fast-forward or merge, resolve any
-                        listed files, then <strong>Export &amp; push</strong> to retry.
+                        {repo.conflict.remoteCommit?.slice(0, 10) ?? "?"}. Pull/merge first, then
+                        retry the push once the listed files are resolved.
                       </p>
+                      <div className="button-row git-conflict-actions">
+                        <button
+                          type="button"
+                          className="button ghost small"
+                          onClick={() => void pullGitRepoNow(repo.name)}
+                          disabled={gitRepoBusy === repo.name}
+                          title={`Pull and merge the ${repo.name} repository`}
+                        >
+                          {gitRepoBusy === repo.name ? "Working…" : "Pull / merge"}
+                        </button>
+                        <button
+                          type="button"
+                          className="button ghost small"
+                          onClick={() => void pushGitRepoNow(repo.name)}
+                          disabled={gitRepoBusy === repo.name}
+                          title={`Retry pushing the ${repo.name} repository`}
+                        >
+                          Retry push
+                        </button>
+                        {repo.remote && (
+                          <button
+                            type="button"
+                            className="button danger small"
+                            onClick={() => void discardGitLocal(repo.name)}
+                            disabled={gitRepoBusy === repo.name}
+                            title={`Discard local commits and reset ${repo.name} to the remote branch`}
+                          >
+                            Discard local &amp; pull remote
+                          </button>
+                        )}
+                      </div>
                     </details>
                   )}
                 </div>

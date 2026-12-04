@@ -1974,6 +1974,7 @@ export interface GitSettings {
 }
 
 export interface GitConflict {
+  id: string;
   repository: string;
   kind: "push" | "pull";
   message: string;

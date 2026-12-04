@@ -617,6 +617,27 @@ export const api = {
     request<{ ok: true; repositories: GitStatus["repositories"] }>("/api/git/export", {
       method: "POST",
     }),
+  pullGitRepo: (name: string) =>
+    request<{ ok: true; repositories: GitStatus["repositories"] }>(
+      `/api/git/repos/${encodeURIComponent(name)}/pull`,
+      { method: "POST" },
+    ),
+  pushGitRepo: (name: string) =>
+    request<{ ok: true; repositories: GitStatus["repositories"] }>(
+      `/api/git/repos/${encodeURIComponent(name)}/push`,
+      { method: "POST" },
+    ),
+  resolveGitConflict: (
+    name: string,
+    action: "pull" | "retry" | "discard-local",
+  ) =>
+    request<{ ok: true; repositories: GitStatus["repositories"] }>(
+      `/api/git/repos/${encodeURIComponent(name)}/resolve`,
+      {
+        method: "POST",
+        body: JSON.stringify({ action, confirm: action === "discard-local" }),
+      },
+    ),
 
   churchsuiteStatus: () =>
     request<{

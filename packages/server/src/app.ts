@@ -85,7 +85,10 @@ import {
   exportAllToGit,
   gitStatus,
   initializeGitStorage,
+  pullGitRepo,
   pushGit,
+  pushGitRepo,
+  resolveGitConflict,
   saveSharedSettingsToGit,
   syncGitFromRemotes,
 } from "./git-store.js";
@@ -328,6 +331,62 @@ export async function buildApp(
       await exportAllToGit();
       await pushGit();
       return { ok: true, repositories: gitStatus() };
+    },
+  );
+
+  app.post(
+    "/api/git/repos/:name/pull",
+    { preHandler: [requireAuth, requirePermission("settings")] },
+    async (request, reply) => {
+      try {
+        await pullGitRepo((request.params as { name: string }).name);
+        return { ok: true, repositories: gitStatus() };
+      } catch (error) {
+        return reply.code(400).send({
+          error: error instanceof Error ? error.message : "Could not pull Git repository",
+        });
+      }
+    },
+  );
+
+  app.post(
+    "/api/git/repos/:name/push",
+    { preHandler: [requireAuth, requirePermission("settings")] },
+    async (request, reply) => {
+      try {
+        await pushGitRepo((request.params as { name: string }).name);
+        return { ok: true, repositories: gitStatus() };
+      } catch (error) {
+        return reply.code(400).send({
+          error: error instanceof Error ? error.message : "Could not push Git repository",
+        });
+      }
+    },
+  );
+
+  app.post(
+    "/api/git/repos/:name/resolve",
+    { preHandler: [requireAuth, requirePermission("settings")] },
+    async (request, reply) => {
+      const body = (request.body ?? {}) as Record<string, unknown>;
+      const action = body.action;
+      if (action !== "pull" && action !== "retry" && action !== "discard-local") {
+        return reply.code(400).send({ error: "Invalid conflict resolution action" });
+      }
+      if (action === "discard-local" && body.confirm !== true) {
+        return reply.code(400).send({ error: "Discarding local commits requires confirmation" });
+      }
+      try {
+        await resolveGitConflict(
+          (request.params as { name: string }).name,
+          action,
+        );
+        return { ok: true, repositories: gitStatus() };
+      } catch (error) {
+        return reply.code(400).send({
+          error: error instanceof Error ? error.message : "Could not resolve Git conflict",
+        });
+      }
     },
   );
 
