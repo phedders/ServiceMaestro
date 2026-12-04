@@ -10,7 +10,7 @@ Items deliberately parked while other implementation continues.
 | **Git-backed shared data** | Local foundation implemented | Local-only repos, auto-save/commit default on, optional remote pull/push, startup import/export. Song assets in Git and conflict UI remain. See [11-git-data-sync.md](11-git-data-sync.md). |
 | **Immutable song versions/arrangements** | Version history, set-list pinning and sync implemented | Richer arrangement metadata remains. Named arrangements use saved verse orders. |
 | **Dynamic text themes** | Theme presets implemented | Named presets for global and lower-third text, applied globally or per output. Richer token/CSS policy remains open. |
-| **Dashboard palette + Yjs co-editing** | Not started | Which widgets each role may add, and whether simultaneous editing is required at launch. |
+| **Dashboard palette + Yjs co-editing** | Palette implemented; Yjs pending | The hidden dashboard editor can add/remove registered widget instances. Role limits and simultaneous editing remain. |
 
 ## Notes
 

@@ -7650,6 +7650,44 @@ body.resizing-live-queue {
   gap: 20px;
 }
 
+.dashboard-palette {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.dashboard-palette p {
+  margin: 3px 0 0;
+}
+
+.dashboard-palette-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.widget-head > span:first-child {
+  flex: 1;
+}
+
+.dashboard-widget-remove {
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  border-radius: 6px;
+  background: rgba(248, 113, 113, 0.1);
+  color: #fca5a5;
+  cursor: pointer;
+  padding: 1px 6px;
+  margin-right: 8px;
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.dashboard-widget-remove:hover {
+  background: rgba(248, 113, 113, 0.2);
+}
+
 .dashboard-grid {
   min-height: 640px;
 }

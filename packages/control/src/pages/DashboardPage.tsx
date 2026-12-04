@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { Responsive, WidthProvider, type Layout, type Layouts } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
-import type { DashboardLayout, LiveState } from "@sm/shared";
+import {
+  DASHBOARD_WIDGETS,
+  type DashboardLayout,
+  type DashboardWidgetDefinition,
+  type LiveState,
+} from "@sm/shared";
 import { api, ApiError } from "../api";
 import { SaveButton } from "../components/SaveButton";
 import { changeList } from "../form-changes";
@@ -34,6 +39,14 @@ function layoutsFrom(layout: DashboardLayout): Layouts {
     md: layout.layouts.md ?? stacked(layout.layouts.lg, 8),
     sm: layout.layouts.sm ?? stacked(layout.layouts.lg, 4),
   };
+}
+
+function bottomOf(items: Layout[]): number {
+  return items.reduce((max, item) => Math.max(max, item.y + item.h), 0);
+}
+
+function widgetLabel(type: string): string {
+  return DASHBOARD_WIDGETS.find((entry) => entry.type === type)?.label ?? type;
 }
 
 export default function DashboardPage({
@@ -121,6 +134,71 @@ export default function DashboardPage({
     }
   }
 
+  function addWidget(definition: DashboardWidgetDefinition) {
+    if (!dashboard) return;
+    let id = definition.type;
+    let suffix = 2;
+    while (dashboard.widgets[id]) {
+      id = `${definition.type}-${suffix++}`;
+    }
+    setDashboard({
+      ...dashboard,
+      widgets: {
+        ...dashboard.widgets,
+        [id]: { type: definition.type },
+      },
+    });
+    setLayouts((current) => {
+      const next: Layouts = { ...current };
+      const breakpoints: Array<["lg" | "md" | "sm", number]> = [
+        ["lg", 12],
+        ["md", 8],
+        ["sm", 4],
+      ];
+      for (const [breakpoint, cols] of breakpoints) {
+        const items =
+          current[breakpoint] ??
+          (breakpoint === "lg"
+            ? dashboard.layouts.lg
+            : stacked(dashboard.layouts.lg, cols));
+        next[breakpoint] = [
+          ...items,
+          {
+            i: id,
+            x: 0,
+            y: bottomOf(items),
+            w: Math.min(definition.defaultW, cols),
+            h: definition.defaultH,
+            minW: Math.min(definition.minW, cols),
+            minH: definition.minH,
+          },
+        ];
+      }
+      return next;
+    });
+  }
+
+  function removeWidget(id: string) {
+    if (!dashboard) return;
+    if (!confirm(`Remove the “${widgetLabel(dashboard.widgets[id]?.type ?? id)}” widget?`)) {
+      return;
+    }
+    setDashboard({
+      ...dashboard,
+      widgets: Object.fromEntries(
+        Object.entries(dashboard.widgets).filter(([widgetId]) => widgetId !== id),
+      ),
+    });
+    setLayouts((current) =>
+      Object.fromEntries(
+        Object.entries(current).map(([breakpoint, items]) => [
+          breakpoint,
+          items.filter((item) => item.i !== id),
+        ]),
+      ) as Layouts,
+    );
+  }
+
   if (!dashboard) return <div className="panel">Loading dashboard…</div>;
 
   const baselineLayouts = layoutsFrom(dashboard);
@@ -177,6 +255,30 @@ export default function DashboardPage({
         </div>
       </div>
 
+      {editing && (
+        <div className="dashboard-palette panel">
+          <div>
+            <strong>Add widget</strong>
+            <p className="muted">
+              Add another instance of a widget, then drag and resize it on the grid.
+            </p>
+          </div>
+          <div className="dashboard-palette-buttons">
+            {DASHBOARD_WIDGETS.map((definition) => (
+              <button
+                type="button"
+                className="button ghost small"
+                key={definition.type}
+                onClick={() => addWidget(definition)}
+                title={definition.description}
+              >
+                + {definition.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className={`dashboard-grid ${editing ? "editing" : ""}`}>
         <ResponsiveGridLayout
           className="layout"
@@ -193,7 +295,18 @@ export default function DashboardPage({
           {widgetIds.map((id) => (
             <div key={id} className="grid-widget">
               <div className="widget-head">
-                <span>{dashboard.widgets[id]?.type ?? id}</span>
+                <span>{widgetLabel(dashboard.widgets[id]?.type ?? id)}</span>
+                {editing && (
+                  <button
+                    type="button"
+                    className="dashboard-widget-remove"
+                    onClick={() => removeWidget(id)}
+                    title="Remove this widget"
+                    aria-label="Remove this widget"
+                  >
+                    ✕
+                  </button>
+                )}
                 <span className="widget-handle">⠿</span>
               </div>
               <div className="widget-body">{renderWidget(id)}</div>

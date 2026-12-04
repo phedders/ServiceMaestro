@@ -2350,6 +2350,64 @@ export interface WidgetConfig {
   props?: Record<string, unknown>;
 }
 
+export interface DashboardWidgetDefinition {
+  type: string;
+  label: string;
+  description: string;
+  defaultW: number;
+  defaultH: number;
+  minW: number;
+  minH: number;
+}
+
+export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
+  {
+    type: "pages",
+    label: "Page list",
+    description: "Live page navigation for the current item.",
+    defaultW: 6,
+    defaultH: 8,
+    minW: 4,
+    minH: 4,
+  },
+  {
+    type: "setlist",
+    label: "Set list",
+    description: "Live set-list items and queue navigation.",
+    defaultW: 6,
+    defaultH: 8,
+    minW: 4,
+    minH: 4,
+  },
+  {
+    type: "preview",
+    label: "Slide preview",
+    description: "Preview of the current or full-screen display.",
+    defaultW: 6,
+    defaultH: 4,
+    minW: 4,
+    minH: 3,
+  },
+  {
+    type: "transport",
+    label: "Transport",
+    description: "Live transport controls for pages, items and blanking.",
+    defaultW: 6,
+    defaultH: 4,
+    minW: 4,
+    minH: 3,
+  },
+  {
+    type: "quicktext",
+    label: "Quick text",
+    description: "Send a quick text item to the live output.",
+    defaultW: 6,
+    defaultH: 4,
+    minW: 4,
+    minH: 3,
+  },
+];
+
 export interface DashboardLayout {
   version: 1;
   layouts: {

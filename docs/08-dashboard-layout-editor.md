@@ -225,7 +225,7 @@ REST remains the fallback for saving layouts when WebSocket is unavailable.
 ## 11. Delivery phases
 
 1. **Grid foundation** — react-grid-layout, default dashboard, personal drag/resize/save, widget registry and config drawer.
-2. **Full editor** — palette, breakpoints, duplicate/lock/reset, publish/versioning, keyboard/touch, permissions.
+2. **Full editor** — palette (implemented in the hidden editor), breakpoints, duplicate/lock/reset, publish/versioning, keyboard/touch, permissions.
 3. **Collaboration** — Yjs + y-websocket, presence, undo/redo, soft locks, persistence and offline.
 4. **Optional** — custom page builder (Puck) for non-grid pages; only if a real need appears.
 

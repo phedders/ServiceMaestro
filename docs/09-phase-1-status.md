@@ -106,6 +106,6 @@ Manual smoke test used: login → create song → add named verse orders and inl
 1. Remote sync hardening and conflict UI.
 2. Immutable song versions/arrangements.
 3. Dynamic text themes.
-4. Dashboard palette/publish, then Yjs co-editing.
+4. Dashboard publish and re-enable, then Yjs co-editing; the widget palette is implemented in the hidden editor.
 5. Site scraping adapters and CCLI reporting.
 6. ChurchSuite planning sync refinement (review/override mappings, re-sync diffs) — see [10-churchsuite-sync.md](10-churchsuite-sync.md).
