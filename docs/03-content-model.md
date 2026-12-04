@@ -2,7 +2,7 @@
 
 Detailed design for the authoring side of Service Maestro, following the new requirements:
 
-> Implementation status: set-list publish/apply-to-live with queued updates, set-list JSON/bundle export/import, per-item verse order and song verse-order overrides are implemented. Full immutable song versions/arrangements and dynamic text themes remain future work.
+> Implementation status: set-list publish/apply-to-live with queued updates, set-list JSON/bundle export/import, per-item verse order and song verse-order overrides are implemented. Immutable song version history, set-list version pinning and dynamic text themes are implemented. Cross-server sync of version snapshots/pins and richer arrangement metadata remain future work.
 
 - **Everything is based around the set list for a service.**
 - **Set lists are named and dated, and editing one must never affect the live/current service.**
@@ -190,11 +190,21 @@ Rules:
 
 Songs are versioned so a set list can pin exactly what was rehearsed:
 
-- Editing and saving creates a new **immutable song version**.
-- `songs.head_version_id` points at the latest.
-- A set list item stores `song_version_id` (plus `arrangement_id`).
-- If the library has a newer version, the set list editor shows *"New version available"* with a diff/preview; nothing changes until the item is updated.
+- Editing and saving creates a new **immutable song version**. Snapshots cover title, author, copyright, CCLI, key, lyrics, verse order, Markdown styling and page overrides.
+- Snapshots are stored append-only in `songs.versions_json`; `songs.head_version_id` points at the latest. The latest 50 unpinned versions are retained, and versions referenced by set lists are always kept.
+- A first version is backfilled lazily, so songs created before version history or by importers still gain a v1.
+- A set list item stores `song_version_id` when it is added through the API. The live renderer resolves the pinned snapshot, so later library edits do not change an existing service until the operator updates the item.
+- If the library has a newer version, the set list editor shows a **New version** badge with **Update version**; nothing changes until the operator chooses it. Items without a pinned version continue to follow the current song (the behaviour for older set lists and imports).
+- The song editor's **Version history** panel lists versions and can **Restore** any version. Restoring appends a new head version with the old content; history is never overwritten.
 - Deleting a song soft-deletes it; versions referenced by set lists remain resolvable.
+- **Sync note:** version snapshots and set-list pins are currently server-local. The songs Git repository stores the current song content; a later change can carry version history and pins through the shared manifests.
+
+API:
+
+```text
+GET  /api/songs/:id/versions
+POST /api/songs/:id/versions/:versionId/restore
+```
 
 ### 3.7 Song editor UX
 

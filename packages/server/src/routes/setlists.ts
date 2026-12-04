@@ -14,6 +14,7 @@ import {
   type SetlistSummary,
 } from "@sm/shared";
 import { db } from "../db.js";
+import { ensureSongVersion, songVersionExists } from "../song-versions.js";
 import { requireAuth, requirePermission } from "../auth.js";
 import { live } from "../live.js";
 import { saveSetlistToGit, deleteSetlistFromGit, saveSongToGit } from "../git-store.js";
@@ -55,6 +56,7 @@ interface ItemRow {
   max_lines: number;
   max_lines_override: number | null;
   verse_order: string | null;
+  song_version_id: string | null;
   notes: string | null;
   page_overrides_json: string | null;
 }
@@ -82,6 +84,15 @@ function parseStingerOverrides(value: string | null): Record<string, string> {
   }
 }
 
+function songHeadVersionId(songId: string | null): string | null {
+  if (!songId) return null;
+  return (
+    db.prepare("SELECT head_version_id FROM songs WHERE id = ?").get(songId) as
+      | { head_version_id: string | null }
+      | undefined
+  )?.head_version_id ?? null;
+}
+
 function mapItem(row: ItemRow): SetlistItem {
   return {
     id: row.id,
@@ -105,6 +116,8 @@ function mapItem(row: ItemRow): SetlistItem {
     maxLines: row.max_lines,
     maxLinesOverride: row.max_lines_override ?? null,
     verseOrder: row.verse_order,
+    songVersionId: row.song_version_id ?? null,
+    songHeadVersionId: songHeadVersionId(row.song_id),
     notes: row.notes,
     pageOverrides: parsePageOverrides(row.page_overrides_json),
   };
@@ -418,13 +431,19 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
           : data.maxLines !== undefined
             ? data.maxLines
             : null;
+      const songVersionId =
+        data.kind === "song" && data.songId
+          ? data.songVersionId && songVersionExists(data.songId, data.songVersionId)
+            ? data.songVersionId
+            : ensureSongVersion(data.songId, request.user!.username)?.id ?? null
+          : null;
       db.prepare(
         `INSERT INTO setlist_items
          (id, setlist_id, position, kind, song_id, title, content, content_source,
           text_format, text_align, image_fit, background_id, stinger_id,
           stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-          verse_order, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          verse_order, song_version_id, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         itemId,
         id,
@@ -445,6 +464,7 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         maxLinesOverride ?? 4,
         maxLinesOverride,
         data.verseOrder ?? null,
+        songVersionId,
         data.notes ?? null,
       );
       db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(new Date().toISOString(), id);
@@ -483,10 +503,11 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       if (!approval.allowed) {
         return reply.code(409).send(songApprovalErrorBody(approval));
       }
+      const headVersion = ensureSongVersion(song.id, request.user!.username);
       db.prepare(
         `UPDATE setlist_items SET song_id = ?, title = ?, content = NULL,
-         verse_order = NULL WHERE id = ? AND setlist_id = ?`,
-      ).run(song.id, song.title, itemId, id);
+         verse_order = NULL, song_version_id = ? WHERE id = ? AND setlist_id = ?`,
+      ).run(song.id, song.title, headVersion?.id ?? null, itemId, id);
       db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(
         new Date().toISOString(),
         id,
@@ -526,11 +547,25 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
           : data.maxLines !== undefined
             ? data.maxLines
             : (existing.max_lines_override ?? null);
+      let nextSongVersionId = existing.song_version_id ?? null;
+      if (data.songVersionId !== undefined) {
+        if (data.songVersionId) {
+          if (
+            !existing.song_id ||
+            !songVersionExists(existing.song_id, data.songVersionId)
+          ) {
+            return reply.code(400).send({ error: "Invalid song version" });
+          }
+          nextSongVersionId = data.songVersionId;
+        } else {
+          nextSongVersionId = null;
+        }
+      }
       db.prepare(
         `UPDATE setlist_items SET title = ?, content = ?, content_source = ?, text_format = ?,
          text_align = ?, image_fit = ?, background_id = ?, stinger_id = ?,
          stinger_overrides_json = ?, key_override = ?, transpose = ?, max_lines = ?,
-         max_lines_override = ?, verse_order = ?, notes = ? WHERE id = ?`,
+         max_lines_override = ?, verse_order = ?, song_version_id = ?, notes = ? WHERE id = ?`,
       ).run(
         data.title ?? existing.title,
         nextContent,
@@ -550,6 +585,7 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         nextMaxLinesOverride ?? 4,
         nextMaxLinesOverride,
         data.verseOrder !== undefined ? data.verseOrder : existing.verse_order,
+        nextSongVersionId,
         data.notes !== undefined ? data.notes : existing.notes,
         itemId,
       );
@@ -606,11 +642,20 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         );
         // The item now follows the library version again; transpose, notes and
         // screen/page settings remain specific to this set list.
+        const headVersion = ensureSongVersion(song.id, request.user!.username);
         db.prepare(
           `UPDATE setlist_items SET title = ?, content = NULL, key_override = NULL,
              transpose = ?, max_lines = ?, max_lines_override = ?, verse_order = NULL,
-             notes = ? WHERE id = ?`,
-        ).run(title, transpose, maxLinesOverride ?? 4, maxLinesOverride, notes, itemId);
+             song_version_id = ?, notes = ? WHERE id = ?`,
+        ).run(
+          title,
+          transpose,
+          maxLinesOverride ?? 4,
+          maxLinesOverride,
+          headVersion?.id ?? null,
+          notes,
+          itemId,
+        );
         db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(now, id);
       });
       apply();

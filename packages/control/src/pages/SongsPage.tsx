@@ -22,6 +22,7 @@ import type {
   SongImportReport,
   SongImportScan,
   SongLowercaseChordChange,
+  SongVersion,
 } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
@@ -174,6 +175,9 @@ export default function SongsPage({
   const [uploadingAsset, setUploadingAsset] = useState(false);
   const [newOrderName, setNewOrderName] = useState("");
   const [newOrderText, setNewOrderText] = useState("");
+  const [versions, setVersions] = useState<SongVersion[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
   const [setlists, setSetlists] = useState<SetlistSummary[]>([]);
   const [targetSetlist, setTargetSetlist] = useState("");
   const [addingToSetlist, setAddingToSetlist] = useState(false);
@@ -424,6 +428,29 @@ export default function SongsPage({
   }, [songs, search, searchFieldMode, searchBody]);
 
   const selectedSong = songs.find((song) => song.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (!selectedId) {
+      setVersions([]);
+      return;
+    }
+    let active = true;
+    setVersionsLoading(true);
+    api
+      .songVersions(selectedId)
+      .then((result) => {
+        if (active) setVersions(result.versions);
+      })
+      .catch(() => {
+        if (active) setVersions([]);
+      })
+      .finally(() => {
+        if (active) setVersionsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedId, selectedSong?.headVersionId]);
   const instructionAnalysis = useMemo(() => songInstructionAnalysis(form.lyrics), [form.lyrics]);
   const savedInstructionAnalysis = useMemo(
     () => (selectedSong ? songInstructionAnalysis(selectedSong.lyrics) : null),
@@ -686,6 +713,34 @@ export default function SongsPage({
     setNewOrderText("");
     setSimplifyPageIds(false);
     setForm({ ...EMPTY });
+  }
+
+  async function restoreVersion(versionId: string) {
+    if (!selectedId) return;
+    const version = versions.find((entry) => entry.id === versionId);
+    if (
+      !version ||
+      !confirm(
+        `Restore version ${version.versionNo} (${new Date(version.createdAt).toLocaleString()})? ` +
+          "This creates a new version with the restored content.",
+      )
+    ) {
+      return;
+    }
+    setRestoringVersionId(versionId);
+    try {
+      const result = await api.restoreSongVersion(selectedId, versionId);
+      await load();
+      setForm(formFromSong(result.song));
+      notify(`Restored version ${version.versionNo}`);
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not restore song version",
+        "error",
+      );
+    } finally {
+      setRestoringVersionId(null);
+    }
   }
 
   async function save() {
@@ -1525,6 +1580,58 @@ export default function SongsPage({
             )}
           </div>
         </div>
+
+        {selectedId && (
+          <div className="song-versions-panel">
+            <div className="panel-heading">
+              <div>
+                <h3>Version history</h3>
+                <p className="muted">
+                  Every saved content change is kept as an immutable version. Restoring a version
+                  creates a new head version; nothing is overwritten.
+                </p>
+              </div>
+            </div>
+            {versionsLoading ? (
+              <p className="muted">Loading versions…</p>
+            ) : versions.length ? (
+              <div className="song-version-list">
+                {[...versions]
+                  .sort((a, b) => b.versionNo - a.versionNo)
+                  .map((version) => {
+                    const head = version.id === selectedSong?.headVersionId;
+                    return (
+                      <div key={version.id} className="song-version-row">
+                        <div>
+                          <strong>
+                            v{version.versionNo} · {version.title}
+                          </strong>
+                          <span className="muted">
+                            {new Date(version.createdAt).toLocaleString()}
+                            {version.createdBy ? ` · ${version.createdBy}` : ""}
+                            {head ? " · current" : ""}
+                          </span>
+                        </div>
+                        {!head && (
+                          <button
+                            type="button"
+                            className="button ghost small"
+                            onClick={() => void restoreVersion(version.id)}
+                            disabled={restoringVersionId !== null || !canWrite}
+                            title={`Restore version ${version.versionNo}`}
+                          >
+                            {restoringVersionId === version.id ? "Restoring…" : "Restore"}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            ) : (
+              <p className="muted">No versions yet.</p>
+            )}
+          </div>
+        )}
 
         <div className="assets-panel">
           <div className="panel-heading">

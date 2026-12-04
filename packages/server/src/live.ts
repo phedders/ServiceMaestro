@@ -38,11 +38,13 @@ import { renderDisplayBackground } from "./display-background.js";
 import { getStinger } from "./stingers.js";
 import { renderTarpPages } from "./tarp-render.js";
 import { parsePageOverrides } from "./page-overrides.js";
+import { getSongVersion } from "./song-versions.js";
 import { listAssets } from "./assets.js";
 
 interface SnapshotItem extends RenderItem {
   itemId: string | null;
   songId: string | null;
+  songVersionId?: string | null;
   verseOrderSource?: VerseOrderSource;
   maxLinesOverride?: number | null;
   backgroundId?: string | null;
@@ -192,6 +194,10 @@ function savedVerseOrders(songId: string): SongVerseOrder[] {
 
 function itemSongVerseOrder(item: SnapshotItem | undefined): string | null {
   if (!item || item.kind !== "song" || !item.songId) return null;
+  if (item.songVersionId) {
+    const version = getSongVersion(item.songId, item.songVersionId);
+    if (version) return version.verseOrder;
+  }
   const row = db
     .prepare("SELECT verse_order FROM songs WHERE id = ?")
     .get(item.songId) as { verse_order: string | null } | undefined;
@@ -241,6 +247,7 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
     max_lines: number;
     max_lines_override: number | null;
     verse_order: string | null;
+    song_version_id: string | null;
     notes: string | null;
     page_overrides_json: string | null;
   }>;
@@ -254,21 +261,25 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
             page_overrides_json?: string | null;
           })
         | undefined;
-      const text = row.content ?? song?.lyrics ?? "";
+      const version = row.song_version_id
+        ? getSongVersion(row.song_id, row.song_version_id)
+        : null;
+      const text = row.content ?? version?.lyrics ?? song?.lyrics ?? "";
       const resolved = resolveVerseOrder(
         row.verse_order,
-        song?.verse_order ?? null,
+        version?.verseOrder ?? song?.verse_order ?? null,
         text,
       );
       return {
         kind: "song",
         itemId: row.id,
         songId: row.song_id,
-        title: row.title || song?.title || "Untitled song",
+        songVersionId: version?.id ?? null,
+        title: row.title || version?.title || song?.title || "Untitled song",
         // A song item may carry a local lyric override for this set list only.
         lyrics: text,
-        lyricsMarkdown: Boolean(song?.lyrics_markdown),
-        key: song?.key ?? null,
+        lyricsMarkdown: version ? version.lyricsMarkdown : Boolean(song?.lyrics_markdown),
+        key: version?.key ?? song?.key ?? null,
         keyOverride: row.key_override,
         transpose: row.transpose,
         maxLines: row.max_lines,
@@ -276,7 +287,8 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
         verseOrder: resolved.value,
         verseOrderSource: resolved.source,
         pageOverrides: parsePageOverrides(row.page_overrides_json),
-        sourcePageOverrides: parsePageOverrides(song?.page_overrides_json),
+        sourcePageOverrides:
+          version?.pageOverrides ?? parsePageOverrides(song?.page_overrides_json),
         notes: row.notes,
       };
     }

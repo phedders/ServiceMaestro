@@ -262,6 +262,7 @@ function ItemRow({
   onSave,
   onSaveInventory,
   onSongReplaced,
+  onUpdateVersion,
   onDragStart,
   onDragEnd,
   onDragOver,
@@ -287,6 +288,7 @@ function ItemRow({
   onSave: (payload: Record<string, unknown>) => Promise<void>;
   onSaveInventory: (payload: Record<string, unknown>) => Promise<void>;
   onSongReplaced: (songId: string) => Promise<void>;
+  onUpdateVersion: (versionId: string) => Promise<void>;
   onDragStart: () => void;
   onDragEnd: () => void;
   onDragOver: () => void;
@@ -381,6 +383,11 @@ function ItemRow({
     Boolean(verseOrder);
   const localSongEdit =
     item.kind === "song" && (item.content != null || (song != null && item.title !== song.title));
+  const versionOutdated =
+    item.kind === "song" &&
+    Boolean(item.songVersionId) &&
+    Boolean(item.songHeadVersionId) &&
+    item.songVersionId !== item.songHeadVersionId;
   const preview =
     item.kind === "image_list" || item.kind === "tarp" ? "" : previewLines(item, song);
   const tarpSummary = item.kind === "tarp" ? initialTarp : null;
@@ -692,6 +699,9 @@ function ItemRow({
           <span className="setlist-item-title-row">
             <strong>{displayTitle}</strong>
             {localSongEdit && <span className="local-badge">Local edit</span>}
+            {versionOutdated && (
+              <span className="local-badge version-badge">New version</span>
+            )}
           </span>
           <span className="muted">
             {itemKindLabel(item.kind)}
@@ -770,6 +780,15 @@ function ItemRow({
               title={`Update from ${siteProvider.label} — check for missing files or changes`}
             >
               {siteUpdatingSongId === song.id ? "Checking…" : "Update"}
+            </button>
+          )}
+          {versionOutdated && item.songHeadVersionId && (
+            <button
+              className="button ghost small"
+              onClick={() => void onUpdateVersion(item.songHeadVersionId!)}
+              title="Update this set-list item to the song's current version"
+            >
+              Update version
             </button>
           )}
           <button
@@ -3037,6 +3056,23 @@ export default function SetlistsPage({
                     .then((songResult) => setSongs(songResult.songs))
                     .catch(() => undefined);
                   notify("Song library updated");
+                }}
+                onUpdateVersion={async (versionId) => {
+                  try {
+                    const result = await api.patchItem(detail.id, item.id, {
+                      songVersionId: versionId,
+                    });
+                    setDetail(result.setlist);
+                    await loadList(detail.id);
+                    notify("Set-list item updated to the current song version");
+                  } catch (error) {
+                    notify(
+                      error instanceof ApiError
+                        ? error.message
+                        : "Could not update the song version",
+                      "error",
+                    );
+                  }
                 }}
                 onSongReplaced={async (songId) => {
                   const replace = async (confirmUnapproved = false) => {

@@ -42,6 +42,14 @@ import {
 } from "../song-alternatives.js";
 import { createSongPreview } from "../song-preview.js";
 import { songHistory } from "../reports.js";
+import {
+  ensureSongVersion,
+  getSongVersion,
+  listSongVersions,
+  parseSongVersions,
+  restoreSongVersion,
+  summarizeSongVersion,
+} from "../song-versions.js";
 
 interface SongRow {
   id: string;
@@ -64,6 +72,8 @@ interface SongRow {
   approved_by: string | null;
   approved_at: string | null;
   page_overrides_json?: string | null;
+  versions_json?: string | null;
+  head_version_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -109,7 +119,23 @@ function parseDifferentIds(value: string | null | undefined): string[] {
   }
 }
 
+function songVersionState(songId: string): {
+  headVersionId: string | null;
+  versions: ReturnType<typeof summarizeSongVersion>[];
+} {
+  const row = db
+    .prepare("SELECT versions_json, head_version_id FROM songs WHERE id = ?")
+    .get(songId) as { versions_json: string | null; head_version_id: string | null } | undefined;
+  const versions = parseSongVersions(row?.versions_json).map(summarizeSongVersion);
+  return {
+    headVersionId: row?.head_version_id ?? versions.at(-1)?.id ?? null,
+    versions,
+  };
+}
+
 function mapSong(row: SongRow): Song {
+  ensureSongVersion(row.id);
+  const { headVersionId, versions } = songVersionState(row.id);
   return {
     id: row.id,
     title: row.title,
@@ -132,6 +158,8 @@ function mapSong(row: SongRow): Song {
     approvedBy: row.approved_by ?? null,
     approvedAt: row.approved_at ?? null,
     pageOverrides: parsePageOverrides(row.page_overrides_json),
+    headVersionId,
+    versions,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -585,6 +613,40 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get(
+    "/api/songs/:id/versions",
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const id = (request.params as { id: string }).id;
+      if (!db.prepare("SELECT id FROM songs WHERE id = ?").get(id)) {
+        return reply.code(404).send({ error: "Song not found" });
+      }
+      ensureSongVersion(id);
+      return { versions: listSongVersions(id) };
+    },
+  );
+
+  app.post(
+    "/api/songs/:id/versions/:versionId/restore",
+    { preHandler: [requireAuth, requirePermission("songs")] },
+    async (request, reply) => {
+      const { id, versionId } = request.params as { id: string; versionId: string };
+      if (!db.prepare("SELECT id FROM songs WHERE id = ?").get(id)) {
+        return reply.code(404).send({ error: "Song not found" });
+      }
+      if (!getSongVersion(id, versionId)) {
+        return reply.code(404).send({ error: "Song version not found" });
+      }
+      const restored = restoreSongVersion(id, versionId, request.user!.username);
+      if (!restored) return reply.code(404).send({ error: "Song version not found" });
+      const row = db.prepare("SELECT * FROM songs WHERE id = ?").get(id) as SongRow;
+      await saveSongToGit(id).catch((error) =>
+        request.log.warn({ err: error }, "git save failed"),
+      );
+      return { song: mapSong(row), version: restored };
+    },
+  );
+
+  app.get(
     "/api/songs/:id/history",
     { preHandler: requireAuth },
     async (request, reply) => {
@@ -628,6 +690,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         now,
         now,
       );
+      ensureSongVersion(id, request.user!.username);
       const row = db.prepare("SELECT * FROM songs WHERE id = ?").get(id) as SongRow;
       await saveSongToGit(id).catch((error) => request.log.warn({ err: error }, "git save failed"));
       return reply.code(201).send({ song: mapSong(row) });
@@ -679,6 +742,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         now,
         id,
       );
+      ensureSongVersion(id, request.user!.username);
       const row = db.prepare("SELECT * FROM songs WHERE id = ?").get(id) as SongRow;
       await saveSongToGit(id).catch((error) => request.log.warn({ err: error }, "git save failed"));
       return { song: mapSong(row) };

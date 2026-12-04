@@ -350,6 +350,26 @@ export interface SongVerseOrder {
   updatedAt: string;
 }
 
+export interface SongVersionSummary {
+  id: string;
+  songId: string;
+  versionNo: number;
+  title: string;
+  createdAt: string;
+  createdBy: string | null;
+}
+
+export interface SongVersion extends SongVersionSummary {
+  author: string | null;
+  copyright: string | null;
+  ccli: string | null;
+  key: string | null;
+  lyrics: string;
+  verseOrder: string | null;
+  lyricsMarkdown: boolean;
+  pageOverrides?: Record<string, PageOverride>;
+}
+
 export interface Song {
   id: string;
   title: string;
@@ -372,6 +392,8 @@ export interface Song {
   approvedBy: string | null;
   approvedAt: string | null;
   pageOverrides?: Record<string, PageOverride>;
+  headVersionId: string | null;
+  versions: SongVersionSummary[];
   createdAt: string;
   updatedAt: string;
 }
@@ -668,6 +690,8 @@ export interface SetlistItem {
   maxLines: number;
   maxLinesOverride: number | null;
   verseOrder: string | null;
+  songVersionId: string | null;
+  songHeadVersionId?: string | null;
   notes: string | null;
   pageOverrides?: Record<string, PageOverride>;
 }
@@ -3479,6 +3503,7 @@ export const setlistItemInputSchema = z.object({
   maxLines: z.number().int().min(1).max(30).optional(),
   maxLinesOverride: z.number().int().min(1).max(30).nullable().optional(),
   verseOrder: z.string().trim().max(1000).optional().nullable(),
+  songVersionId: z.string().trim().max(100).optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
   confirmUnapprovedSong: z.boolean().optional(),
 });

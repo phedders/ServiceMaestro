@@ -2453,6 +2453,12 @@ body.resizing-live-queue {
   letter-spacing: 0.04em;
 }
 
+.version-badge {
+  border-color: rgba(76, 194, 255, 0.45);
+  background: rgba(76, 194, 255, 0.14);
+  color: #bae6fd;
+}
+
 .setlist-item-preview {
   margin-top: 5px;
   color: var(--muted);
@@ -5798,6 +5804,37 @@ body.resizing-live-queue {
 .verse-order-list {
   display: grid;
   gap: 6px;
+}
+
+.song-versions-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.song-version-list {
+  display: grid;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.song-version-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.song-version-row > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.song-version-row strong {
+  overflow-wrap: anywhere;
 }
 
 .verse-order-row {

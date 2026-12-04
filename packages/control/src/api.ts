@@ -76,6 +76,7 @@ import type {
   SiteScraperSearchResult,
   SiteScraperSongUpdateCheck,
   Song,
+  SongVersion,
   SongAlternative,
   SongDuplicateGroup,
   SongAsset,
@@ -346,6 +347,13 @@ export const api = {
   song: (id: string) => request<{ song: Song }>(`/api/songs/${id}`),
   songHistory: (id: string) =>
     request<{ history: SongHistory }>(`/api/songs/${id}/history`),
+  songVersions: (id: string) =>
+    request<{ versions: SongVersion[] }>(`/api/songs/${id}/versions`),
+  restoreSongVersion: (id: string, versionId: string) =>
+    request<{ song: Song; version: SongVersion }>(
+      `/api/songs/${id}/versions/${versionId}/restore`,
+      { method: "POST" },
+    ),
   songAlternatives: (id: string, q = "") =>
     request<{ alternatives: SongAlternative[] }>(
       `/api/songs/${id}/alternatives${q ? `?q=${encodeURIComponent(q)}` : ""}`,
