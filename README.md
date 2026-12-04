@@ -226,6 +226,7 @@ variables take precedence. Start from [`.env.example`](.env.example) and
 | `SM_TRUST_PROXY` | `false` | Trust forwarded headers from a reverse proxy |
 | `SM_MIXER_MAESTRO_SECRET` | empty | Shared HS256 secret for Mixer Maestro assertions; empty disables them |
 | `SM_MIXER_MAESTRO_TTL_SECONDS` | `60` | Mixer Maestro assertion lifetime, 10–300 seconds |
+| `SM_MIXER_MAESTRO_URL` | empty | Mixer Maestro base URL for the embedded workspace; empty hides the menu entry |
 
 For public or untrusted networks:
 

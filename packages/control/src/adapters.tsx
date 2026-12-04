@@ -15,6 +15,7 @@ export interface AdapterAvailability {
   midiEnabled: boolean;
   modes: IntegrationSettings;
   placements: AdapterPlacements;
+  mixerMaestroUrl: string;
   refresh: () => Promise<void>;
 }
 
@@ -36,6 +37,7 @@ const AdapterContext = createContext<AdapterAvailability>({
     midi: "off",
   },
   placements: DEFAULT_ADAPTER_PLACEMENTS,
+  mixerMaestroUrl: "",
   refresh: async () => undefined,
 });
 

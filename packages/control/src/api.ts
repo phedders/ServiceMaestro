@@ -488,8 +488,15 @@ export const api = {
       body: JSON.stringify(settings),
     }),
   integrationSettings: () =>
-    request<{ settings: IntegrationSettings; placements: AdapterPlacements }>(
-      "/api/integrations/settings",
+    request<{
+      settings: IntegrationSettings;
+      placements: AdapterPlacements;
+      mixerMaestroUrl: string;
+    }>("/api/integrations/settings"),
+  mixerMaestroAssertion: () =>
+    request<{ token: string; expiresAt: string }>(
+      "/api/auth/mixer-maestro/assertion",
+      { method: "POST" },
     ),
   saveIntegrationSettings: (settings: IntegrationSettings) =>
     request<{ settings: IntegrationSettings }>("/api/integrations/settings", {

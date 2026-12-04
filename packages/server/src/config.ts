@@ -51,6 +51,7 @@ interface FileServerConfig {
   logLevel?: unknown;
   mixerMaestroSecret?: unknown;
   mixerMaestroTtlSeconds?: unknown;
+  mixerMaestroUrl?: unknown;
 }
 
 interface FilePathsConfig {
@@ -433,6 +434,10 @@ export const MIXER_MAESTRO_TTL_SECONDS = Math.max(
     ),
   ),
 );
+export const MIXER_MAESTRO_URL = optionalOptionString(
+  "SM_MIXER_MAESTRO_URL",
+  serverConfig.mixerMaestroUrl,
+) ?? "";
 
 export const GIT_ENABLED = optionBool("SM_GIT_ENABLED", gitConfig.enabled, true);
 export const GIT_AUTO_SAVE = optionBool("SM_GIT_AUTO_SAVE", gitConfig.autoSave, true);

@@ -36,6 +36,7 @@ import Login from "./components/Login";
 import LivePage from "./pages/LivePage";
 import AutomatePage from "./pages/AutomatePage";
 import IntegrationPage from "./pages/IntegrationPage";
+import MixerMaestroPage from "./pages/MixerMaestroPage";
 import SetlistsPage from "./pages/SetlistsPage";
 import SongsPage from "./pages/SongsPage";
 import BiblePage from "./pages/BiblePage";
@@ -90,7 +91,8 @@ type Page =
   | "midi"
   | "archives"
   | "account"
-  | "help";
+  | "help"
+  | "mixer-maestro";
 
 type MenuSection = "features" | "external" | "experimental";
 
@@ -250,6 +252,7 @@ export default function App() {
   const [adapterPlacements, setAdapterPlacements] = useState<AdapterPlacements>(
     DEFAULT_ADAPTER_PLACEMENTS,
   );
+  const [mixerMaestroUrl, setMixerMaestroUrl] = useState("");
   const [churchSuiteConfigured, setChurchSuiteConfigured] = useState<boolean | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState<{
@@ -380,6 +383,7 @@ export default function App() {
       const result = await api.integrationSettings();
       setAdapters(result.settings);
       setAdapterPlacements(result.placements);
+      setMixerMaestroUrl(result.mixerMaestroUrl);
     } catch {
       setAdapters({
         songSelect: "off",
@@ -391,6 +395,7 @@ export default function App() {
         midi: "off",
       });
       setAdapterPlacements(DEFAULT_ADAPTER_PLACEMENTS);
+      setMixerMaestroUrl("");
     }
   }
 
@@ -456,9 +461,10 @@ export default function App() {
       midiEnabled: adapters.midi !== "off",
       modes: adapters,
       placements: adapterPlacements,
+      mixerMaestroUrl,
       refresh: refreshAdapters,
     }),
-    [adapters, adapterPlacements],
+    [adapters, adapterPlacements, mixerMaestroUrl],
   );
   const churchSuiteAvailable =
     adapterContext.churchSuiteEnabled &&
@@ -774,6 +780,7 @@ export default function App() {
       midi: "off",
     });
     setAdapterPlacements(DEFAULT_ADAPTER_PLACEMENTS);
+    setMixerMaestroUrl("");
   };
 
   function toggleMenu() {
@@ -873,6 +880,8 @@ export default function App() {
         return "My account";
       case "help":
         return "Help";
+      case "mixer-maestro":
+        return "Mixer Maestro";
     }
   }, [page]);
 
@@ -911,6 +920,11 @@ export default function App() {
   const automateVisible =
     canReadModule("live") &&
     INTEGRATION_IDS.some((id) => showIn(id, "automate"));
+  const mixerMaestroAvailable = Boolean(
+    user &&
+      adapterContext.mixerMaestroUrl &&
+      Object.values(user.mixerMaestro).some((level) => level !== "none"),
+  );
 
   const navVisibility: Record<LayoutPageId, boolean> = {
     live: canReadModule("live"),
@@ -991,6 +1005,7 @@ export default function App() {
 
   const readablePageOrder: Page[] = [
     "live",
+    "mixer-maestro",
     "automate",
     "mqtt-controls",
     "obs-controls",
@@ -1017,6 +1032,7 @@ export default function App() {
     if (candidate === "help" || candidate === "account") return true;
     if (candidate === "archives") return canUseArchives;
     if (candidate === "churchsuite") return churchSuiteAvailable;
+    if (candidate === "mixer-maestro") return mixerMaestroAvailable;
     if (
       candidate === "automate" ||
       candidate === "mqtt-controls" ||
@@ -1035,7 +1051,15 @@ export default function App() {
     if (canOpenPage(page)) return;
     const fallback = readablePageOrder.find(canOpenPage) ?? "help";
     setPage(fallback);
-  }, [user, page, canUseArchives, adapterPlacements, adapters, churchSuiteAvailable]);
+  }, [
+    user,
+    page,
+    canUseArchives,
+    adapterPlacements,
+    adapters,
+    churchSuiteAvailable,
+    adapterContext.mixerMaestroUrl,
+  ]);
   const menuPageActive = (
     [
       "backgrounds",
@@ -1043,6 +1067,7 @@ export default function App() {
       "dedupe",
       "mqtt",
       "midi",
+      "mixer-maestro",
       "archives",
       "tarp",
       "account",
@@ -1183,6 +1208,23 @@ export default function App() {
             })}
             {!externalViews.length && (
               <span className="nav-dropdown-empty">No views available</span>
+            )}
+            {mixerMaestroAvailable && (
+              <button
+                type="button"
+                className="nav-dropdown-link"
+                role="menuitem"
+                onClick={() => {
+                  setPage("mixer-maestro");
+                  close();
+                }}
+                title="Open the embedded Mixer Maestro workspace"
+              >
+                <span>Mixer Maestro</span>
+                <span className="nav-dropdown-external" aria-hidden="true">
+                  ◫
+                </span>
+              </button>
             )}
             {adapterContext.mqttEnabled && (
               <MqttControls placement="menu" notify={notify} onPublished={close} />
@@ -1886,6 +1928,7 @@ export default function App() {
               notify={notify}
             />
           )}
+          {page === "mixer-maestro" && <MixerMaestroPage />}
           {page === "automate" && <AutomatePage notify={notify} />}
           {page === "mqtt-controls" && (
             <IntegrationPage integration="mqtt" notify={notify} />

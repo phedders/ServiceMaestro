@@ -8813,6 +8813,19 @@ body.resizing-live-queue {
   text-transform: uppercase;
 }
 
+.mixer-maestro-page {
+  display: grid;
+  gap: 10px;
+}
+
+.mixer-maestro-frame {
+  width: 100%;
+  min-height: calc(100vh - 190px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0b1118;
+}
+
 .mqtt-controls {
   display: flex;
   flex-wrap: wrap;

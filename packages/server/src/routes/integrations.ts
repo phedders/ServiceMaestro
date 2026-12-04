@@ -3,6 +3,7 @@ import { integrationSettingsSchema } from "@sm/shared";
 import { requireAuth, requireRole } from "../auth.js";
 import { getIntegrationSettings, saveIntegrationSettings } from "../integrations.js";
 import { getAdapterPlacements } from "../integration-placements.js";
+import { MIXER_MAESTRO_URL } from "../config.js";
 import { saveSharedSettingsToGit } from "../git-store.js";
 import { live } from "../live.js";
 import { reloadMqttBridge } from "../mqtt-bridge.js";
@@ -21,6 +22,7 @@ export async function integrationRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/integrations/settings", { preHandler: requireAuth }, async () => ({
     settings: getIntegrationSettings(),
     placements: getAdapterPlacements(),
+    mixerMaestroUrl: MIXER_MAESTRO_URL,
   }));
 
   app.put(

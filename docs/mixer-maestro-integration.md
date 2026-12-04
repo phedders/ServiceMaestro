@@ -1,6 +1,6 @@
 # Mixer Maestro integration notes
 
-> Status: Service Maestro assertion endpoint and grant derivation are implemented. Reverse proxy, iframe bootstrap and Mixer Maestro verification remain outstanding.
+> Status: Service Maestro assertion endpoint, grant derivation, per-user overrides and the iframe/postMessage bootstrap are implemented. Reverse proxy, WebSocket authentication and Mixer Maestro-side verification remain outstanding.
 
 Recommendations from the Mixer Maestro work for connecting the two projects.
 Mixer Maestro is a single-origin Bun app with five sub-apps:
@@ -23,8 +23,9 @@ Service Maestro now provides:
 - `SM_MIXER_MAESTRO_TTL_SECONDS` for the assertion lifetime, defaulting to 60 seconds and clamped to 10–300 seconds.
 - Role/module-permission grant derivation exposed as `mixerMaestro` on `PublicUser`.
 - Optional per-user grant overrides in **Users and access**, stored with the user and ignored for administrators.
+- `SM_MIXER_MAESTRO_URL` enables an embedded **Mixer Maestro** workspace and menu entry. The page refreshes the assertion and posts it to the iframe with an explicit target origin.
 
-Still outstanding: the reverse proxy or iframe bootstrap, WebSocket authentication, Mixer Maestro-side verification, and the menu/embed entry point.
+Still outstanding: the same-origin reverse proxy, WebSocket authentication inside Mixer Maestro, Mixer Maestro-side assertion verification and the proxy/iframe deployment documentation.
 
 ## Recommended integration
 
@@ -164,8 +165,9 @@ not replace service-maestro in the embedded deployment.
 1. **Done** — `POST /api/auth/mixer-maestro/assertion` with HS256 and a configurable 60s default TTL.
 2. **Done** — `mixerMaestro` grants on `PublicUser`, derived from role/module permissions,
    with optional per-user overrides.
-3. Reverse proxy `/mixer-maestro/*` with the header and WebSocket support.
-4. Verify in Mixer Maestro:
+3. **Iframe bootstrap implemented** — enable it with `SM_MIXER_MAESTRO_URL`; the page refreshes the assertion and posts it to the iframe.
+4. Reverse proxy `/mixer-maestro/*` with the header and WebSocket support, or finish the cross-origin iframe flow.
+5. Verify in Mixer Maestro:
    - `/mixer` accepts the assertion and opens as the mapped user;
    - `/flows` is view-only;
    - `/proxy` and `/surfaces` are hidden for non-admin grants;
