@@ -13,6 +13,7 @@ import { db } from "./db.js";
 import { getAsset, listAssets, saveAsset } from "./assets.js";
 import { addDefaultVerseTags } from "./lyrics.js";
 import { exportTarpBundle, importTarpBundle, tarpBundleSchema } from "./tarp-export.js";
+import { parseSongVersions, songVersionExists } from "./song-versions.js";
 
 const FORMAT = "sm.setlist";
 const FORMAT_VERSION = 1;
@@ -36,6 +37,8 @@ const songSchema = z.object({
   verseOrders: z
     .array(z.object({ name: z.string(), order: z.string() }))
     .optional(),
+  headVersionId: z.string().nullable().optional(),
+  versions: z.array(z.unknown()).optional(),
 });
 
 const itemSchema = z.object({
@@ -48,6 +51,7 @@ const itemSchema = z.object({
   maxLines: z.number().int().optional(),
   maxLinesOverride: z.number().int().nullable().optional(),
   verseOrder: z.string().nullable().optional(),
+  songVersionId: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
   content: z.string().nullable().optional(),
   contentSource: z.enum(["text", "bible"]).optional(),
@@ -175,10 +179,12 @@ function songRow(id: string): {
   source_ref: string | null;
   approved_by: string | null;
   approved_at: string | null;
+  versions_json: string | null;
+  head_version_id: string | null;
 } | undefined {
   return db
     .prepare(
-      "SELECT id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order, lyrics_markdown, songselect_info, source, source_ref, approved_by, approved_at FROM songs WHERE id = ?",
+      "SELECT id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order, lyrics_markdown, songselect_info, source, source_ref, approved_by, approved_at, versions_json, head_version_id FROM songs WHERE id = ?",
     )
     .get(id) as
     | {
@@ -197,6 +203,8 @@ function songRow(id: string): {
         source_ref: string | null;
         approved_by: string | null;
         approved_at: string | null;
+        versions_json: string | null;
+        head_version_id: string | null;
       }
     | undefined;
 }
@@ -251,6 +259,7 @@ export function buildSetlistExport(
     max_lines: number;
     max_lines_override: number | null;
     verse_order: string | null;
+    song_version_id: string | null;
     notes: string | null;
     churchsuite_item_id: number | null;
     churchsuite_snapshot: string | null;
@@ -297,6 +306,7 @@ export function buildSetlistExport(
         maxLines: row.max_lines,
         maxLinesOverride: row.max_lines_override ?? null,
         verseOrder: row.verse_order,
+        songVersionId: row.song_version_id ?? null,
         notes: row.notes,
         content: row.content,
         format: null,
@@ -323,6 +333,8 @@ export function buildSetlistExport(
               approvedBy: song.approved_by,
               approvedAt: song.approved_at,
               verseOrders: songVerseOrders(song.id),
+              headVersionId: song.head_version_id,
+              versions: parseSongVersions(song.versions_json),
             }
           : null,
         assetIds,
@@ -525,8 +537,8 @@ export function importSetlistFile(
      (id, setlist_id, position, kind, song_id, title, content, content_source,
       text_format, text_align, image_fit, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-      verse_order, notes, churchsuite_item_id, churchsuite_snapshot)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      verse_order, song_version_id, notes, churchsuite_item_id, churchsuite_snapshot)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   let importedItems = 0;
@@ -551,12 +563,15 @@ export function importSetlistFile(
         songsMatched += 1;
       } else if (item.song?.lyrics) {
         songId = randomUUID();
+        const embeddedVersions = parseSongVersions(
+          item.song.versions ? JSON.stringify(item.song.versions) : null,
+        );
         db.prepare(
           `INSERT INTO songs
            (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
             lyrics_markdown, songselect_info, source, source_ref, approved_by, approved_at,
-            source_format, source_path, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', NULL, ?, ?)`,
+            source_format, source_path, versions_json, head_version_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', NULL, ?, ?, ?, ?)`,
         ).run(
           songId,
           item.song.title,
@@ -573,6 +588,10 @@ export function importSetlistFile(
           item.song.sourceRef ?? null,
           item.song.approvedBy ?? null,
           item.song.approvedAt ?? null,
+          embeddedVersions.length ? JSON.stringify(embeddedVersions) : null,
+          item.song.headVersionId ??
+            embeddedVersions[embeddedVersions.length - 1]?.id ??
+            null,
           now,
           now,
         );
@@ -616,6 +635,11 @@ export function importSetlistFile(
       maxLinesOverride ?? 4,
       maxLinesOverride,
       item.verseOrder ?? null,
+      songId &&
+      item.songVersionId &&
+      songVersionExists(songId, item.songVersionId)
+        ? item.songVersionId
+        : null,
       item.notes ?? null,
       item.churchsuiteItemId ?? null,
       item.churchsuiteSnapshot ?? null,

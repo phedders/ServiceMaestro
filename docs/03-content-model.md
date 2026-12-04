@@ -197,7 +197,7 @@ Songs are versioned so a set list can pin exactly what was rehearsed:
 - If the library has a newer version, the set list editor shows a **New version** badge with **Update version**; nothing changes until the operator chooses it. Items without a pinned version continue to follow the current song (the behaviour for older set lists and imports).
 - The song editor's **Version history** panel lists versions and can **Restore** any version. Restoring appends a new head version with the old content; history is never overwritten.
 - Deleting a song soft-deletes it; versions referenced by set lists remain resolvable.
-- **Sync note:** version snapshots and set-list pins are currently server-local. The songs Git repository stores the current song content; a later change can carry version history and pins through the shared manifests.
+- **Sync:** version snapshots travel in the songs Git JSON, and set-list items carry their pinned `songVersionId` in JSON/bundle exports and Git set-list manifests. Self-contained bundles also embed the song's version history, so another server can resolve the pinned snapshot.
 
 API:
 
@@ -595,7 +595,7 @@ Roles:
 ## 11. Open decisions
 
 1. **Live apply default** — confirm "after current item" as the default, with "apply now" as an explicit override.
-2. **Song pinning** — confirm immutable versions pin into set lists (recommended) vs always following the latest library version.
+2. **Song pinning** — implemented: immutable versions pin into set lists, with an explicit **Update version** action. Items without a pin continue to follow the latest library version.
 3. **Chord translation scope** — semitone/key transposition only for v1, or also Nashville/Roman numeral display and capo hints.
 4. **Theme CSS** — allow scoped admin CSS (recommended) or restrict to tokens/modules only.
 5. **Authentication** — local accounts (default), shared operator password, or SSO.

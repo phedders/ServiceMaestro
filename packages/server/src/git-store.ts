@@ -8,6 +8,11 @@ import { ASSETS_DIR, DATA_DIR } from "./config.js";
 import { getAsset, listAssets } from "./assets.js";
 import { db } from "./db.js";
 import {
+  ensureSongVersion,
+  parseSongVersions,
+  songVersionExists,
+} from "./song-versions.js";
+import {
   GIT_AUTHOR_EMAIL,
   GIT_AUTHOR_NAME,
   GIT_ENABLED,
@@ -82,6 +87,8 @@ const songFileSchema = z.object({
   differentFromIds: z.array(z.string()).optional(),
   alternativeIds: z.array(z.string()).optional(),
   verseOrders: z.array(z.object({ name: z.string(), order: z.string() })).optional(),
+  headVersionId: z.string().nullish(),
+  versions: z.array(z.unknown()).optional(),
   assets: z
     .array(
       z.object({
@@ -495,6 +502,12 @@ function songJson(id: string): string | null {
       }
     | undefined;
   if (!row) return null;
+  ensureSongVersion(id);
+  const storedVersions = (
+    db.prepare("SELECT versions_json FROM songs WHERE id = ?").get(id) as
+      | { versions_json: string | null }
+      | undefined
+  )?.versions_json;
   const verseOrders = (
     db
       .prepare("SELECT name, order_text FROM song_verse_orders WHERE song_id = ? ORDER BY name COLLATE NOCASE")
@@ -538,6 +551,13 @@ function songJson(id: string): string | null {
       })(),
       alternativeIds,
       verseOrders,
+      headVersionId:
+        (
+          db.prepare("SELECT head_version_id FROM songs WHERE id = ?").get(id) as
+            | { head_version_id: string | null }
+            | undefined
+        )?.head_version_id ?? null,
+      versions: parseSongVersions(storedVersions),
       assets: (() => {
         const assets = songAssets(id);
         return assets.length ? assets : undefined;
@@ -649,8 +669,8 @@ function importSetlist(manifest: SetlistManifest): void {
      (id, setlist_id, position, kind, song_id, title, content, content_source,
       text_format, text_align, image_fit, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-      verse_order, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      verse_order, song_version_id, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   for (const item of manifest.items) {
@@ -664,10 +684,14 @@ function importSetlist(manifest: SetlistManifest): void {
         songId = `git-${manifest.setlist.id}-${item.position}`;
         const exists = db.prepare("SELECT id FROM songs WHERE id = ?").get(songId);
         if (!exists) {
+          const embeddedVersions = parseSongVersions(
+            item.song.versions ? JSON.stringify(item.song.versions) : null,
+          );
           db.prepare(
             `INSERT INTO songs
-             (id, title, author, copyright, ccli, key, lyrics, verse_order, source_format, source_path, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'git', NULL, ?, ?)`,
+             (id, title, author, copyright, ccli, key, lyrics, verse_order,
+              versions_json, head_version_id, source_format, source_path, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'git', NULL, ?, ?)`,
           ).run(
             songId,
             item.song.title,
@@ -677,6 +701,10 @@ function importSetlist(manifest: SetlistManifest): void {
             item.song.key ?? null,
             addDefaultVerseTags(item.song.lyrics),
             item.song.verseOrder ?? null,
+            embeddedVersions.length ? JSON.stringify(embeddedVersions) : null,
+            item.song.headVersionId ??
+              embeddedVersions[embeddedVersions.length - 1]?.id ??
+              null,
             now,
             now,
           );
@@ -713,6 +741,11 @@ function importSetlist(manifest: SetlistManifest): void {
       maxLinesOverride ?? 4,
       maxLinesOverride,
       item.verseOrder ?? null,
+      songId &&
+      item.songVersionId &&
+      songVersionExists(songId, item.songVersionId)
+        ? item.songVersionId
+        : null,
       item.notes ?? null,
     );
   }
@@ -728,13 +761,18 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
       const parsed = songFileSchema.safeParse(JSON.parse(fs.readFileSync(path.join(dir, name), "utf8")));
       if (!parsed.success) continue;
       const song = parsed.data;
+      const versionsJson = song.versions?.length ? JSON.stringify(song.versions) : null;
+      const headVersionId = song.headVersionId ?? null;
       const existing = db.prepare("SELECT id FROM songs WHERE id = ?").get(song.id);
       if (existing) {
         db.prepare(
           `UPDATE songs SET title = ?, alternate_titles = ?, author = ?, copyright = ?, ccli = ?, key = ?, lyrics = ?,
              verse_order = ?, lyrics_markdown = ?, songselect_info = ?, source = COALESCE(?, source),
              source_ref = COALESCE(?, source_ref), approved_by = ?, approved_at = ?,
-             priority = ?, different_from_ids = ?, archived_at = ?, updated_at = ? WHERE id = ?`,
+             priority = ?, different_from_ids = ?, archived_at = ?,
+             versions_json = COALESCE(?, versions_json),
+             head_version_id = COALESCE(?, head_version_id),
+             updated_at = ? WHERE id = ?`,
         ).run(
           song.title,
           song.alternateTitles ?? null,
@@ -753,6 +791,8 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
           song.priority ?? 0,
           JSON.stringify(song.differentFromIds ?? []),
           song.archivedAt ?? null,
+          versionsJson,
+          headVersionId,
           song.updatedAt ?? new Date().toISOString(),
           song.id,
         );
@@ -761,8 +801,9 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
           `INSERT INTO songs
            (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
             lyrics_markdown, songselect_info, source, source_ref, approved_by, approved_at,
-            priority, different_from_ids, source_format, source_path, archived_at, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'git', NULL, ?, ?, ?)`,
+            priority, different_from_ids, source_format, source_path, archived_at,
+            versions_json, head_version_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'git', NULL, ?, ?, ?, ?, ?)`,
         ).run(
           song.id,
           song.title,
@@ -782,6 +823,8 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
           song.priority ?? 0,
           JSON.stringify(song.differentFromIds ?? []),
           song.archivedAt ?? null,
+          versionsJson,
+          headVersionId,
           song.createdAt ?? new Date().toISOString(),
           song.updatedAt ?? new Date().toISOString(),
         );
