@@ -48,6 +48,13 @@ export default function MixerMaestroPage() {
     target.postMessage({ type: "mixer-maestro:auth", token }, embed.origin);
   }, [embed, token]);
 
+  const openExternal = useCallback(() => {
+    if (!token || !embed) return;
+    const url = new URL(embed.url);
+    url.searchParams.set("token", token);
+    window.open(url.toString(), "_blank", "noopener,noreferrer");
+  }, [embed, token]);
+
   useEffect(() => {
     sendAssertion();
   }, [sendAssertion]);
@@ -77,8 +84,19 @@ export default function MixerMaestroPage() {
       <section className="panel">
         <h1>Mixer Maestro</h1>
         <p className="banner error">
-          Mixer Maestro must use HTTPS or be served under the Service Maestro origin.
+          The embedded Mixer Maestro URL uses HTTP while Service Maestro is HTTPS, so the
+          browser will block the iframe. Use an HTTPS Mixer Maestro URL for the final
+          deployment.
         </p>
+        <p className="hint">
+          For testing, open Mixer Maestro in a new tab. The short-lived assertion is passed
+          in the URL and exchanged for a session there.
+        </p>
+        <div className="button-row">
+          <button type="button" className="button primary" onClick={openExternal} disabled={!token}>
+            Open Mixer Maestro in a new tab
+          </button>
+        </div>
       </section>
     );
   }
@@ -100,9 +118,15 @@ export default function MixerMaestroPage() {
       {error && <p className="banner error">{error}</p>}
       {expiresAt && (
         <p className="hint">
-          Assertion valid until {new Date(expiresAt).toLocaleTimeString()}.
+          Assertion valid until {new Date(expiresAt).toLocaleTimeString()}. If the iframe is
+          blocked by the browser, open it in a new tab.
         </p>
       )}
+      <div className="button-row">
+        <button type="button" className="button ghost small" onClick={openExternal} disabled={!token}>
+          Open in new tab
+        </button>
+      </div>
       <iframe
         ref={iframeRef}
         className="mixer-maestro-frame"
