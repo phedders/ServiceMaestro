@@ -343,6 +343,7 @@ function ensureColumn(table: string, column: string, definition: string): void {
 
 ensureColumn("users", "permissions_json", "TEXT");
 ensureColumn("users", "read_permissions_json", "TEXT");
+ensureColumn("users", "mixer_maestro_json", "TEXT");
 ensureColumn("users", "song_approval", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("songs", "priority", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("songs", "different_from_ids", "TEXT NOT NULL DEFAULT '[]'");

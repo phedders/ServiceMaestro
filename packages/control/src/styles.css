@@ -3186,6 +3186,37 @@ body.resizing-live-queue {
   font-size: 0.72rem;
 }
 
+.mixer-grants-editor {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mixer-grants-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mixer-grants-grid label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.mixer-grants-grid select {
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 900px) {
+  .mixer-grants-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .permission-rows {
   display: grid;
   gap: 8px;

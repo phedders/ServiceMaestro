@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import {
+  MIXER_MAESTRO_APPS,
+  MIXER_MAESTRO_GRANT_LEVELS,
   MODULE_PERMISSIONS,
   defaultPermissionsForRole,
   defaultReadPermissionsForRole,
+  type MixerMaestroApp,
+  type MixerMaestroGrantLevel,
+  type MixerMaestroGrants,
   type ModulePermissions,
   type PublicUser,
   type Role,
@@ -19,6 +24,7 @@ interface UserDraft {
   permissions: ModulePermissions;
   readPermissions: ModulePermissions;
   songApproval: boolean;
+  mixerMaestroOverride: MixerMaestroGrants | null;
 }
 
 const ROLE_OPTIONS: Role[] = ["admin", "editor", "operator", "musician", "viewer"];
@@ -73,6 +79,9 @@ function draftFromUser(user: UserManagementEntry): UserDraft {
     permissions: { ...user.permissions },
     readPermissions: { ...user.readPermissions },
     songApproval: user.songApproval,
+    mixerMaestroOverride: user.mixerMaestroOverride
+      ? { ...user.mixerMaestroOverride }
+      : null,
   };
 }
 
@@ -206,6 +215,7 @@ export function UsersPanel({
         permissions: draft.permissions,
         readPermissions: draft.readPermissions,
         songApproval: draft.songApproval,
+        mixerMaestro: draft.mixerMaestroOverride,
       });
       await loadUsers();
       notify(`Updated ${draft.username}`);
@@ -350,6 +360,11 @@ export function UsersPanel({
                 after: draft.username,
               },
               { label: "Role", before: baseline.role, after: draft.role },
+              {
+                label: "Mixer Maestro grants",
+                before: baseline.mixerMaestroOverride,
+                after: draft.mixerMaestroOverride,
+              },
               ...MODULE_PERMISSIONS.flatMap((module) => [
                 {
                   label: `${module.label} read access`,
@@ -425,7 +440,8 @@ export function UsersPanel({
 
                 {draft.role === "admin" ? (
                   <p className="hint">
-                    Administrators always have full read and write access and can approve songs.
+                    Administrators always have full read and write access, can approve songs, and
+                    always receive full Mixer Maestro grants.
                   </p>
                 ) : (
                   <>
@@ -452,6 +468,13 @@ export function UsersPanel({
                       />
                       Can approve songs
                     </label>
+                    <MixerMaestroGrantsEditor
+                      value={draft.mixerMaestroOverride}
+                      defaults={user.mixerMaestro}
+                      onChange={(mixerMaestroOverride) =>
+                        patchDraft(user.id, { mixerMaestroOverride })
+                      }
+                    />
                   </>
                 )}
 
@@ -512,6 +535,71 @@ export function UsersPanel({
         </div>
       </section>
     </section>
+  );
+}
+
+const MIXER_APP_LABELS: Record<MixerMaestroApp, string> = {
+  main: "Main",
+  flows: "Flows",
+  mixer: "Mixer",
+  proxy: "Proxy",
+  surfaces: "Surfaces",
+};
+
+function MixerMaestroGrantsEditor({
+  value,
+  defaults,
+  onChange,
+}: {
+  value: MixerMaestroGrants | null;
+  defaults: MixerMaestroGrants;
+  onChange: (value: MixerMaestroGrants | null) => void;
+}) {
+  return (
+    <div className="mixer-grants-editor">
+      <label
+        className="checkbox"
+        title="Override the Mixer Maestro grants normally derived from this user's role and permissions"
+      >
+        <input
+          type="checkbox"
+          checked={value !== null}
+          onChange={(event) => onChange(event.target.checked ? { ...defaults } : null)}
+        />
+        Override Mixer Maestro grants
+      </label>
+      {value ? (
+        <div className="mixer-grants-grid">
+          {MIXER_MAESTRO_APPS.map((app) => (
+            <label key={app}>
+              {MIXER_APP_LABELS[app]}
+              <select
+                value={value[app]}
+                onChange={(event) =>
+                  onChange({
+                    ...value,
+                    [app]: event.target.value as MixerMaestroGrantLevel,
+                  })
+                }
+              >
+                {MIXER_MAESTRO_GRANT_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    {level}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      ) : (
+        <span className="hint">
+          Role defaults:{" "}
+          {MIXER_MAESTRO_APPS.map(
+            (app) => `${MIXER_APP_LABELS[app]} ${defaults[app]}`,
+          ).join(" · ")}
+        </span>
+      )}
+    </div>
   );
 }
 

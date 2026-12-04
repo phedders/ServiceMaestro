@@ -22,6 +22,7 @@ Service Maestro now provides:
 - `SM_MIXER_MAESTRO_SECRET` for the shared signing secret. Leave it empty to keep the endpoint disabled with `503`.
 - `SM_MIXER_MAESTRO_TTL_SECONDS` for the assertion lifetime, defaulting to 60 seconds and clamped to 10–300 seconds.
 - Role/module-permission grant derivation exposed as `mixerMaestro` on `PublicUser`.
+- Optional per-user grant overrides in **Users and access**, stored with the user and ignored for administrators.
 
 Still outstanding: the reverse proxy or iframe bootstrap, WebSocket authentication, Mixer Maestro-side verification, and the menu/embed entry point.
 
@@ -161,8 +162,8 @@ not replace service-maestro in the embedded deployment.
 ### 7. Minimal first version
 
 1. **Done** — `POST /api/auth/mixer-maestro/assertion` with HS256 and a configurable 60s default TTL.
-2. **Done** — `mixerMaestro` grants on `PublicUser`, derived from role/module permissions.
-   Optional per-user overrides are still outstanding.
+2. **Done** — `mixerMaestro` grants on `PublicUser`, derived from role/module permissions,
+   with optional per-user overrides.
 3. Reverse proxy `/mixer-maestro/*` with the header and WebSocket support.
 4. Verify in Mixer Maestro:
    - `/mixer` accepts the assertion and opens as the mapped user;

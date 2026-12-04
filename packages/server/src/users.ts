@@ -4,6 +4,8 @@ import {
   defaultReadPermissionsForRole,
   emptyModulePermissions,
   mixerMaestroGrantsForUser,
+  mixerMaestroGrantsSchema,
+  type MixerMaestroGrants,
   type ModulePermissions,
   type PermissionModule,
   type PublicUser,
@@ -19,6 +21,7 @@ export interface UserRow {
   role: Role;
   permissions_json: string | null;
   read_permissions_json: string | null;
+  mixer_maestro_json: string | null;
   song_approval: number | null;
   created_at: string;
 }
@@ -75,6 +78,20 @@ export function parseStoredReadPermissions(raw: string | null, role: Role): Modu
   }
 }
 
+export function parseStoredMixerMaestro(raw: string | null): MixerMaestroGrants | null {
+  if (!raw) return null;
+  try {
+    const parsed = mixerMaestroGrantsSchema.safeParse(JSON.parse(raw) as unknown);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function serializeMixerMaestro(grants: MixerMaestroGrants | null): string | null {
+  return grants ? JSON.stringify(grants) : null;
+}
+
 /** Write access only applies to modules the user can read. */
 export function applyReadAccess(
   readPermissions: ModulePermissions,
@@ -98,6 +115,8 @@ export function mapUser(row: UserRow): PublicUser {
     readPermissions,
     parseStoredPermissions(row.permissions_json, role),
   );
+  const mixerMaestroOverride =
+    role === "admin" ? null : parseStoredMixerMaestro(row.mixer_maestro_json);
   return {
     id: row.id,
     username: row.username,
@@ -105,7 +124,8 @@ export function mapUser(row: UserRow): PublicUser {
     permissions,
     readPermissions,
     songApproval: Boolean(row.song_approval),
-    mixerMaestro: mixerMaestroGrantsForUser({ role, permissions }),
+    mixerMaestro:
+      mixerMaestroOverride ?? mixerMaestroGrantsForUser({ role, permissions }),
   };
 }
 
@@ -113,7 +133,7 @@ export function getUserById(id: string): UserRow | null {
   return (
     (db
       .prepare(
-        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, song_approval, created_at FROM users WHERE id = ?",
+        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, mixer_maestro_json, song_approval, created_at FROM users WHERE id = ?",
       )
       .get(id) as UserRow | undefined) ?? null
   );
@@ -123,7 +143,7 @@ export function getUserByUsername(username: string): UserRow | null {
   return (
     (db
       .prepare(
-        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, song_approval, created_at FROM users WHERE username = ?",
+        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, mixer_maestro_json, song_approval, created_at FROM users WHERE username = ?",
       )
       .get(username) as UserRow | undefined) ?? null
   );
@@ -133,7 +153,7 @@ export function listUserManagementEntries(): UserManagementEntry[] {
   const rows = db
     .prepare(
       `SELECT u.id, u.username, u.role, u.permissions_json, u.read_permissions_json,
-              u.song_approval, u.created_at,
+              u.mixer_maestro_json, u.song_approval, u.created_at,
               (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id) AS passkey_count
        FROM users u ORDER BY u.username COLLATE NOCASE`,
     )
@@ -147,6 +167,9 @@ export function listUserManagementEntries(): UserManagementEntry[] {
       permissions: user.permissions,
       readPermissions: user.readPermissions,
       songApproval: user.songApproval,
+      mixerMaestro: user.mixerMaestro,
+      mixerMaestroOverride:
+        user.role === "admin" ? null : parseStoredMixerMaestro(row.mixer_maestro_json),
       passkeyCount: row.passkey_count,
       createdAt: row.created_at,
     };

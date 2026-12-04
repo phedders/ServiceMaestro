@@ -41,6 +41,7 @@ import type {
   LayoutState,
   LiveState,
   ModulePermissions,
+  MixerMaestroGrants,
   MqttPublicControl,
   ObsPublicControl,
   ObsSceneList,
@@ -255,6 +256,7 @@ export const api = {
     permissions: ModulePermissions;
     readPermissions: ModulePermissions;
     songApproval?: boolean;
+    mixerMaestro?: MixerMaestroGrants | null;
   }) =>
     request<{ user: UserManagementEntry }>("/api/users", {
       method: "POST",
@@ -268,6 +270,7 @@ export const api = {
       permissions?: ModulePermissions;
       readPermissions?: ModulePermissions;
       songApproval?: boolean;
+      mixerMaestro?: MixerMaestroGrants | null;
     },
   ) =>
     request<{ user: UserManagementEntry }>(`/api/users/${id}`, {

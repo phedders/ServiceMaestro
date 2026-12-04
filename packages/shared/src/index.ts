@@ -109,6 +109,16 @@ export function mixerMaestroGrantsForUser(user: {
   };
 }
 
+export const mixerMaestroGrantLevelSchema = z.enum(MIXER_MAESTRO_GRANT_LEVELS);
+
+export const mixerMaestroGrantsSchema = z.object({
+  main: mixerMaestroGrantLevelSchema,
+  flows: mixerMaestroGrantLevelSchema,
+  mixer: mixerMaestroGrantLevelSchema,
+  proxy: mixerMaestroGrantLevelSchema,
+  surfaces: mixerMaestroGrantLevelSchema,
+});
+
 export interface PublicUser {
   id: string;
   username: string;
@@ -126,6 +136,8 @@ export interface UserManagementEntry {
   permissions: ModulePermissions;
   readPermissions: ModulePermissions;
   songApproval: boolean;
+  mixerMaestro: MixerMaestroGrants;
+  mixerMaestroOverride: MixerMaestroGrants | null;
   passkeyCount: number;
   createdAt: string;
 }
@@ -3257,6 +3269,7 @@ export const userCreateSchema = z.object({
   permissions: z.record(z.boolean()).optional(),
   readPermissions: z.record(z.boolean()).optional(),
   songApproval: z.boolean().optional(),
+  mixerMaestro: mixerMaestroGrantsSchema.nullable().optional(),
 });
 
 export const userUpdateSchema = z.object({
@@ -3265,6 +3278,7 @@ export const userUpdateSchema = z.object({
   permissions: z.record(z.boolean()).optional(),
   readPermissions: z.record(z.boolean()).optional(),
   songApproval: z.boolean().optional(),
+  mixerMaestro: mixerMaestroGrantsSchema.nullable().optional(),
 });
 
 export const userPasswordResetSchema = z.object({

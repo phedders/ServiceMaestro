@@ -6,6 +6,7 @@ import {
   userCreateSchema,
   userPasswordResetSchema,
   userUpdateSchema,
+  type MixerMaestroGrants,
   type Role,
 } from "@sm/shared";
 import { requireAuth, requireRole, deleteUserSessions } from "../auth.js";
@@ -18,8 +19,10 @@ import {
   listUserManagementEntries,
   normalizePermissions,
   normalizeReadPermissions,
+  parseStoredMixerMaestro,
   parseStoredPermissions,
   parseStoredReadPermissions,
+  serializeMixerMaestro,
   serializePermissions,
 } from "../users.js";
 
@@ -57,8 +60,8 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       db.prepare(
         `INSERT INTO users
            (id, username, password_hash, role, permissions_json, read_permissions_json,
-            song_approval, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            mixer_maestro_json, song_approval, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         data.username,
@@ -66,6 +69,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         data.role,
         serializePermissions(permissions),
         serializePermissions(readPermissions),
+        serializeMixerMaestro(data.role === "admin" ? null : (data.mixerMaestro ?? null)),
         songApproval ? 1 : 0,
         new Date().toISOString(),
       );
@@ -116,16 +120,23 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         data.songApproval !== undefined
           ? data.songApproval
           : Boolean(existing.song_approval);
+      const mixerMaestro: MixerMaestroGrants | null =
+        nextRole === "admin"
+          ? null
+          : data.mixerMaestro !== undefined
+            ? data.mixerMaestro
+            : parseStoredMixerMaestro(existing.mixer_maestro_json);
       db.prepare(
         `UPDATE users
             SET username = ?, role = ?, permissions_json = ?, read_permissions_json = ?,
-                song_approval = ?
+                mixer_maestro_json = ?, song_approval = ?
           WHERE id = ?`,
       ).run(
         data.username ?? existing.username,
         nextRole,
         serializePermissions(permissions),
         serializePermissions(readPermissions),
+        serializeMixerMaestro(mixerMaestro),
         songApproval ? 1 : 0,
         id,
       );
