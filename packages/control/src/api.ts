@@ -631,7 +631,7 @@ export const api = {
     ),
   resolveGitConflict: (
     name: string,
-    action: "pull" | "retry" | "discard-local" | "conflict-copy",
+    action: "pull" | "retry" | "discard-local" | "conflict-copy" | "take-remote",
   ) =>
     request<{ ok: true; repositories: GitStatus["repositories"] }>(
       `/api/git/repos/${encodeURIComponent(name)}/resolve`,
@@ -642,7 +642,7 @@ export const api = {
     ),
   resolveGitConflictById: (
     id: string,
-    action: "pull" | "retry" | "discard-local" | "conflict-copy",
+    action: "pull" | "retry" | "discard-local" | "conflict-copy" | "take-remote",
   ) =>
     request<{ ok: true; repositories: GitStatus["repositories"] }>(
       `/api/git/conflicts/${encodeURIComponent(id)}/resolve`,

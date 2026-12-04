@@ -1089,6 +1089,33 @@ export interface SongConflictCopyResult {
   resolved: boolean;
 }
 
+async function finishConflictResolution(
+  runtime: RepoRuntime,
+  message: string,
+): Promise<boolean> {
+  await runtime.git.add(["-A"]);
+  const status = await runtime.git.status();
+  if (status.files.length) {
+    await runtime.git.commit(message);
+  }
+  const branch = runtime.config.branch;
+  await runtime.git.raw(["fetch", "origin", branch]);
+  try {
+    await runtime.git.raw(["merge", "--no-edit", `origin/${branch}`]);
+  } catch (error) {
+    await runtime.git.raw(["merge", "--abort"]).catch(() => undefined);
+    runtime.lastError = `Merge failed: ${safeError(error, runtime.config.remote)}`;
+    await captureConflict(runtime, "pull", error);
+    throw new Error(runtime.lastError);
+  }
+  runtime.localCommit = (await runtime.git.revparse(["HEAD"])).trim() || null;
+  runtime.lastError = null;
+  runtime.conflict = null;
+  await refreshRepoData(runtime);
+  await pushRuntime(runtime);
+  return !runtime.conflict;
+}
+
 export async function createSongConflictCopies(
   name: string,
 ): Promise<SongConflictCopyResult> {
@@ -1167,26 +1194,11 @@ export async function createSongConflictCopies(
     if (!copies.length) {
       throw new Error("No conflicting songs could be copied");
     }
-    await runtime.git.add(["-A"]);
-    const status = await runtime.git.status();
-    if (status.files.length) {
-      await runtime.git.commit("songs: preserve conflict copies");
-    }
-    await runtime.git.raw(["fetch", "origin", branch]);
-    try {
-      await runtime.git.raw(["merge", "--no-edit", `origin/${branch}`]);
-    } catch (error) {
-      await runtime.git.raw(["merge", "--abort"]).catch(() => undefined);
-      runtime.lastError = `Merge failed: ${safeError(error, runtime.config.remote)}`;
-      await captureConflict(runtime, "pull", error);
-      throw new Error(runtime.lastError);
-    }
-    runtime.localCommit = (await runtime.git.revparse(["HEAD"])).trim() || null;
-    runtime.lastError = null;
-    runtime.conflict = null;
-    await refreshRepoData(runtime);
-    await pushRuntime(runtime);
-    return { copies, resolved: !runtime.conflict };
+    const resolved = await finishConflictResolution(
+      runtime,
+      "songs: preserve conflict copies",
+    );
+    return { copies, resolved };
   });
 }
 
@@ -1250,32 +1262,51 @@ export async function createSetlistConflictCopies(
     if (!copies.length) {
       throw new Error("No conflicting setlists could be copied");
     }
-    await runtime.git.add(["-A"]);
-    const status = await runtime.git.status();
-    if (status.files.length) {
-      await runtime.git.commit("setlists: preserve conflict copies");
+    const resolved = await finishConflictResolution(
+      runtime,
+      "setlists: preserve conflict copies",
+    );
+    return { copies, resolved };
+  });
+}
+
+export async function takeRemoteSharedFiles(name: string): Promise<boolean> {
+  const runtime = repoRuntime(name);
+  if (runtime.config.name !== "setlists") {
+    throw new Error("Shared settings and Tarp files are stored in the setlists repository");
+  }
+  const conflict = runtime.conflict;
+  if (!conflict) throw new Error("There is no active Git conflict");
+  if (conflict.kind !== "push") {
+    throw new Error("Taking remote shared files is only available for push conflicts");
+  }
+  const sharedPattern = /^(settings|tarp)\//;
+  const otherPaths = conflict.paths.filter((entry) => !sharedPattern.test(entry));
+  if (otherPaths.length) {
+    throw new Error(
+      `Resolve content paths first: ${otherPaths.slice(0, 5).join(", ")}`,
+    );
+  }
+  const branch = runtime.config.branch;
+  return serial(async () => {
+    for (const sourcePath of conflict.paths) {
+      await runtime.git.raw(["checkout", `origin/${branch}`, "--", sourcePath]);
     }
-    await runtime.git.raw(["fetch", "origin", branch]);
-    try {
-      await runtime.git.raw(["merge", "--no-edit", `origin/${branch}`]);
-    } catch (error) {
-      await runtime.git.raw(["merge", "--abort"]).catch(() => undefined);
-      runtime.lastError = `Merge failed: ${safeError(error, runtime.config.remote)}`;
-      await captureConflict(runtime, "pull", error);
-      throw new Error(runtime.lastError);
-    }
-    runtime.localCommit = (await runtime.git.revparse(["HEAD"])).trim() || null;
-    runtime.lastError = null;
-    runtime.conflict = null;
-    await refreshRepoData(runtime);
-    await pushRuntime(runtime);
-    return { copies, resolved: !runtime.conflict };
+    return finishConflictResolution(
+      runtime,
+      "shared: take remote settings and Tarp files",
+    );
   });
 }
 
 export async function resolveGitConflict(
   name: string,
-  action: "pull" | "retry" | "discard-local" | "conflict-copy",
+  action:
+    | "pull"
+    | "retry"
+    | "discard-local"
+    | "conflict-copy"
+    | "take-remote",
 ): Promise<void> {
   const runtime = repoRuntime(name);
   if (action === "conflict-copy") {
@@ -1284,6 +1315,10 @@ export async function resolveGitConflict(
     } else {
       await createSetlistConflictCopies(name);
     }
+    return;
+  }
+  if (action === "take-remote") {
+    await takeRemoteSharedFiles(name);
     return;
   }
   if (action === "retry") {

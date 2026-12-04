@@ -391,6 +391,7 @@ repo_state (
 - **Set lists:** prefer creating a new revision or a copy (`Sunday AM (conflict copy)`) rather than merging JSON automatically. The Git settings page can create conflict copies, take the remote versions for the originals, merge and retry the push.
 - **Songs:** the same song ID means the same entity; a concurrent edit conflict must be resolved manually. Never silently overwrite lyrics. The Git settings page can preserve local songs as conflict copies, including their song assets, take the remote originals, merge and retry.
 - **Bibles:** read-only; if local edits exist, refuse to pull/rebase and warn.
+- **Shared settings and Tarp:** if the conflict contains only `settings/` and `tarp/` paths, **Take remote shared files** applies the remote versions, merges and retries the push.
 - No force pushes, no automatic deletion of remote history.
 
 ## 8. Large files, optional Bibles and Git LFS
@@ -459,9 +460,9 @@ GET  /api/git/status               # includes per-repository conflict details
 POST /api/git/sync                 # pull all, then push pending
 POST /api/git/repos/:name/pull     # pull one repository and reload its data
 POST /api/git/repos/:name/push     # push one repository
-POST /api/git/repos/:name/resolve  # action: pull | retry | discard-local | conflict-copy
+POST /api/git/repos/:name/resolve  # action: pull | retry | discard-local | conflict-copy | take-remote
 GET  /api/git/conflicts            # current conflicts with stable IDs
-POST /api/git/conflicts/:id/resolve # action: pull | retry | discard-local | conflict-copy
+POST /api/git/conflicts/:id/resolve # action: pull | retry | discard-local | conflict-copy | take-remote
 ```
 
 CLI (same container):

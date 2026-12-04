@@ -960,6 +960,30 @@ export default function SettingsPage({
     }
   }
 
+  async function takeRemoteSharedFiles(name: string) {
+    if (
+      !confirm(
+        "Take the remote versions of the conflicting shared settings/Tarp files? " +
+          "Local changes to those files will be discarded.",
+      )
+    ) {
+      return;
+    }
+    setGitRepoBusy(name);
+    try {
+      const result = await api.resolveGitConflict(name, "take-remote");
+      setGit((current) => (current ? { ...current, repositories: result.repositories } : current));
+      notify("Remote shared settings and Tarp files applied");
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not take remote shared files",
+        "error",
+      );
+    } finally {
+      setGitRepoBusy(null);
+    }
+  }
+
   async function discardGitLocal(name: string) {
     if (
       !confirm(
@@ -2483,6 +2507,22 @@ export default function SettingsPage({
                               title="Copy local entries, take remote versions for the originals, merge and retry the push"
                             >
                               Create conflict copies
+                            </button>
+                          )}
+                        {repo.name === "setlists" &&
+                          repo.conflict.kind === "push" &&
+                          repo.conflict.paths.every(
+                            (entry) =>
+                              entry.startsWith("settings/") || entry.startsWith("tarp/"),
+                          ) && (
+                            <button
+                              type="button"
+                              className="button ghost small"
+                              onClick={() => void takeRemoteSharedFiles(repo.name)}
+                              disabled={gitRepoBusy === repo.name}
+                              title="Take the remote versions of conflicting shared settings and Tarp files"
+                            >
+                              Take remote shared files
                             </button>
                           )}
                         {repo.remote && (

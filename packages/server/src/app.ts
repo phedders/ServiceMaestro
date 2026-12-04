@@ -381,7 +381,8 @@ export async function buildApp(
         action !== "pull" &&
         action !== "retry" &&
         action !== "discard-local" &&
-        action !== "conflict-copy"
+        action !== "conflict-copy" &&
+        action !== "take-remote"
       ) {
         return reply.code(400).send({ error: "Invalid conflict resolution action" });
       }
@@ -414,7 +415,8 @@ export async function buildApp(
         action !== "pull" &&
         action !== "retry" &&
         action !== "discard-local" &&
-        action !== "conflict-copy"
+        action !== "conflict-copy" &&
+        action !== "take-remote"
       ) {
         return reply.code(400).send({ error: "Invalid conflict resolution action" });
       }
