@@ -1,0 +1,160 @@
+# Mixer Maestro integration notes
+
+> Status: design note. Not implemented yet.
+
+Recommendations from the Mixer Maestro work for connecting the two projects.
+Mixer Maestro is a single-origin Bun app with four sub-apps:
+
+| Path | App | Purpose |
+| --- | --- | --- |
+| `/` | Main | Stats, app launcher, configuration, users |
+| `/flows` | Flows | Read-only X32 signal-flow explorer |
+| `/mixer` | Mixer | X32 web mixing surface |
+| `/proxy` | Proxy | X32/Xremote connection, clients, raw OSC |
+| `/surfaces` | Surfaces | X-TOUCH / EXTENDER routing and admin |
+
+## Recommended integration
+
+**Use service-maestro as the identity provider and embed Mixer Maestro through a
+same-origin reverse proxy.** Do not duplicate passkeys/OAuth in Mixer Maestro for
+embedded use.
+
+```
+browser
+  └── service-maestro origin
+        └── /mixer-maestro/*  ──reverse proxy──▶ Mixer Maestro :8091
+              (authenticated user)                 (/ /flows /mixer /proxy /surfaces)
+```
+
+The reverse proxy injects a short-lived signed assertion after authenticating the
+request. This avoids third-party iframe cookie problems and keeps WebAuthn /
+OAuth2 entirely in service-maestro.
+
+### 1. Assertion signing
+
+Add a server-only endpoint:
+
+```text
+POST /api/auth/mixer-maestro/assertion
+Cookie: sm_session=...
+```
+
+Returns a short-lived JWT (60 seconds is enough):
+
+```json
+{
+  "token": "eyJ...",
+  "expiresAt": "2026-12-03T22:00:00.000Z"
+}
+```
+
+Claims:
+
+```json
+{
+  "iss": "service-maestro",
+  "aud": "mixer-maestro",
+  "sub": "<user id>",
+  "username": "alice",
+  "exp": 1790000000,
+  "mixerMaestro": {
+    "main": "view",
+    "flows": "view",
+    "mixer": "control",
+    "proxy": "none",
+    "surfaces": "view"
+  }
+}
+```
+
+`mixerMaestro` grants are authoritative. Use Ed25519/JWKS if practical; HS256
+with a shared secret is acceptable for the first pass. Never put the secret in
+browser code.
+
+### 2. Default grant mapping
+
+Suggested mapping from existing service-maestro roles:
+
+| service-maestro | Mixer Maestro grants |
+| --- | --- |
+| admin | main admin, flows admin, mixer admin, proxy admin, surfaces admin |
+| editor | main view, flows view, mixer control, proxy view, surfaces control |
+| operator | main view, flows view, mixer control, surfaces control |
+| musician | main view, flows view, mixer view |
+| viewer | main view, flows view, mixer view |
+
+Explicit `mixerMaestro` claims override the mapping. In particular, a user with
+service-maestro `live` permission should normally get `mixer: "control"`.
+
+The main menu only shows apps whose grant is not `none`.
+
+### 3. Reverse proxy requirements
+
+For `/mixer-maestro/*`:
+
+- require the service-maestro session;
+- inject `X-Mixer-Maestro-Assertion: <jwt>` (or an equivalent signed header);
+- preserve WebSocket upgrades (`/mixer-maestro/flows/ws`,
+  `/mixer-maestro/proxy/ws`, `/mixer-maestro/proxy/api/...` as needed);
+- strip any client-supplied assertion header;
+- proxy to `http://127.0.0.1:8091` (or configured Mixer Maestro web port).
+
+Mixer Maestro should trust that header only from configured proxy CIDRs, and
+still verify the signature, `iss`, `aud`, `exp` and clock skew.
+
+### 4. Cross-origin iframe fallback
+
+If a reverse proxy is not possible:
+
+- service-maestro mints the same assertion;
+- the parent loads `https://mixer-maestro/mixer?embed=1`;
+- after load, the parent sends the assertion with
+  `postMessage({ type: 'mixer-maestro:auth', token })`;
+- Mixer Maestro verifies it and uses it as an in-memory bearer token for REST
+  and WebSocket calls;
+- do not rely on a third-party `SameSite=Lax` cookie in the iframe;
+- if a cookie is used, it must be `SameSite=None; Secure` and the browser must
+  allow third-party cookies.
+
+Mixer Maestro should also accept a short-lived `?token=` for bootstrap and strip
+it from the URL. `?embed=1` should hide the global chrome.
+
+### 5. Security
+
+- Signature verification is mandatory even for proxy headers.
+- Restrict assertions to audience `mixer-maestro`.
+- Keep TTL short; refresh via the parent/proxy when it expires.
+- Log assertion failures without logging the token.
+- Set `frame-ancestors`/`X-Frame-Options` to allow only the service-maestro
+  origin(s).
+- Use HTTPS; assertions and sessions must not travel over plain HTTP outside a
+  loopback network.
+
+### 6. OAuth2 / Kanidm / Authentik
+
+Keep the assertion issuer stable as `service-maestro`. When service-maestro adds
+OAuth2 with Kanidm/Authentik:
+
+- OAuth2 authenticates into service-maestro;
+- service-maestro maps the external identity to an internal user and grants;
+- Mixer Maestro continues to consume the same `mixerMaestro` assertion.
+
+Mixer Maestro does not need a separate OAuth2 client for the embedded case. A
+standalone Mixer Maestro can add local OAuth2/passkeys later, but those should
+not replace service-maestro in the embedded deployment.
+
+### 7. Minimal first version
+
+1. Add `POST /api/auth/mixer-maestro/assertion` with HS256 and a 60s TTL.
+2. Add `mixerMaestro` grants to the service-maestro user/public-user shape,
+   derived from role/module permissions with optional overrides.
+3. Reverse proxy `/mixer-maestro/*` with the header and WebSocket support.
+4. Verify in Mixer Maestro:
+   - `/mixer` accepts the assertion and opens as the mapped user;
+   - `/flows` is view-only;
+   - `/proxy` and `/surfaces` are hidden for non-admin grants;
+   - role changes take effect within the assertion TTL;
+   - WebSockets work through the proxy.
+
+A short integration note or endpoint contract is enough for the Mixer Maestro
+side; no shared database access is recommended.
