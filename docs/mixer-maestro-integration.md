@@ -119,6 +119,41 @@ For `/mixer-maestro/*`:
 Mixer Maestro should trust that header only from configured proxy CIDRs, and
 still verify the signature, `iss`, `aud`, `exp` and clock skew.
 
+The assertion endpoint returns the JWT in both the JSON body and the
+`X-Mixer-Maestro-Assertion` response header so an `auth_request` subrequest can
+copy it without parsing JSON. It also returns `X-Mixer-Maestro-Expires`.
+
+Example nginx configuration:
+
+```nginx
+location = /_mixer_maestro_assertion {
+    internal;
+    proxy_pass https://service-maestro/api/auth/mixer-maestro/assertion;
+    proxy_method POST;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header Cookie $http_cookie;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+location /mixer-maestro/ {
+    auth_request /_mixer_maestro_assertion;
+    auth_request_set $mixer_assertion $upstream_http_x_mixer_maestro_assertion;
+
+    proxy_pass http://127.0.0.1:8091/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Cookie "";
+    proxy_set_header X-Mixer-Maestro-Assertion $mixer_assertion;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+}
+```
+
+The proxy must overwrite any client-supplied `X-Mixer-Maestro-Assertion` header
+and must not expose the Mixer Maestro web port directly. The location block above
+also preserves WebSocket upgrades.
+
 ### 4. Cross-origin iframe fallback
 
 If a reverse proxy is not possible:

@@ -11,6 +11,10 @@ export async function mixerMaestroRoutes(app: FastifyInstance): Promise<void> {
         const assertion = createMixerMaestroAssertion(request.user!);
         reply.header("Cache-Control", "no-store");
         reply.header("Pragma", "no-cache");
+        // Lets an nginx auth_request (or equivalent proxy) copy the token into
+        // the downstream request without parsing the JSON response body.
+        reply.header("X-Mixer-Maestro-Assertion", assertion.token);
+        reply.header("X-Mixer-Maestro-Expires", assertion.expiresAt);
         return assertion;
       } catch (error) {
         return reply.code(503).send({

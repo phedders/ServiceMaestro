@@ -106,6 +106,8 @@ test("mints Mixer Maestro assertions and derives grants", () => {
       authorizedStatus: authorized.statusCode,
       authorizedCacheControl: authorized.headers["cache-control"],
       authorizedToken: JSON.parse(authorized.body).token,
+      authorizedHeaderToken: authorized.headers["x-mixer-maestro-assertion"],
+      authorizedExpires: authorized.headers["x-mixer-maestro-expires"],
       unauthorizedStatus: unauthorized.statusCode,
     }));
   `,
@@ -155,6 +157,8 @@ test("mints Mixer Maestro assertions and derives grants", () => {
   assert.equal(data.authorizedStatus, 200);
   assert.match(data.authorizedCacheControl, /no-store/);
   assert.equal(data.authorizedToken.split(".").length, 3);
+  assert.equal(data.authorizedHeaderToken, data.authorizedToken);
+  assert.ok(data.authorizedExpires);
   assert.equal(data.unauthorizedStatus, 401);
 });
 
