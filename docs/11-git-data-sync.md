@@ -6,7 +6,7 @@ Repositories may be accessed over **SSH or HTTP(S) using a standard Git URI**; t
 
 Repositories may also be **local-only** for now: a folder initialized as a Git repository with no remote. A remote can be added later without changing the file layout or IDs.
 
-This document defines the storage model, sync behaviour, configuration and risks. The **local-repository foundation, auto-save/commit, startup import/export, optional remote pull/push and content-addressed song assets in the songs repo are implemented**. Divergent pushes and pulls are detected and shown per repository with changed paths, with per-repository pull, retry-push and explicit discard-local resolution actions. Non-conflict push failures retry automatically with exponential backoff from 30 seconds to 15 minutes; conflict pushes wait for a manual action. Automated content merging remains follow-up work.
+This document defines the storage model, sync behaviour, configuration and risks. The **local-repository foundation, auto-save/commit, startup import/export, optional remote pull/push and content-addressed song assets in the songs repo are implemented**. Divergent pushes and pulls are detected and shown per repository with changed paths, with per-repository pull, retry-push, conflict-copy and explicit discard-local resolution actions. Set lists and songs can be preserved as conflict copies before taking the remote originals. Non-conflict push failures retry automatically with exponential backoff from 30 seconds to 15 minutes; conflict pushes wait for a manual action. Automated content merging remains follow-up work.
 
 ## 1. Principles
 
@@ -389,7 +389,7 @@ repo_state (
 
 - **Default: fail closed.** Refuse to push if the remote branch moved and a fast-forward is not possible; keep the local commit, report a conflict with the changed paths, and let an editor resolve. The Git settings page shows the conflicting repository, local/remote commits and changed paths. Per-repository actions can pull/merge, retry the push, or explicitly discard local commits and reset to the remote branch.
 - **Set lists:** prefer creating a new revision or a copy (`Sunday AM (conflict copy)`) rather than merging JSON automatically. The Git settings page can create conflict copies, take the remote versions for the originals, merge and retry the push.
-- **Songs:** the same song ID means the same entity; a concurrent edit conflict must be resolved manually. Never silently overwrite lyrics.
+- **Songs:** the same song ID means the same entity; a concurrent edit conflict must be resolved manually. Never silently overwrite lyrics. The Git settings page can preserve local songs as conflict copies, including their song assets, take the remote originals, merge and retry.
 - **Bibles:** read-only; if local edits exist, refuse to pull/rebase and warn.
 - No force pushes, no automatic deletion of remote history.
 

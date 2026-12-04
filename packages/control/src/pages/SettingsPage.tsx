@@ -935,11 +935,12 @@ export default function SettingsPage({
     }
   }
 
-  async function createSetlistConflictCopies(name: string) {
+  async function createConflictCopies(name: string) {
+    const label = name === "songs" ? "songs" : "set lists";
     if (
       !confirm(
-        "Create copies of the local set lists and take the remote versions for the originals? " +
-          "The copies remain available in the set-list library.",
+        `Create copies of the local ${label} and take the remote versions for the originals? ` +
+          "The copies remain available in the library.",
       )
     ) {
       return;
@@ -948,10 +949,10 @@ export default function SettingsPage({
     try {
       const result = await api.resolveGitConflict(name, "conflict-copy");
       setGit((current) => (current ? { ...current, repositories: result.repositories } : current));
-      notify("Set-list conflict copies created; pull/merge and retry if the conflict remains");
+      notify(`${label} conflict copies created; pull/merge and retry if the conflict remains`);
     } catch (error) {
       notify(
-        error instanceof ApiError ? error.message : "Could not create set-list conflict copies",
+        error instanceof ApiError ? error.message : `Could not create ${label} conflict copies`,
         "error",
       );
     } finally {
@@ -2472,17 +2473,18 @@ export default function SettingsPage({
                         >
                           Retry push
                         </button>
-                        {repo.name === "setlists" && repo.conflict.kind === "push" && (
-                          <button
-                            type="button"
-                            className="button ghost small"
-                            onClick={() => void createSetlistConflictCopies(repo.name)}
-                            disabled={gitRepoBusy === repo.name}
-                            title="Copy the local set lists, take remote versions for the originals, merge and retry the push"
-                          >
-                            Create conflict copies
-                          </button>
-                        )}
+                        {(repo.name === "setlists" || repo.name === "songs") &&
+                          repo.conflict.kind === "push" && (
+                            <button
+                              type="button"
+                              className="button ghost small"
+                              onClick={() => void createConflictCopies(repo.name)}
+                              disabled={gitRepoBusy === repo.name}
+                              title="Copy local entries, take remote versions for the originals, merge and retry the push"
+                            >
+                              Create conflict copies
+                            </button>
+                          )}
                         {repo.remote && (
                           <button
                             type="button"

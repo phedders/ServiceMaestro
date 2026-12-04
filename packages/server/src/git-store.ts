@@ -1078,6 +1078,118 @@ export interface SetlistConflictCopyResult {
   resolved: boolean;
 }
 
+export interface SongConflictCopy {
+  id: string;
+  title: string;
+  sourcePath: string;
+}
+
+export interface SongConflictCopyResult {
+  copies: SongConflictCopy[];
+  resolved: boolean;
+}
+
+export async function createSongConflictCopies(
+  name: string,
+): Promise<SongConflictCopyResult> {
+  const runtime = repoRuntime(name);
+  if (runtime.config.name !== "songs") {
+    throw new Error("Song conflict copies are only available for the songs repository");
+  }
+  const conflict = runtime.conflict;
+  if (!conflict) throw new Error("There is no active Git conflict");
+  if (conflict.kind !== "push") {
+    throw new Error("Conflict copies are only available for push conflicts");
+  }
+  const songPattern = /^songs\/[^/]+\.json$/;
+  const otherPaths = conflict.paths.filter((entry) => !songPattern.test(entry));
+  if (otherPaths.length) {
+    throw new Error(
+      `Resolve non-song paths first: ${otherPaths.slice(0, 5).join(", ")}`,
+    );
+  }
+  const branch = runtime.config.branch;
+  return serial(async () => {
+    const copies: SongConflictCopy[] = [];
+    for (const sourcePath of conflict.paths) {
+      const localPath = path.join(runtime.config.path, sourcePath);
+      if (!fs.existsSync(localPath)) continue;
+      try {
+        await runtime.git.raw(["cat-file", "-e", `origin/${branch}:${sourcePath}`]);
+      } catch {
+        continue;
+      }
+      let song: z.infer<typeof songFileSchema>;
+      try {
+        const parsed = songFileSchema.safeParse(JSON.parse(fs.readFileSync(localPath, "utf8")));
+        if (!parsed.success) continue;
+        song = parsed.data;
+      } catch {
+        continue;
+      }
+      const id = randomUUID();
+      const title = `${song.title} (conflict copy)`;
+      const root = path.resolve(runtime.config.path, "assets");
+      const assets = (song.assets ?? []).map((asset) => {
+        const relative = asset.path.replace(/\\/g, "/");
+        const source = path.resolve(runtime.config.path, relative);
+        if (!source.startsWith(`${root}${path.sep}`) || !fs.existsSync(source)) return asset;
+        const newPath = path.posix.join(
+          "assets",
+          repoId(id),
+          path.posix.basename(relative),
+        );
+        const target = path.join(runtime.config.path, newPath);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.copyFileSync(source, target);
+        return { ...asset, path: newPath };
+      });
+      const copy = {
+        ...song,
+        id,
+        title,
+        differentFromIds: [],
+        alternativeIds: [],
+        assets,
+      };
+      writeAtomically(
+        path.join(runtime.config.path, "songs", `${id}.json`),
+        `${JSON.stringify(copy, null, 2)}\n`,
+      );
+      copies.push({ id, title, sourcePath });
+      await runtime.git.raw(["checkout", `origin/${branch}`, "--", sourcePath]);
+      try {
+        await runtime.git.raw(["checkout", `origin/${branch}`, "--", `assets/${repoId(song.id)}`]);
+      } catch {
+        // The remote song may not have any assets.
+      }
+    }
+    if (!copies.length) {
+      throw new Error("No conflicting songs could be copied");
+    }
+    await runtime.git.add(["-A"]);
+    const status = await runtime.git.status();
+    if (status.files.length) {
+      await runtime.git.commit("songs: preserve conflict copies");
+    }
+    await runtime.git.raw(["fetch", "origin", branch]);
+    try {
+      await runtime.git.raw(["merge", "--no-edit", `origin/${branch}`]);
+    } catch (error) {
+      await runtime.git.raw(["merge", "--abort"]).catch(() => undefined);
+      runtime.lastError = `Merge failed: ${safeError(error, runtime.config.remote)}`;
+      await captureConflict(runtime, "pull", error);
+      throw new Error(runtime.lastError);
+    }
+    runtime.localCommit = (await runtime.git.revparse(["HEAD"])).trim() || null;
+    runtime.lastError = null;
+    runtime.conflict = null;
+    await refreshRepoData(runtime);
+    await pushRuntime(runtime);
+    return { copies, resolved: !runtime.conflict };
+  });
+}
+
 export async function createSetlistConflictCopies(
   name: string,
 ): Promise<SetlistConflictCopyResult> {
@@ -1167,7 +1279,11 @@ export async function resolveGitConflict(
 ): Promise<void> {
   const runtime = repoRuntime(name);
   if (action === "conflict-copy") {
-    await createSetlistConflictCopies(name);
+    if (runtime.config.name === "songs") {
+      await createSongConflictCopies(name);
+    } else {
+      await createSetlistConflictCopies(name);
+    }
     return;
   }
   if (action === "retry") {
