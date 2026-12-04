@@ -961,9 +961,10 @@ export default function SettingsPage({
   }
 
   async function takeRemoteSharedFiles(name: string) {
+    const label = name === "songs" ? "song asset files" : "shared settings/Tarp files";
     if (
       !confirm(
-        "Take the remote versions of the conflicting shared settings/Tarp files? " +
+        `Take the remote versions of the conflicting ${label}? ` +
           "Local changes to those files will be discarded.",
       )
     ) {
@@ -973,7 +974,7 @@ export default function SettingsPage({
     try {
       const result = await api.resolveGitConflict(name, "take-remote");
       setGit((current) => (current ? { ...current, repositories: result.repositories } : current));
-      notify("Remote shared settings and Tarp files applied");
+      notify(`Remote ${label} applied`);
     } catch (error) {
       notify(
         error instanceof ApiError ? error.message : "Could not take remote shared files",
@@ -2509,11 +2510,14 @@ export default function SettingsPage({
                               Create conflict copies
                             </button>
                           )}
-                        {repo.name === "setlists" &&
+                        {(repo.name === "setlists" || repo.name === "songs") &&
                           repo.conflict.kind === "push" &&
-                          repo.conflict.paths.every(
-                            (entry) =>
-                              entry.startsWith("settings/") || entry.startsWith("tarp/"),
+                          repo.conflict.paths.length > 0 &&
+                          repo.conflict.paths.every((entry) =>
+                            repo.name === "songs"
+                              ? entry.startsWith("assets/")
+                              : entry.startsWith("settings/") ||
+                                entry.startsWith("tarp/"),
                           ) && (
                             <button
                               type="button"

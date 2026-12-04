@@ -392,6 +392,8 @@ repo_state (
 - **Songs:** the same song ID means the same entity; a concurrent edit conflict must be resolved manually. Never silently overwrite lyrics. The Git settings page can preserve local songs as conflict copies, including their song assets, take the remote originals, merge and retry.
 - **Bibles:** read-only; if local edits exist, refuse to pull/rebase and warn.
 - **Shared settings and Tarp:** if the conflict contains only `settings/` and `tarp/` paths, **Take remote shared files** applies the remote versions, merges and retries the push.
+- **Song assets:** if the songs repository conflict contains only `assets/` paths, the same **Take remote shared files** action applies the remote asset files.
+- **Mixed conflicts:** set-list conflict copies can also take remote settings/Tarp files, and song conflict copies can also take remote asset files, in one merge and push.
 - No force pushes, no automatic deletion of remote history.
 
 ## 8. Large files, optional Bibles and Git LFS

@@ -1129,16 +1129,21 @@ export async function createSongConflictCopies(
     throw new Error("Conflict copies are only available for push conflicts");
   }
   const songPattern = /^songs\/[^/]+\.json$/;
-  const otherPaths = conflict.paths.filter((entry) => !songPattern.test(entry));
-  if (otherPaths.length) {
+  const assetPattern = /^assets\//;
+  const songPaths = conflict.paths.filter((entry) => songPattern.test(entry));
+  const sharedPaths = conflict.paths.filter((entry) => assetPattern.test(entry));
+  const unknownPaths = conflict.paths.filter(
+    (entry) => !songPattern.test(entry) && !assetPattern.test(entry),
+  );
+  if (unknownPaths.length) {
     throw new Error(
-      `Resolve non-song paths first: ${otherPaths.slice(0, 5).join(", ")}`,
+      `Resolve unknown paths first: ${unknownPaths.slice(0, 5).join(", ")}`,
     );
   }
   const branch = runtime.config.branch;
   return serial(async () => {
     const copies: SongConflictCopy[] = [];
-    for (const sourcePath of conflict.paths) {
+    for (const sourcePath of songPaths) {
       const localPath = path.join(runtime.config.path, sourcePath);
       if (!fs.existsSync(localPath)) continue;
       try {
@@ -1191,6 +1196,11 @@ export async function createSongConflictCopies(
         // The remote song may not have any assets.
       }
     }
+    for (const sharedPath of sharedPaths) {
+      await runtime.git
+        .raw(["checkout", `origin/${branch}`, "--", sharedPath])
+        .catch(() => undefined);
+    }
     if (!copies.length) {
       throw new Error("No conflicting songs could be copied");
     }
@@ -1215,16 +1225,21 @@ export async function createSetlistConflictCopies(
     throw new Error("Conflict copies are only available for push conflicts");
   }
   const setlistPattern = /^setlists\/[^/]+\.json$/;
-  const otherPaths = conflict.paths.filter((entry) => !setlistPattern.test(entry));
-  if (otherPaths.length) {
+  const sharedPattern = /^(settings|tarp)\//;
+  const setlistPaths = conflict.paths.filter((entry) => setlistPattern.test(entry));
+  const sharedPaths = conflict.paths.filter((entry) => sharedPattern.test(entry));
+  const unknownPaths = conflict.paths.filter(
+    (entry) => !setlistPattern.test(entry) && !sharedPattern.test(entry),
+  );
+  if (unknownPaths.length) {
     throw new Error(
-      `Resolve non-setlist paths first: ${otherPaths.slice(0, 5).join(", ")}`,
+      `Resolve unknown paths first: ${unknownPaths.slice(0, 5).join(", ")}`,
     );
   }
   const branch = runtime.config.branch;
   return serial(async () => {
     const copies: SetlistConflictCopy[] = [];
-    for (const sourcePath of conflict.paths) {
+    for (const sourcePath of setlistPaths) {
       const localPath = path.join(runtime.config.path, sourcePath);
       if (!fs.existsSync(localPath)) continue;
       try {
@@ -1259,6 +1274,11 @@ export async function createSetlistConflictCopies(
       copies.push({ id, name, sourcePath });
       await runtime.git.raw(["checkout", `origin/${branch}`, "--", sourcePath]);
     }
+    for (const sharedPath of sharedPaths) {
+      await runtime.git
+        .raw(["checkout", `origin/${branch}`, "--", sharedPath])
+        .catch(() => undefined);
+    }
     if (!copies.length) {
       throw new Error("No conflicting setlists could be copied");
     }
@@ -1272,15 +1292,16 @@ export async function createSetlistConflictCopies(
 
 export async function takeRemoteSharedFiles(name: string): Promise<boolean> {
   const runtime = repoRuntime(name);
-  if (runtime.config.name !== "setlists") {
-    throw new Error("Shared settings and Tarp files are stored in the setlists repository");
+  if (runtime.config.name !== "setlists" && runtime.config.name !== "songs") {
+    throw new Error("Shared files are stored in the songs or setlists repository");
   }
   const conflict = runtime.conflict;
   if (!conflict) throw new Error("There is no active Git conflict");
   if (conflict.kind !== "push") {
     throw new Error("Taking remote shared files is only available for push conflicts");
   }
-  const sharedPattern = /^(settings|tarp)\//;
+  const sharedPattern =
+    runtime.config.name === "songs" ? /^assets\// : /^(settings|tarp)\//;
   const otherPaths = conflict.paths.filter((entry) => !sharedPattern.test(entry));
   if (otherPaths.length) {
     throw new Error(
