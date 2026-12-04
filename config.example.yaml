@@ -27,6 +27,9 @@ server:
   # when the control port is not directly exposed to untrusted clients.
   trustProxy: false
   logLevel: info
+  # Mixer Maestro assertion signing secret. Leave empty to disable.
+  mixerMaestroSecret:
+  mixerMaestroTtlSeconds: 60
 
 ssl:
   # Keep true for direct HTTPS. Set false only when a forward proxy

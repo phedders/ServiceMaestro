@@ -61,6 +61,54 @@ export function defaultReadPermissionsForRole(_role: Role): ModulePermissions {
   return permissions;
 }
 
+export const MIXER_MAESTRO_ISSUER = "service-maestro";
+export const MIXER_MAESTRO_AUDIENCE = "mixer-maestro";
+export const MIXER_MAESTRO_APPS = ["main", "flows", "mixer", "proxy", "surfaces"] as const;
+export type MixerMaestroApp = (typeof MIXER_MAESTRO_APPS)[number];
+export const MIXER_MAESTRO_GRANT_LEVELS = ["none", "view", "control", "admin"] as const;
+export type MixerMaestroGrantLevel = (typeof MIXER_MAESTRO_GRANT_LEVELS)[number];
+export type MixerMaestroGrants = Record<MixerMaestroApp, MixerMaestroGrantLevel>;
+
+export function mixerMaestroGrantsForUser(user: {
+  role: Role;
+  permissions: ModulePermissions;
+}): MixerMaestroGrants {
+  if (user.role === "admin") {
+    return {
+      main: "admin",
+      flows: "admin",
+      mixer: "admin",
+      proxy: "admin",
+      surfaces: "admin",
+    };
+  }
+  if (user.role === "editor") {
+    return {
+      main: "view",
+      flows: "view",
+      mixer: user.permissions.live ? "control" : "view",
+      proxy: "view",
+      surfaces: user.permissions.live ? "control" : "view",
+    };
+  }
+  if (user.role === "operator") {
+    return {
+      main: "view",
+      flows: "view",
+      mixer: user.permissions.live ? "control" : "view",
+      proxy: "none",
+      surfaces: user.permissions.live ? "control" : "view",
+    };
+  }
+  return {
+    main: "view",
+    flows: "view",
+    mixer: user.permissions.live ? "control" : "view",
+    proxy: "none",
+    surfaces: "view",
+  };
+}
+
 export interface PublicUser {
   id: string;
   username: string;
@@ -68,6 +116,7 @@ export interface PublicUser {
   permissions: ModulePermissions;
   readPermissions: ModulePermissions;
   songApproval: boolean;
+  mixerMaestro: MixerMaestroGrants;
 }
 
 export interface UserManagementEntry {

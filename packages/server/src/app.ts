@@ -49,6 +49,7 @@ import { hasPermission, hasReadPermission } from "./users.js";
 import { logActivity, logRequestActivity } from "./activity.js";
 import { archiveRoutes } from "./routes/archives.js";
 import { authRoutes } from "./routes/auth.js";
+import { mixerMaestroRoutes } from "./routes/mixer-maestro.js";
 import { userRoutes } from "./routes/users.js";
 import { activityRoutes } from "./routes/activity.js";
 import { songRoutes } from "./routes/songs.js";
@@ -173,6 +174,7 @@ export async function buildApp(
   }
 
   await app.register(authRoutes);
+  await app.register(mixerMaestroRoutes);
   await app.register(userRoutes);
   await app.register(archiveRoutes);
   await app.register(activityRoutes);

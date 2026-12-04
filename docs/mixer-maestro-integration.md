@@ -1,6 +1,6 @@
 # Mixer Maestro integration notes
 
-> Status: design note. Not implemented yet.
+> Status: Service Maestro assertion endpoint and grant derivation are implemented. Reverse proxy, iframe bootstrap and Mixer Maestro verification remain outstanding.
 
 Recommendations from the Mixer Maestro work for connecting the two projects.
 Mixer Maestro is a single-origin Bun app with four sub-apps:
@@ -12,6 +12,18 @@ Mixer Maestro is a single-origin Bun app with four sub-apps:
 | `/mixer` | Mixer | X32 web mixing surface |
 | `/proxy` | Proxy | X32/Xremote connection, clients, raw OSC |
 | `/surfaces` | Surfaces | X-TOUCH / EXTENDER routing and admin |
+
+## Current Service Maestro implementation
+
+Service Maestro now provides:
+
+- `POST /api/auth/mixer-maestro/assertion` for authenticated sessions.
+- HS256 JWT assertions with `iss`, `aud`, `sub`, `username`, `iat`, `exp`, `jti` and `mixerMaestro` claims.
+- `SM_MIXER_MAESTRO_SECRET` for the shared signing secret. Leave it empty to keep the endpoint disabled with `503`.
+- `SM_MIXER_MAESTRO_TTL_SECONDS` for the assertion lifetime, defaulting to 60 seconds and clamped to 10–300 seconds.
+- Role/module-permission grant derivation exposed as `mixerMaestro` on `PublicUser`.
+
+Still outstanding: the reverse proxy or iframe bootstrap, WebSocket authentication, Mixer Maestro-side verification, and the menu/embed entry point.
 
 ## Recommended integration
 

@@ -49,6 +49,8 @@ interface FileServerConfig {
   secureCookies?: unknown;
   trustProxy?: unknown;
   logLevel?: unknown;
+  mixerMaestroSecret?: unknown;
+  mixerMaestroTtlSeconds?: unknown;
 }
 
 interface FilePathsConfig {
@@ -417,6 +419,20 @@ export const ADMIN_PASSWORD = secretOption("SM_ADMIN_PASSWORD", serverConfig.adm
 export const SECRET_KEY = secretOption("SM_SECRET_KEY", serverConfig.secretKey, "");
 export const SESSION_DAYS = optionNumber("SM_SESSION_DAYS", serverConfig.sessionDays, 7);
 export const COOKIE_NAME = "sm_session";
+export const MIXER_MAESTRO_SECRET = secretOption(
+  "SM_MIXER_MAESTRO_SECRET",
+  serverConfig.mixerMaestroSecret,
+  "",
+);
+export const MIXER_MAESTRO_TTL_SECONDS = Math.max(
+  10,
+  Math.min(
+    300,
+    Math.round(
+      optionNumber("SM_MIXER_MAESTRO_TTL_SECONDS", serverConfig.mixerMaestroTtlSeconds, 60),
+    ),
+  ),
+);
 
 export const GIT_ENABLED = optionBool("SM_GIT_ENABLED", gitConfig.enabled, true);
 export const GIT_AUTO_SAVE = optionBool("SM_GIT_AUTO_SAVE", gitConfig.autoSave, true);

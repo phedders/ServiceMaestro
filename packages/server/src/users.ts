@@ -3,6 +3,7 @@ import {
   defaultPermissionsForRole,
   defaultReadPermissionsForRole,
   emptyModulePermissions,
+  mixerMaestroGrantsForUser,
   type ModulePermissions,
   type PermissionModule,
   type PublicUser,
@@ -104,6 +105,7 @@ export function mapUser(row: UserRow): PublicUser {
     permissions,
     readPermissions,
     songApproval: Boolean(row.song_approval),
+    mixerMaestro: mixerMaestroGrantsForUser({ role, permissions }),
   };
 }
 

@@ -224,6 +224,8 @@ variables take precedence. Start from [`.env.example`](.env.example) and
 | `SM_GIT_ENABLED` | `true` (`false` in desktop builds) | Git-backed song/set-list persistence |
 | `SM_SECURE_COOKIES` | `true` | Secure session cookies |
 | `SM_TRUST_PROXY` | `false` | Trust forwarded headers from a reverse proxy |
+| `SM_MIXER_MAESTRO_SECRET` | empty | Shared HS256 secret for Mixer Maestro assertions; empty disables them |
+| `SM_MIXER_MAESTRO_TTL_SECONDS` | `60` | Mixer Maestro assertion lifetime, 10–300 seconds |
 
 For public or untrusted networks:
 
