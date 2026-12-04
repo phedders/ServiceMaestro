@@ -180,7 +180,9 @@ it from the URL. `?embed=1` should hide the global chrome.
 - Keep TTL short; refresh via the parent/proxy when it expires.
 - Log assertion failures without logging the token.
 - Set `frame-ancestors`/`X-Frame-Options` to allow only the service-maestro
-  origin(s).
+  origin(s). Mixer Maestro uses `frameAncestors` or
+  `MIXER_MAESTRO_FRAME_ANCESTORS` for this; when set it emits a CSP allow-list
+  and omits `X-Frame-Options: SAMEORIGIN`.
 - Use HTTPS; assertions and sessions must not travel over plain HTTP outside a
   loopback network.
 
