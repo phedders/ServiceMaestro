@@ -30,7 +30,7 @@ server:
   # Mixer Maestro assertion signing secret. Leave empty to disable.
   mixerMaestroSecret:
   mixerMaestroTtlSeconds: 60
-  # Mixer Maestro base URL, for example https://mixer.example.org or /mixer-maestro
+  # Mixer Maestro base URL, for example https://mixer.example.org
   mixerMaestroUrl:
 
 ssl:

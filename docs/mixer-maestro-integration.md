@@ -29,6 +29,109 @@ Mixer Maestro-side support: it verifies the HS256 assertion, accepts it through 
 
 Still outstanding: the same-origin reverse-proxy deployment and verification against the real Mixer Maestro build.
 
+## Enable the embed
+
+The embed needs configuration on **both** servers and a restart of each. The
+short version is: set the same secret on both sides, tell Service Maestro where
+Mixer Maestro lives, and allow the Service Maestro origin to frame Mixer
+Maestro.
+
+### 1. Choose the Mixer Maestro URL
+
+Use a full origin, for example `https://mixer.example.org`. It can be the Mixer
+Maestro Main app; the Mixer app is reachable from there. Do **not** use a
+subpath such as `/mixer-maestro` unless your reverse proxy is specifically
+built to rewrite the app's root-absolute assets and API paths.
+
+For iframe cookies, the reliable deployment is to put both apps under the same
+parent domain, for example:
+
+```text
+https://sm.example.org      Service Maestro
+https://mixer.example.org   Mixer Maestro
+```
+
+They are still separate origins, but they are the same *site*, so the
+`SameSite=Lax` session cookie works in the iframe. Different registered domains
+may be blocked by third-party-cookie policies, in which case use a reverse
+proxy on a dedicated hostname or a browser/profile that permits third-party
+cookies.
+
+### 2. Service Maestro
+
+Set these in `.env` / Compose or `/etc/service-maestro/service-maestro.env`:
+
+```bash
+SM_MIXER_MAESTRO_URL=https://mixer.example.org
+SM_MIXER_MAESTRO_SECRET=<one long random secret>
+```
+
+Or in `config.yaml`:
+
+```yaml
+server:
+  mixerMaestroUrl: https://mixer.example.org
+  mixerMaestroSecret: <the same long random secret>
+```
+
+Generate the secret once, for example:
+
+```bash
+openssl rand -hex 32
+```
+
+Restart Service Maestro. The **Mixer Maestro** menu entry appears when the URL
+is set and at least one user grant is not `none`.
+
+### 3. Mixer Maestro
+
+Set the same secret and allow the Service Maestro origin:
+
+```bash
+SERVICE_MAESTRO_SECRET=<the same long random secret>
+MIXER_MAESTRO_FRAME_ANCESTORS=https://sm.example.org
+```
+
+Or in `mixer-maestro.config.json`:
+
+```json
+{
+  "serviceMaestroSecret": "<the same long random secret>",
+  "frameAncestors": ["https://sm.example.org"]
+}
+```
+
+`frameAncestors` must be the exact origin: scheme, host and port, with no path.
+Restart Mixer Maestro.
+
+If `serviceMaestroSecret` is empty, Mixer Maestro keeps local token login and
+rejects assertions. If `frameAncestors` is empty, browser framing is
+same-origin-only.
+
+### 4. Check user grants
+
+In Service Maestro open **Users and access** and check the Mixer Maestro grant
+row for the user. Administrators always receive full grants. At least one of
+`main`, `flows`, `mixer`, `proxy` or `surfaces` must be non-`none`, otherwise
+the menu entry is hidden.
+
+### 5. Open it
+
+Open the **Mixer Maestro** entry from the Service Maestro menu. The page mints a
+short-lived assertion, loads the iframe with `?embed=1`, and posts
+`mixer-maestro:auth` to it. Mixer Maestro exchanges the assertion for a
+short-lived session cookie.
+
+### Troubleshooting
+
+| Symptom | Likely fix |
+| --- | --- |
+| No Mixer Maestro menu entry | `SM_MIXER_MAESTRO_URL` is empty, or the user has all grants set to `none`. |
+| Iframe shows the Mixer Maestro login page | Secrets do not match, or `SM_MIXER_MAESTRO_SECRET` / `serviceMaestroSecret` is empty. Check the Service Maestro log for a `503` from the assertion endpoint. |
+| Iframe is blank or refused to connect | `frameAncestors` does not include the exact Service Maestro origin, or the URL is blocked as mixed content (HTTPS page embedding HTTP). |
+| `401` after the iframe loads | The assertion expired before exchange, or the Mixer Maestro clock is more than a minute out. |
+| Works in a normal tab but not embedded | Third-party cookies are blocked. Put both apps under the same parent domain, or use a reverse proxy. |
+
 ## Recommended integration
 
 **Use service-maestro as the identity provider and embed Mixer Maestro through a
