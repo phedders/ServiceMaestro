@@ -1290,6 +1290,12 @@ export async function pushGit(): Promise<void> {
   }
 }
 
+export function gitConflicts(): GitConflict[] {
+  return [...runtimes.values()]
+    .map((runtime) => runtime.conflict)
+    .filter((conflict): conflict is GitConflict => Boolean(conflict));
+}
+
 export function gitStatus(): Array<Record<string, unknown>> {
   const settings = getGitSettings();
   return [...runtimes.values()].map((runtime) => ({

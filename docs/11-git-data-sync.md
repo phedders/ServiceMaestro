@@ -459,8 +459,8 @@ POST /api/git/sync                 # pull all, then push pending
 POST /api/git/repos/:name/pull     # pull one repository and reload its data
 POST /api/git/repos/:name/push     # push one repository
 POST /api/git/repos/:name/resolve  # action: pull | retry | discard-local
-GET  /api/git/conflicts            # planned
-POST /api/git/conflicts/:id/resolve # planned
+GET  /api/git/conflicts            # current conflicts with stable IDs
+POST /api/git/conflicts/:id/resolve # action: pull | retry | discard-local
 ```
 
 CLI (same container):

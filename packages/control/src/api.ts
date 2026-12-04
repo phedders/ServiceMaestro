@@ -33,6 +33,7 @@ import type {
   FontDownloadReport,
   FontLibraryStatus,
   FontOption,
+  GitConflict,
   GitSettings,
   GitStatus,
   ImageAsset,
@@ -604,6 +605,7 @@ export const api = {
     }),
 
   gitStatus: () => request<GitStatus>("/api/git/status"),
+  gitConflicts: () => request<{ conflicts: GitConflict[] }>("/api/git/conflicts"),
   saveGitSettings: (settings: GitSettings) =>
     request<{ settings: GitSettings; repositories: GitStatus["repositories"] }>("/api/git/settings", {
       method: "PUT",
@@ -633,6 +635,17 @@ export const api = {
   ) =>
     request<{ ok: true; repositories: GitStatus["repositories"] }>(
       `/api/git/repos/${encodeURIComponent(name)}/resolve`,
+      {
+        method: "POST",
+        body: JSON.stringify({ action, confirm: action === "discard-local" }),
+      },
+    ),
+  resolveGitConflictById: (
+    id: string,
+    action: "pull" | "retry" | "discard-local",
+  ) =>
+    request<{ ok: true; repositories: GitStatus["repositories"] }>(
+      `/api/git/conflicts/${encodeURIComponent(id)}/resolve`,
       {
         method: "POST",
         body: JSON.stringify({ action, confirm: action === "discard-local" }),

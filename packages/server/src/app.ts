@@ -84,6 +84,7 @@ import {
   configureGitAutoSync,
   exportAllToGit,
   gitStatus,
+  gitConflicts,
   initializeGitStorage,
   pullGitRepo,
   pushGit,
@@ -359,6 +360,40 @@ export async function buildApp(
       } catch (error) {
         return reply.code(400).send({
           error: error instanceof Error ? error.message : "Could not push Git repository",
+        });
+      }
+    },
+  );
+
+  app.get(
+    "/api/git/conflicts",
+    { preHandler: [requireAuth, requirePermission("settings")] },
+    async () => ({ conflicts: gitConflicts() }),
+  );
+
+  app.post(
+    "/api/git/conflicts/:id/resolve",
+    { preHandler: [requireAuth, requirePermission("settings")] },
+    async (request, reply) => {
+      const body = (request.body ?? {}) as Record<string, unknown>;
+      const action = body.action;
+      if (action !== "pull" && action !== "retry" && action !== "discard-local") {
+        return reply.code(400).send({ error: "Invalid conflict resolution action" });
+      }
+      if (action === "discard-local" && body.confirm !== true) {
+        return reply.code(400).send({ error: "Discarding local commits requires confirmation" });
+      }
+      const id = (request.params as { id: string }).id;
+      const conflict = gitConflicts().find((entry) => entry.id === id);
+      if (!conflict) {
+        return reply.code(404).send({ error: "Git conflict not found" });
+      }
+      try {
+        await resolveGitConflict(conflict.repository, action);
+        return { ok: true, repositories: gitStatus() };
+      } catch (error) {
+        return reply.code(400).send({
+          error: error instanceof Error ? error.message : "Could not resolve Git conflict",
         });
       }
     },
