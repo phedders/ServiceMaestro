@@ -9,7 +9,7 @@ producing portable ZIPs for Windows and macOS.
 Examples:
   python3 packaging/av-ws-bridge/build.py
   python3 packaging/av-ws-bridge/build.py --format deb
-  python3 packaging/av-ws-bridge/build.py --no-build --version 0.10.0
+  python3 packaging/av-ws-bridge/build.py --no-build --version 0.10.1
 """
 
 from __future__ import annotations
