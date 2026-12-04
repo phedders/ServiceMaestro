@@ -15,7 +15,10 @@ test("classifies Git divergence and push rejection errors as conflicts", () => {
   fs.writeFileSync(config, "{}\n");
 
   const script = `
-    const { isGitConflictError } = await import(process.env.SM_MODULE_BASE + "git-store.js");
+    const {
+      gitPushRetryDelayMs,
+      isGitConflictError,
+    } = await import(process.env.SM_MODULE_BASE + "git-store.js");
     const samples = {
       nonFastForward: "! [rejected] main -> main (non-fast-forward)",
       fetchFirst: "Updates were rejected because the tip of your current branch is behind",
@@ -24,9 +27,12 @@ test("classifies Git divergence and push rejection errors as conflicts", () => {
       network: "fatal: unable to access remote: Could not resolve host: example.invalid",
       auth: "fatal: Authentication failed for 'https://example.invalid/repo.git/'",
     };
-    console.log(JSON.stringify(Object.fromEntries(
-      Object.entries(samples).map(([key, value]) => [key, isGitConflictError(value)])
-    )));
+    console.log(JSON.stringify({
+      samples: Object.fromEntries(
+        Object.entries(samples).map(([key, value]) => [key, isGitConflictError(value)])
+      ),
+      retryDelays: [0, 1, 2, 3, 4, 5, 6, 10].map(gitPushRetryDelayMs),
+    }));
   `;
 
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
@@ -43,12 +49,22 @@ test("classifies Git divergence and push rejection errors as conflicts", () => {
   assert.equal(result.status, 0, result.stderr);
   const data = JSON.parse(result.stdout);
 
-  assert.equal(data.nonFastForward, true);
-  assert.equal(data.fetchFirst, true);
-  assert.equal(data.mergeConflict, true);
-  assert.equal(data.wouldOverwrite, true);
-  assert.equal(data.network, false);
-  assert.equal(data.auth, false);
+  assert.equal(data.samples.nonFastForward, true);
+  assert.equal(data.samples.fetchFirst, true);
+  assert.equal(data.samples.mergeConflict, true);
+  assert.equal(data.samples.wouldOverwrite, true);
+  assert.equal(data.samples.network, false);
+  assert.equal(data.samples.auth, false);
+  assert.deepEqual(data.retryDelays, [
+    30_000,
+    30_000,
+    60_000,
+    120_000,
+    240_000,
+    480_000,
+    900_000,
+    900_000,
+  ]);
 
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -6,7 +6,7 @@ Repositories may be accessed over **SSH or HTTP(S) using a standard Git URI**; t
 
 Repositories may also be **local-only** for now: a folder initialized as a Git repository with no remote. A remote can be added later without changing the file layout or IDs.
 
-This document defines the storage model, sync behaviour, configuration and risks. The **local-repository foundation, auto-save/commit, startup import/export, optional remote pull/push and content-addressed song assets in the songs repo are implemented**. Divergent pushes and pulls are detected and shown per repository with changed paths, with per-repository pull, retry-push and explicit discard-local resolution actions. Automated content merging remains follow-up work.
+This document defines the storage model, sync behaviour, configuration and risks. The **local-repository foundation, auto-save/commit, startup import/export, optional remote pull/push and content-addressed song assets in the songs repo are implemented**. Divergent pushes and pulls are detected and shown per repository with changed paths, with per-repository pull, retry-push and explicit discard-local resolution actions. Non-conflict push failures retry automatically with exponential backoff from 30 seconds to 15 minutes; conflict pushes wait for a manual action. Automated content merging remains follow-up work.
 
 ## 1. Principles
 
@@ -305,8 +305,9 @@ Rules:
 2. Commit with a message including the entity and action, e.g. `setlist: update 7c1e "Sunday AM"`.
 3. If a remote exists and `autoPush: true` (default), push to the configured branch. On failure:
    - keep the local commit;
-   - retry with backoff;
-   - show a “not pushed” status in the UI.
+   - retry network/permission failures with exponential backoff from 30 seconds to 15 minutes;
+   - do not auto-retry divergent or conflicting pushes;
+   - show the retry time and a “not pushed” status in the UI.
 4. Update the SQLite index after the file write.
 5. With `autoSave: false`, skip steps 1–3 until an explicit sync; with `autoPush: false`, commit locally and defer the push.
 6. Local-only repositories have no remote, so push is simply skipped; the commit history still provides versioning.

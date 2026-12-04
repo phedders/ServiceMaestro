@@ -1998,6 +1998,8 @@ export interface GitRepositoryStatus {
   localCommit: string | null;
   error: string | null;
   conflict: GitConflict | null;
+  nextPushRetryAt: string | null;
+  pushAttempts: number;
 }
 
 export interface GitStatus {

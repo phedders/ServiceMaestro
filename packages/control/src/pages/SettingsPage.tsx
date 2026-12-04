@@ -2394,6 +2394,12 @@ export default function SettingsPage({
                   <div className="git-repo-meta">
                     <span>Last pull: {repo.lastPullAt ? compactDateTime(repo.lastPullAt) : "never"}</span>
                     <span>Last push: {repo.lastPushAt ? compactDateTime(repo.lastPushAt) : "never"}</span>
+                    {repo.nextPushRetryAt && (
+                      <span>
+                        Retry: {compactDateTime(repo.nextPushRetryAt)}
+                        {repo.pushAttempts > 1 ? ` (attempt ${repo.pushAttempts})` : ""}
+                      </span>
+                    )}
                     {repo.localCommit && <span>Commit: {repo.localCommit.slice(0, 10)}</span>}
                   </div>
                   {repo.error ? (

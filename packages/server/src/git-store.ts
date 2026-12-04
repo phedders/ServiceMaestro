@@ -52,11 +52,14 @@ interface RepoRuntime {
   lastPushAt: string | null;
   localCommit: string | null;
   conflict: GitConflict | null;
+  nextPushRetryAt: string | null;
+  pushAttempts: number;
 }
 
 const runtimes = new Map<string, RepoRuntime>();
 let queue: Promise<unknown> = Promise.resolve();
 let timer: NodeJS.Timeout | null = null;
+let retryTimer: NodeJS.Timeout | null = null;
 
 const songFileSchema = z.object({
   schemaVersion: z.number().optional(),
@@ -145,6 +148,14 @@ const CONFLICT_MARKERS = [
 export function isGitConflictError(message: string): boolean {
   const lower = message.toLowerCase();
   return CONFLICT_MARKERS.some((marker) => lower.includes(marker));
+}
+
+const PUSH_RETRY_BASE_MS = 30_000;
+const PUSH_RETRY_MAX_MS = 15 * 60_000;
+
+export function gitPushRetryDelayMs(attempts: number): number {
+  const exponent = Math.max(0, Math.min(10, attempts - 1));
+  return Math.min(PUSH_RETRY_MAX_MS, PUSH_RETRY_BASE_MS * 2 ** exponent);
 }
 
 async function captureConflict(
@@ -266,6 +277,8 @@ async function ensureRepo(config: GitRepoConfig): Promise<RepoRuntime> {
     lastPushAt: null,
     localCommit: null,
     conflict: null,
+    nextPushRetryAt: null,
+    pushAttempts: 0,
   };
   runtimes.set(config.name, runtime);
   return runtime;
@@ -278,15 +291,7 @@ async function commit(runtime: RepoRuntime, message: string): Promise<void> {
   await runtime.git.commit(message);
   runtime.localCommit = (await runtime.git.revparse(["HEAD"])).trim();
   if (getGitSettings().autoPush && runtime.config.remote) {
-    try {
-      await runtime.git.raw(["push", "origin", runtime.config.branch]);
-      runtime.lastPushAt = new Date().toISOString();
-      runtime.lastError = null;
-      runtime.conflict = null;
-    } catch (error) {
-      runtime.lastError = `Push failed: ${safeError(error, runtime.config.remote)}`;
-      await captureConflict(runtime, "push", error);
-    }
+    await pushRuntime(runtime);
   }
 }
 
@@ -1040,9 +1045,20 @@ async function pushRuntime(runtime: RepoRuntime): Promise<void> {
     runtime.lastPushAt = new Date().toISOString();
     runtime.lastError = null;
     runtime.conflict = null;
+    runtime.nextPushRetryAt = null;
+    runtime.pushAttempts = 0;
   } catch (error) {
     runtime.lastError = `Push failed: ${safeError(error, runtime.config.remote)}`;
     await captureConflict(runtime, "push", error);
+    if (runtime.conflict) {
+      runtime.nextPushRetryAt = null;
+      runtime.pushAttempts = 0;
+    } else {
+      runtime.pushAttempts += 1;
+      runtime.nextPushRetryAt = new Date(
+        Date.now() + gitPushRetryDelayMs(runtime.pushAttempts),
+      ).toISOString();
+    }
   }
 }
 
@@ -1083,6 +1099,10 @@ export function configureGitAutoSync(): void {
     clearInterval(timer);
     timer = null;
   }
+  if (retryTimer) {
+    clearInterval(retryTimer);
+    retryTimer = null;
+  }
   if (!GIT_ENABLED) return;
   const interval = getGitSettings().pullIntervalSeconds;
   if (interval > 0) {
@@ -1091,6 +1111,15 @@ export function configureGitAutoSync(): void {
     }, interval * 1000);
     timer.unref();
   }
+  retryTimer = setInterval(() => {
+    const now = Date.now();
+    for (const runtime of runtimes.values()) {
+      if (runtime.conflict || !runtime.nextPushRetryAt) continue;
+      if (new Date(runtime.nextPushRetryAt).getTime() > now) continue;
+      void serial(() => pushRuntime(runtime)).catch(() => undefined);
+    }
+  }, 30_000);
+  retryTimer.unref();
 }
 
 export async function initializeGitStorage(): Promise<void> {
@@ -1312,6 +1341,8 @@ export function gitStatus(): Array<Record<string, unknown>> {
     localCommit: runtime.localCommit,
     error: runtime.lastError,
     conflict: runtime.conflict,
+    nextPushRetryAt: runtime.nextPushRetryAt,
+    pushAttempts: runtime.pushAttempts,
   }));
 }
 
@@ -1319,5 +1350,9 @@ export function shutdownGit(): void {
   if (timer) {
     clearInterval(timer);
     timer = null;
+  }
+  if (retryTimer) {
+    clearInterval(retryTimer);
+    retryTimer = null;
   }
 }
