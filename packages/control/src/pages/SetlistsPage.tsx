@@ -295,6 +295,7 @@ function ItemRow({
   onDrop: () => void;
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
+  const { canWrite } = usePageAccess();
   const { songSelectEnabled } = useAdapters();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(item.title);
@@ -657,7 +658,203 @@ function ItemRow({
     }
   }
 
+  async function refreshAlternatives() {
+    if (!song) return;
+    try {
+      const result = await api.songAlternatives(song.id, item.title || song.title);
+      setAlternatives(result.alternatives);
+    } catch {
+      // Keep the current list when a refresh fails.
+    }
+  }
+
+  async function markKnownAlternative(alternative: SongAlternative) {
+    if (!song || !canWrite) return;
+    if (
+      !confirm(
+        `Mark “${alternative.title}” as a known valid alternative of “${song.title}”? ` +
+          "It will be listed first in the ALT chooser and stop appearing as a duplicate.",
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.markSongsAlternative(song.id, alternative.id);
+      await refreshAlternatives();
+      notify(`Marked “${alternative.title}” as a known alternative`);
+    } catch (error) {
+      notify(
+        error instanceof ApiError
+          ? error.message
+          : "Could not mark the song as a known alternative",
+        "error",
+      );
+    }
+  }
+
+  async function unmarkKnownAlternative(alternative: SongAlternative) {
+    if (!song || !canWrite) return;
+    if (
+      !confirm(
+        `Remove the known-alternative link between “${song.title}” and “${alternative.title}”?`,
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.unmarkSongsAlternative(song.id, alternative.id);
+      await refreshAlternatives();
+      notify(`Removed the known-alternative link to “${alternative.title}”`);
+    } catch (error) {
+      notify(
+        error instanceof ApiError
+          ? error.message
+          : "Could not remove the known-alternative link",
+        "error",
+      );
+    }
+  }
+
   const currentLyrics = item.content ?? song?.lyrics ?? "";
+
+  const knownAlternatives = alternatives.filter((alternative) => alternative.known);
+  const otherAlternatives = alternatives.filter((alternative) => !alternative.known);
+
+  function renderAlternativeCard(alternative: SongAlternative) {
+    const diff =
+      altDiffId === alternative.id
+        ? diffLyrics(currentLyrics, alternative.lyrics)
+        : null;
+    const changedLines =
+      diff?.filter((line) => line.type !== "same").length ?? 0;
+    const metadata: Array<[string, string, string]> = [
+      ["Title", item.title || song?.title || "", alternative.title],
+      ["Author", song?.author ?? "", alternative.author ?? ""],
+      ["CCLI", song?.ccli ?? "", alternative.ccli ?? ""],
+      ["Key", song?.key ?? "", alternative.key ?? ""],
+      [
+        "Alternate titles",
+        song?.alternateTitles ?? "",
+        alternative.alternateTitles ?? "",
+      ],
+    ];
+    return (
+      <article key={alternative.id} className="alt-card">
+        <div className="alt-card-heading">
+          <div>
+            <strong>{alternative.title}</strong>
+            {alternative.known && (
+              <span
+                className="badge known"
+                title="Marked as a known valid alternative version"
+              >
+                Known alternative
+              </span>
+            )}
+            <span className="muted">
+              {alternative.author || "Unknown author"}
+              {alternative.ccli ? ` · CCLI ${alternative.ccli}` : ""}
+              {alternative.key ? ` · key ${alternative.key}` : ""}
+            </span>
+            {alternative.alternateTitles && (
+              <span className="alt-alias">
+                Also known as: {alternative.alternateTitles}
+              </span>
+            )}
+            <span className="alt-first-lines">{alternative.firstLines}</span>
+          </div>
+          <div className="button-row">
+            {canWrite && (
+              <button
+                className="button ghost small"
+                onClick={() =>
+                  void (alternative.known
+                    ? unmarkKnownAlternative(alternative)
+                    : markKnownAlternative(alternative))
+                }
+                title={
+                  alternative.known
+                    ? "Remove this known-alternative link"
+                    : "Mark this song as a known valid alternative"
+                }
+              >
+                {alternative.known ? "Remove known" : "Mark as known"}
+              </button>
+            )}
+            <button
+              className="button ghost small"
+              onClick={() =>
+                setAltDiffId((current) =>
+                  current === alternative.id ? null : alternative.id,
+                )
+              }
+              title="Show what is different from the current song"
+            >
+              {altDiffId === alternative.id ? "Hide difference" : "Difference"}
+            </button>
+            <button
+              className="button primary small"
+              onClick={() => chooseAlternative(alternative)}
+              disabled={replacingAltId !== null}
+              title={`Use “${alternative.title}” for this set-list item`}
+            >
+              {replacingAltId === alternative.id ? "Changing…" : "Use this version"}
+            </button>
+          </div>
+        </div>
+        {alternative.reasons.length > 0 && (
+          <p className="alt-reasons">{alternative.reasons.join(" · ")}</p>
+        )}
+        {diff && (
+          <div className="alt-diff">
+            <table className="alt-diff-meta">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Current</th>
+                  <th>Alternative</th>
+                </tr>
+              </thead>
+              <tbody>
+                {metadata.map(([label, current, next]) => (
+                  <tr key={label}>
+                    <th>{label}</th>
+                    <td className={current !== next ? "diff-changed" : ""}>
+                      {current || "—"}
+                    </td>
+                    <td className={current !== next ? "diff-changed" : ""}>
+                      {next || "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {changedLines === 0 ? (
+              <p className="muted">Lyrics are identical.</p>
+            ) : (
+              <div className="alt-diff-lines">
+                <div className="alt-diff-summary">
+                  {changedLines} changed or reordered lyric lines
+                </div>
+                {diff.map((line, index) => (
+                  <div
+                    key={`${index}-${line.type}`}
+                    className={`alt-diff-line ${line.type}`}
+                  >
+                    <span className="alt-diff-marker" aria-hidden="true">
+                      {line.type === "removed" ? "−" : line.type === "added" ? "+" : " "}
+                    </span>
+                    <span>{line.text || " "}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  }
+
 
   return (
     <div
@@ -1356,123 +1553,18 @@ function ItemRow({
             )}
             {!altLoading && alternatives.length > 0 && (
               <div className="alt-list">
-                {alternatives.map((alternative) => {
-                  const diff =
-                    altDiffId === alternative.id
-                      ? diffLyrics(currentLyrics, alternative.lyrics)
-                      : null;
-                  const changedLines =
-                    diff?.filter((line) => line.type !== "same").length ?? 0;
-                  const metadata: Array<[string, string, string]> = [
-                    ["Title", item.title || song?.title || "", alternative.title],
-                    ["Author", song?.author ?? "", alternative.author ?? ""],
-                    ["CCLI", song?.ccli ?? "", alternative.ccli ?? ""],
-                    ["Key", song?.key ?? "", alternative.key ?? ""],
-                    [
-                      "Alternate titles",
-                      song?.alternateTitles ?? "",
-                      alternative.alternateTitles ?? "",
-                    ],
-                  ];
-                  return (
-                    <article key={alternative.id} className="alt-card">
-                      <div className="alt-card-heading">
-                        <div>
-                          <strong>{alternative.title}</strong>
-                          {alternative.known && (
-                            <span
-                              className="badge known"
-                              title="Marked as a known valid alternative version"
-                            >
-                              Known alternative
-                            </span>
-                          )}
-                          <span className="muted">
-                            {alternative.author || "Unknown author"}
-                            {alternative.ccli ? ` · CCLI ${alternative.ccli}` : ""}
-                            {alternative.key ? ` · key ${alternative.key}` : ""}
-                          </span>
-                          {alternative.alternateTitles && (
-                            <span className="alt-alias">
-                              Also known as: {alternative.alternateTitles}
-                            </span>
-                          )}
-                          <span className="alt-first-lines">{alternative.firstLines}</span>
-                        </div>
-                        <div className="button-row">
-                          <button
-                            className="button ghost small"
-                            onClick={() =>
-                              setAltDiffId((current) =>
-                                current === alternative.id ? null : alternative.id,
-                              )
-                            }
-                            title="Show what is different from the current song"
-                          >
-                            {altDiffId === alternative.id ? "Hide difference" : "Difference"}
-                          </button>
-                          <button
-                            className="button primary small"
-                            onClick={() => chooseAlternative(alternative)}
-                            disabled={replacingAltId !== null}
-                            title={`Use “${alternative.title}” for this set-list item`}
-                          >
-                            {replacingAltId === alternative.id ? "Changing…" : "Use this version"}
-                          </button>
-                        </div>
-                      </div>
-                      {alternative.reasons.length > 0 && (
-                        <p className="alt-reasons">{alternative.reasons.join(" · ")}</p>
-                      )}
-                      {diff && (
-                        <div className="alt-diff">
-                          <table className="alt-diff-meta">
-                            <thead>
-                              <tr>
-                                <th></th>
-                                <th>Current</th>
-                                <th>Alternative</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {metadata.map(([label, current, next]) => (
-                                <tr key={label}>
-                                  <th>{label}</th>
-                                  <td className={current !== next ? "diff-changed" : ""}>
-                                    {current || "—"}
-                                  </td>
-                                  <td className={current !== next ? "diff-changed" : ""}>
-                                    {next || "—"}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                          {changedLines === 0 ? (
-                            <p className="muted">Lyrics are identical.</p>
-                          ) : (
-                            <div className="alt-diff-lines">
-                              <div className="alt-diff-summary">
-                                {changedLines} changed or reordered lyric lines
-                              </div>
-                              {diff.map((line, index) => (
-                                <div
-                                  key={`${index}-${line.type}`}
-                                  className={`alt-diff-line ${line.type}`}
-                                >
-                                  <span className="alt-diff-marker" aria-hidden="true">
-                                    {line.type === "removed" ? "−" : line.type === "added" ? "+" : " "}
-                                  </span>
-                                  <span>{line.text || " "}</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
+                {knownAlternatives.length > 0 && (
+                  <>
+                    <h4 className="alt-section-title">Known alternatives</h4>
+                    {knownAlternatives.map(renderAlternativeCard)}
+                  </>
+                )}
+                {otherAlternatives.length > 0 && (
+                  <>
+                    <h4 className="alt-section-title">Possible matches</h4>
+                    {otherAlternatives.map(renderAlternativeCard)}
+                  </>
+                )}
               </div>
             )}
           </div>

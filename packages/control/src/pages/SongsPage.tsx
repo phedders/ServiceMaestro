@@ -21,6 +21,7 @@ import type {
   SongImportDecision,
   SongImportReport,
   SongImportScan,
+  SongAlternative,
   SongLowercaseChordChange,
   SongVersion,
 } from "@sm/shared";
@@ -178,6 +179,8 @@ export default function SongsPage({
   const [versions, setVersions] = useState<SongVersion[]>([]);
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
+  const [alternatives, setAlternatives] = useState<SongAlternative[]>([]);
+  const [alternativesLoading, setAlternativesLoading] = useState(false);
   const [setlists, setSetlists] = useState<SetlistSummary[]>([]);
   const [targetSetlist, setTargetSetlist] = useState("");
   const [addingToSetlist, setAddingToSetlist] = useState(false);
@@ -451,6 +454,76 @@ export default function SongsPage({
       active = false;
     };
   }, [selectedId, selectedSong?.headVersionId]);
+
+  async function refreshSongAlternatives(songId: string) {
+    setAlternativesLoading(true);
+    try {
+      const result = await api.songAlternatives(songId);
+      setAlternatives(result.alternatives);
+    } catch {
+      setAlternatives([]);
+    } finally {
+      setAlternativesLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!selectedId) {
+      setAlternatives([]);
+      return;
+    }
+    void refreshSongAlternatives(selectedId);
+  }, [selectedId, selectedSong?.updatedAt]);
+
+  async function markSongAlternative(alternative: SongAlternative) {
+    if (!selectedId) return;
+    if (
+      !confirm(
+        `Mark “${alternative.title}” as a known valid alternative of this song? ` +
+          "It will be listed first in the ALT chooser and stop appearing as a duplicate.",
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.markSongsAlternative(selectedId, alternative.id);
+      await refreshSongAlternatives(selectedId);
+      notify(`Marked “${alternative.title}” as a known alternative`);
+    } catch (error) {
+      notify(
+        error instanceof ApiError
+          ? error.message
+          : "Could not mark the song as a known alternative",
+        "error",
+      );
+    }
+  }
+
+  async function unmarkSongAlternative(alternative: SongAlternative) {
+    if (!selectedId) return;
+    if (
+      !confirm(
+        `Remove the known-alternative link to “${alternative.title}”?`,
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.unmarkSongsAlternative(selectedId, alternative.id);
+      await refreshSongAlternatives(selectedId);
+      notify(`Removed the known-alternative link to “${alternative.title}”`);
+    } catch (error) {
+      notify(
+        error instanceof ApiError
+          ? error.message
+          : "Could not remove the known-alternative link",
+        "error",
+      );
+    }
+  }
+
+  const knownAlternatives = alternatives.filter((alternative) => alternative.known);
+  const possibleAlternatives = alternatives.filter((alternative) => !alternative.known);
   const instructionAnalysis = useMemo(() => songInstructionAnalysis(form.lyrics), [form.lyrics]);
   const savedInstructionAnalysis = useMemo(
     () => (selectedSong ? songInstructionAnalysis(selectedSong.lyrics) : null),
@@ -1580,6 +1653,89 @@ export default function SongsPage({
             )}
           </div>
         </div>
+
+        {selectedId && (
+          <div className="song-alternatives-panel">
+            <div className="panel-heading">
+              <div>
+                <h3>Known alternatives</h3>
+                <p className="muted">
+                  Alternative versions may use different wording or a different tune while
+                  sharing the same title or CCLI number. Known links appear first in the set-list
+                  ALT chooser; lookalikes are only suggestions.
+                </p>
+              </div>
+            </div>
+            {alternativesLoading ? (
+              <p className="muted">Checking alternatives…</p>
+            ) : (
+              <>
+                <div className="song-alternative-group">
+                  <h4>Designated alternatives</h4>
+                  {knownAlternatives.length ? (
+                    <div className="song-alternative-list">
+                      {knownAlternatives.map((alternative) => (
+                        <div key={alternative.id} className="song-alternative-row">
+                          <div>
+                            <strong>{alternative.title}</strong>
+                            <span className="muted">
+                              {alternative.author || "Unknown author"}
+                              {alternative.ccli ? ` · CCLI ${alternative.ccli}` : ""}
+                              {alternative.key ? ` · key ${alternative.key}` : ""}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="button ghost small danger-text"
+                            onClick={() => void unmarkSongAlternative(alternative)}
+                            disabled={!canWrite}
+                            title="Remove this known-alternative link"
+                          >
+                            Remove link
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="muted">No designated alternatives yet.</p>
+                  )}
+                </div>
+                <div className="song-alternative-group">
+                  <h4>Possible lookalikes</h4>
+                  {possibleAlternatives.length ? (
+                    <div className="song-alternative-list">
+                      {possibleAlternatives.slice(0, 8).map((alternative) => (
+                        <div key={alternative.id} className="song-alternative-row">
+                          <div>
+                            <strong>{alternative.title}</strong>
+                            <span className="muted">
+                              {alternative.author || "Unknown author"}
+                              {alternative.ccli ? ` · CCLI ${alternative.ccli}` : ""}
+                              {alternative.reasons.length
+                                ? ` · ${alternative.reasons.join(" · ")}`
+                                : ""}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="button ghost small"
+                            onClick={() => void markSongAlternative(alternative)}
+                            disabled={!canWrite}
+                            title="Mark this song as a known valid alternative"
+                          >
+                            Mark as known
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="muted">No other similar songs were found.</p>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         {selectedId && (
           <div className="song-versions-panel">
