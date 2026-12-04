@@ -7,6 +7,29 @@ browser-based outputs for projectors, confidence monitors and OBS.
 Everything runs on your own server. The control interface, live state and data stay local;
 there is no required cloud service.
 
+## Runs alongside Mixer Maestro
+
+Service Maestro handles the service plan, lyrics, song library, set lists and
+projector/stage outputs. Its sibling project
+**[Mixer Maestro](https://github.com/phedders/MixerMaestro)** handles the audio side:
+X32/M32, X-Air/XR, WING and Allen & Heath SQ mixing, signal-flow exploration, the proxy
+and hardware control surfaces.
+
+Run both when one team looks after presentation and sound:
+
+- Plan the service and lyrics in Service Maestro, then mix the desk in Mixer Maestro
+  without switching between unrelated tools.
+- Embed Mixer Maestro inside Service Maestro with `SM_MIXER_MAESTRO_URL` so it appears
+  as a workspace in the same menu.
+- Keep one sign-in: Service Maestro issues short-lived assertions and per-user
+  Mixer Maestro grants, so operators do not need a second password.
+- Keep them independent. Each project runs standalone, and the integration is optional.
+
+See [Mixer Maestro integration](docs/mixer-maestro-integration.md) for the assertion,
+grant model, iframe setup and nginx reverse-proxy recipe. Mixer Maestro packages are at
+<https://github.com/phedders/MixerMaestro/releases> and
+<https://phedders.github.io/MixerMaestro/apt>.
+
 ## What it does
 
 ### Songs and service planning
