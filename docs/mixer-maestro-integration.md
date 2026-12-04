@@ -3,7 +3,7 @@
 > Status: Service Maestro assertion endpoint and grant derivation are implemented. Reverse proxy, iframe bootstrap and Mixer Maestro verification remain outstanding.
 
 Recommendations from the Mixer Maestro work for connecting the two projects.
-Mixer Maestro is a single-origin Bun app with four sub-apps:
+Mixer Maestro is a single-origin Bun app with five sub-apps:
 
 | Path | App | Purpose |
 | --- | --- | --- |
@@ -68,7 +68,9 @@ Claims:
   "aud": "mixer-maestro",
   "sub": "<user id>",
   "username": "alice",
+  "iat": 1789999940,
   "exp": 1790000000,
+  "jti": "<random id>",
   "mixerMaestro": {
     "main": "view",
     "flows": "view",
@@ -79,9 +81,10 @@ Claims:
 }
 ```
 
-`mixerMaestro` grants are authoritative. Use Ed25519/JWKS if practical; HS256
-with a shared secret is acceptable for the first pass. Never put the secret in
-browser code.
+`mixerMaestro` grants are authoritative. Grant levels are `none`, `view`,
+`control` and `admin`. Use Ed25519/JWKS if practical; HS256 with a shared secret
+is acceptable for the first pass. Never put the secret in browser code, and use
+the same `SM_MIXER_MAESTRO_SECRET` value in Service Maestro and Mixer Maestro.
 
 ### 2. Default grant mapping
 
@@ -157,9 +160,9 @@ not replace service-maestro in the embedded deployment.
 
 ### 7. Minimal first version
 
-1. Add `POST /api/auth/mixer-maestro/assertion` with HS256 and a 60s TTL.
-2. Add `mixerMaestro` grants to the service-maestro user/public-user shape,
-   derived from role/module permissions with optional overrides.
+1. **Done** — `POST /api/auth/mixer-maestro/assertion` with HS256 and a configurable 60s default TTL.
+2. **Done** — `mixerMaestro` grants on `PublicUser`, derived from role/module permissions.
+   Optional per-user overrides are still outstanding.
 3. Reverse proxy `/mixer-maestro/*` with the header and WebSocket support.
 4. Verify in Mixer Maestro:
    - `/mixer` accepts the assertion and opens as the mapped user;
