@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { MqttPublicControl } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
@@ -29,26 +29,40 @@ export function MqttControls({
   const [sliderValues, setSliderValues] = useState<Record<string, number>>({});
   const [sliderTouched, setSliderTouched] = useState<Record<string, boolean>>({});
   const [publishing, setPublishing] = useState<string | null>(null);
+  const refreshRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     if (!mqttEnabled) {
       setControls([]);
+      refreshRef.current = () => undefined;
       return;
     }
     let active = true;
     const refresh = () => {
+      if (document.visibilityState === "hidden") return;
       api
         .mqttControls()
         .then((result) => {
-          if (active) setControls(result.controls);
+          if (!active) return;
+          setControls((current) =>
+            JSON.stringify(current) === JSON.stringify(result.controls)
+              ? current
+              : result.controls,
+          );
         })
         .catch(() => undefined);
     };
+    refreshRef.current = refresh;
     void refresh();
-    const timer = window.setInterval(refresh, 2500);
+    const timer = window.setInterval(refresh, 750);
+    const onVisibility = () => {
+      if (!document.hidden) void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       active = false;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [mqttEnabled]);
 
@@ -90,6 +104,8 @@ export function MqttControls({
           : `Sent ${control.label}`,
       );
       onPublished?.();
+      window.setTimeout(() => refreshRef.current(), 250);
+      window.setTimeout(() => refreshRef.current(), 900);
     } catch (error) {
       notify(
         error instanceof ApiError ? error.message : `Could not send ${control.label}`,

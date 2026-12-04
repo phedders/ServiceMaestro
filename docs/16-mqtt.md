@@ -135,7 +135,7 @@ A slider has **Min** and **Max** values. The live control shows a range slider a
 
 ### Feedback and button colours
 
-When a feedback topic is configured, the bridge subscribes to it using the same prefix setting as the control. The latest payload is exposed through `/api/mqtt/controls`. If the payload matches one of the comma-separated **Active value(s)**, the Live/Menu button uses the configured colour. Plain-text payloads and JSON payloads with `value`, `state`, `status`, `on` or `active` fields are supported. For sliders, a numeric feedback value also moves the slider while it has not been touched locally.
+When a feedback topic is configured, the bridge subscribes to it using the same prefix setting as the control. The latest payload is exposed through `/api/mqtt/controls` and the Live/Menu controls refresh it about every 750 ms while the page is visible, with an immediate refresh after a command is sent and when the tab becomes visible again. If the payload matches one of the comma-separated **Active value(s)**, the Live/Menu button uses the configured colour. Plain-text payloads and JSON payloads with `value`, `state`, `status`, `on` or `active` fields are supported. For sliders, a numeric feedback value also moves the slider while it has not been touched locally.
 
 Use **Show in** to place the MQTT control section on **Live**, **Automate**, or its own **MQTT** page. The Automate page appears when at least one integration is assigned to it; the MQTT page appears when the adapter is enabled and **Self page** is selected.
 
