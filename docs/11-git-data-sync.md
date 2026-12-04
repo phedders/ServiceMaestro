@@ -6,7 +6,7 @@ Repositories may be accessed over **SSH or HTTP(S) using a standard Git URI**; t
 
 Repositories may also be **local-only** for now: a folder initialized as a Git repository with no remote. A remote can be added later without changing the file layout or IDs.
 
-This document defines the storage model, sync behaviour, configuration and risks. The **local-repository foundation, auto-save/commit, startup import/export, optional remote pull/push and content-addressed song assets in the songs repo are implemented**; the full conflict UI remains follow-up work.
+This document defines the storage model, sync behaviour, configuration and risks. The **local-repository foundation, auto-save/commit, startup import/export, optional remote pull/push and content-addressed song assets in the songs repo are implemented**. Divergent pushes and pulls are detected and shown per repository with changed paths; automated conflict resolution remains follow-up work.
 
 ## 1. Principles
 
@@ -386,7 +386,7 @@ repo_state (
 
 ## 7. Conflict policy
 
-- **Default: fail closed.** Refuse to push if the remote branch moved and a fast-forward is not possible; keep the local commit, report a conflict with the changed paths, and let an editor resolve.
+- **Default: fail closed.** Refuse to push if the remote branch moved and a fast-forward is not possible; keep the local commit, report a conflict with the changed paths, and let an editor resolve. The Git settings page shows the conflicting repository, local/remote commits and changed paths, with the existing **Pull / sync now** and **Export & push** actions available for retry.
 - **Set lists:** prefer creating a new revision or a copy (`Sunday AM (conflict copy)`) rather than merging JSON automatically.
 - **Songs:** the same song ID means the same entity; a concurrent edit conflict must be resolved manually. Never silently overwrite lyrics.
 - **Bibles:** read-only; if local edits exist, refuse to pull/rebase and warn.
@@ -454,12 +454,12 @@ services:
 ## 10. API and CLI
 
 ```
-GET  /api/git/status
+GET  /api/git/status               # includes per-repository conflict details
 POST /api/git/sync                 # pull all, then push pending
 POST /api/git/repos/:name/pull
 POST /api/git/repos/:name/push
-GET  /api/git/conflicts
-POST /api/git/conflicts/:id/resolve
+GET  /api/git/conflicts            # planned
+POST /api/git/conflicts/:id/resolve # planned
 ```
 
 CLI (same container):

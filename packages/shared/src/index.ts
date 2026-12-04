@@ -1973,6 +1973,16 @@ export interface GitSettings {
   mergeMode: "ff-only" | "merge";
 }
 
+export interface GitConflict {
+  repository: string;
+  kind: "push" | "pull";
+  message: string;
+  paths: string[];
+  localCommit: string | null;
+  remoteCommit: string | null;
+  detectedAt: string;
+}
+
 export interface GitRepositoryStatus {
   name: string;
   path: string;
@@ -1986,6 +1996,7 @@ export interface GitRepositoryStatus {
   lastPushAt: string | null;
   localCommit: string | null;
   error: string | null;
+  conflict: GitConflict | null;
 }
 
 export interface GitStatus {

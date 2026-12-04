@@ -3,7 +3,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { simpleGit, type SimpleGit } from "simple-git";
 import { z } from "zod";
-import type { LayoutConfig, SongAssetKind } from "@sm/shared";
+import type { GitConflict, LayoutConfig, SongAssetKind } from "@sm/shared";
 import { ASSETS_DIR, DATA_DIR } from "./config.js";
 import { getAsset, listAssets } from "./assets.js";
 import { db } from "./db.js";
@@ -51,6 +51,7 @@ interface RepoRuntime {
   lastPullAt: string | null;
   lastPushAt: string | null;
   localCommit: string | null;
+  conflict: GitConflict | null;
 }
 
 const runtimes = new Map<string, RepoRuntime>();
@@ -129,6 +130,72 @@ function safeError(error: unknown, remote: string | null): string {
   return message.replace(/https?:\/\/[^@\s/]+@/g, "https://***@");
 }
 
+const CONFLICT_MARKERS = [
+  "non-fast-forward",
+  "not possible to fast-forward",
+  "diverg",
+  "would be overwritten",
+  "automatic merge failed",
+  "failed to push some refs",
+  "not fully merged",
+  "rejected",
+  "conflict",
+];
+
+export function isGitConflictError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return CONFLICT_MARKERS.some((marker) => lower.includes(marker));
+}
+
+async function captureConflict(
+  runtime: RepoRuntime,
+  kind: "push" | "pull",
+  error: unknown,
+): Promise<void> {
+  const message = safeError(error, runtime.config.remote);
+  if (!isGitConflictError(message)) {
+    runtime.conflict = null;
+    return;
+  }
+  const branch = runtime.config.branch;
+  let localCommit: string | null = null;
+  let remoteCommit: string | null = null;
+  let paths: string[] = [];
+  try {
+    localCommit = (await runtime.git.revparse(["HEAD"])).trim() || null;
+  } catch {
+    localCommit = null;
+  }
+  try {
+    remoteCommit =
+      (await runtime.git.revparse([`origin/${branch}`])).trim() || null;
+  } catch {
+    remoteCommit = null;
+  }
+  try {
+    const output = await runtime.git.raw([
+      "diff",
+      "--name-only",
+      `origin/${branch}...HEAD`,
+    ]);
+    paths = output
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+  } catch {
+    paths = [];
+  }
+  runtime.conflict = {
+    repository: runtime.config.name,
+    kind,
+    message,
+    paths,
+    localCommit,
+    remoteCommit,
+    detectedAt: new Date().toISOString(),
+  };
+}
+
 async function ensureRepo(config: GitRepoConfig): Promise<RepoRuntime> {
   fs.mkdirSync(config.path, { recursive: true });
   let git = simpleGit({ baseDir: config.path, maxConcurrentProcesses: 1 });
@@ -197,6 +264,7 @@ async function ensureRepo(config: GitRepoConfig): Promise<RepoRuntime> {
     lastPullAt: null,
     lastPushAt: null,
     localCommit: null,
+    conflict: null,
   };
   runtimes.set(config.name, runtime);
   return runtime;
@@ -213,8 +281,10 @@ async function commit(runtime: RepoRuntime, message: string): Promise<void> {
       await runtime.git.raw(["push", "origin", runtime.config.branch]);
       runtime.lastPushAt = new Date().toISOString();
       runtime.lastError = null;
+      runtime.conflict = null;
     } catch (error) {
       runtime.lastError = `Push failed: ${safeError(error, runtime.config.remote)}`;
+      await captureConflict(runtime, "push", error);
     }
   }
 }
@@ -907,6 +977,7 @@ async function pullRuntime(runtime: RepoRuntime): Promise<void> {
     ]);
     runtime.lastPullAt = new Date().toISOString();
     runtime.lastError = null;
+    runtime.conflict = null;
   } catch (error) {
     const message = (error as Error).message;
     if (message.includes("couldn't find remote ref")) {
@@ -914,6 +985,7 @@ async function pullRuntime(runtime: RepoRuntime): Promise<void> {
       return;
     }
     runtime.lastError = `Pull failed: ${safeError(error, runtime.config.remote)}`;
+    await captureConflict(runtime, "pull", error);
   }
 }
 
@@ -1158,8 +1230,10 @@ export async function pushGit(): Promise<void> {
       await runtime.git.raw(["push", "origin", runtime.config.branch]);
       runtime.lastPushAt = new Date().toISOString();
       runtime.lastError = null;
+      runtime.conflict = null;
     } catch (error) {
       runtime.lastError = `Push failed: ${safeError(error, runtime.config.remote)}`;
+      await captureConflict(runtime, "push", error);
     }
   }
 }
@@ -1179,6 +1253,7 @@ export function gitStatus(): Array<Record<string, unknown>> {
     lastPushAt: runtime.lastPushAt,
     localCommit: runtime.localCommit,
     error: runtime.lastError,
+    conflict: runtime.conflict,
   }));
 }
 

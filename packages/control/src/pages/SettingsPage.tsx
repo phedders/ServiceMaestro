@@ -2192,6 +2192,13 @@ export default function SettingsPage({
           </div>
         </div>
 
+        {git?.repositories.some((repo) => repo.conflict) && (
+          <div className="banner warning git-conflict-banner">
+            <strong>Git conflicts detected.</strong> Resolve the listed files or pull/merge the
+            remote changes before pushing again. Local commits are preserved.
+          </div>
+        )}
+
         {!git ? (
           <p className="muted">Could not read Git status.</p>
         ) : !git.enabled ? (
@@ -2337,6 +2344,31 @@ export default function SettingsPage({
                     <span className="git-repo-error">{repo.error}</span>
                   ) : (
                     <span className="git-repo-ok">OK</span>
+                  )}
+                  {repo.conflict && (
+                    <details className="git-conflict">
+                      <summary>
+                        {repo.conflict.kind === "push" ? "Push conflict" : "Pull conflict"} ·{" "}
+                        {repo.conflict.paths.length} changed path
+                        {repo.conflict.paths.length === 1 ? "" : "s"}
+                      </summary>
+                      <p className="hint">{repo.conflict.message}</p>
+                      {repo.conflict.paths.length > 0 && (
+                        <ul className="git-conflict-paths">
+                          {repo.conflict.paths.map((item) => (
+                            <li key={item}>
+                              <code>{item}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="hint">
+                        Local {repo.conflict.localCommit?.slice(0, 10) ?? "?"} · remote{" "}
+                        {repo.conflict.remoteCommit?.slice(0, 10) ?? "?"}. Use{" "}
+                        <strong>Pull / sync now</strong> to fast-forward or merge, resolve any
+                        listed files, then <strong>Export &amp; push</strong> to retry.
+                      </p>
+                    </details>
                   )}
                 </div>
               ))}
