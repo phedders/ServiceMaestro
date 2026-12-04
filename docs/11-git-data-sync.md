@@ -388,7 +388,7 @@ repo_state (
 ## 7. Conflict policy
 
 - **Default: fail closed.** Refuse to push if the remote branch moved and a fast-forward is not possible; keep the local commit, report a conflict with the changed paths, and let an editor resolve. The Git settings page shows the conflicting repository, local/remote commits and changed paths. Per-repository actions can pull/merge, retry the push, or explicitly discard local commits and reset to the remote branch.
-- **Set lists:** prefer creating a new revision or a copy (`Sunday AM (conflict copy)`) rather than merging JSON automatically.
+- **Set lists:** prefer creating a new revision or a copy (`Sunday AM (conflict copy)`) rather than merging JSON automatically. The Git settings page can create conflict copies, take the remote versions for the originals, merge and retry the push.
 - **Songs:** the same song ID means the same entity; a concurrent edit conflict must be resolved manually. Never silently overwrite lyrics.
 - **Bibles:** read-only; if local edits exist, refuse to pull/rebase and warn.
 - No force pushes, no automatic deletion of remote history.
@@ -459,9 +459,9 @@ GET  /api/git/status               # includes per-repository conflict details
 POST /api/git/sync                 # pull all, then push pending
 POST /api/git/repos/:name/pull     # pull one repository and reload its data
 POST /api/git/repos/:name/push     # push one repository
-POST /api/git/repos/:name/resolve  # action: pull | retry | discard-local
+POST /api/git/repos/:name/resolve  # action: pull | retry | discard-local | conflict-copy
 GET  /api/git/conflicts            # current conflicts with stable IDs
-POST /api/git/conflicts/:id/resolve # action: pull | retry | discard-local
+POST /api/git/conflicts/:id/resolve # action: pull | retry | discard-local | conflict-copy
 ```
 
 CLI (same container):

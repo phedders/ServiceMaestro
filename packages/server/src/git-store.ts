@@ -1067,11 +1067,109 @@ export async function pushGitRepo(name: string): Promise<void> {
   await serial(() => pushRuntime(runtime));
 }
 
+export interface SetlistConflictCopy {
+  id: string;
+  name: string;
+  sourcePath: string;
+}
+
+export interface SetlistConflictCopyResult {
+  copies: SetlistConflictCopy[];
+  resolved: boolean;
+}
+
+export async function createSetlistConflictCopies(
+  name: string,
+): Promise<SetlistConflictCopyResult> {
+  const runtime = repoRuntime(name);
+  if (runtime.config.name !== "setlists") {
+    throw new Error("Conflict copies are only available for the setlists repository");
+  }
+  const conflict = runtime.conflict;
+  if (!conflict) throw new Error("There is no active Git conflict");
+  if (conflict.kind !== "push") {
+    throw new Error("Conflict copies are only available for push conflicts");
+  }
+  const setlistPattern = /^setlists\/[^/]+\.json$/;
+  const otherPaths = conflict.paths.filter((entry) => !setlistPattern.test(entry));
+  if (otherPaths.length) {
+    throw new Error(
+      `Resolve non-setlist paths first: ${otherPaths.slice(0, 5).join(", ")}`,
+    );
+  }
+  const branch = runtime.config.branch;
+  return serial(async () => {
+    const copies: SetlistConflictCopy[] = [];
+    for (const sourcePath of conflict.paths) {
+      const localPath = path.join(runtime.config.path, sourcePath);
+      if (!fs.existsSync(localPath)) continue;
+      try {
+        await runtime.git.raw(["cat-file", "-e", `origin/${branch}:${sourcePath}`]);
+      } catch {
+        // The file only exists locally; the merge will preserve it.
+        continue;
+      }
+      let manifest: SetlistManifest;
+      try {
+        manifest = parseSetlistFile(fs.readFileSync(localPath), path.basename(sourcePath)).manifest;
+      } catch {
+        continue;
+      }
+      const id = randomUUID();
+      const name = `${manifest.setlist.name} (conflict copy)`;
+      const copy: SetlistManifest = {
+        ...manifest,
+        exportedAt: new Date().toISOString(),
+        setlist: {
+          ...manifest.setlist,
+          id,
+          name,
+          churchsuitePlanId: null,
+        },
+      };
+      writeAtomically(
+        path.join(runtime.config.path, "setlists", `${id}.json`),
+        `${JSON.stringify(copy, null, 2)}\n`,
+      );
+      importSetlist(copy);
+      copies.push({ id, name, sourcePath });
+      await runtime.git.raw(["checkout", `origin/${branch}`, "--", sourcePath]);
+    }
+    if (!copies.length) {
+      throw new Error("No conflicting setlists could be copied");
+    }
+    await runtime.git.add(["-A"]);
+    const status = await runtime.git.status();
+    if (status.files.length) {
+      await runtime.git.commit("setlists: preserve conflict copies");
+    }
+    await runtime.git.raw(["fetch", "origin", branch]);
+    try {
+      await runtime.git.raw(["merge", "--no-edit", `origin/${branch}`]);
+    } catch (error) {
+      await runtime.git.raw(["merge", "--abort"]).catch(() => undefined);
+      runtime.lastError = `Merge failed: ${safeError(error, runtime.config.remote)}`;
+      await captureConflict(runtime, "pull", error);
+      throw new Error(runtime.lastError);
+    }
+    runtime.localCommit = (await runtime.git.revparse(["HEAD"])).trim() || null;
+    runtime.lastError = null;
+    runtime.conflict = null;
+    await refreshRepoData(runtime);
+    await pushRuntime(runtime);
+    return { copies, resolved: !runtime.conflict };
+  });
+}
+
 export async function resolveGitConflict(
   name: string,
-  action: "pull" | "retry" | "discard-local",
+  action: "pull" | "retry" | "discard-local" | "conflict-copy",
 ): Promise<void> {
   const runtime = repoRuntime(name);
+  if (action === "conflict-copy") {
+    await createSetlistConflictCopies(name);
+    return;
+  }
   if (action === "retry") {
     await pushGitRepo(name);
     return;

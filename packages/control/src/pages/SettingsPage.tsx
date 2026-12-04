@@ -935,6 +935,30 @@ export default function SettingsPage({
     }
   }
 
+  async function createSetlistConflictCopies(name: string) {
+    if (
+      !confirm(
+        "Create copies of the local set lists and take the remote versions for the originals? " +
+          "The copies remain available in the set-list library.",
+      )
+    ) {
+      return;
+    }
+    setGitRepoBusy(name);
+    try {
+      const result = await api.resolveGitConflict(name, "conflict-copy");
+      setGit((current) => (current ? { ...current, repositories: result.repositories } : current));
+      notify("Set-list conflict copies created; pull/merge and retry if the conflict remains");
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not create set-list conflict copies",
+        "error",
+      );
+    } finally {
+      setGitRepoBusy(null);
+    }
+  }
+
   async function discardGitLocal(name: string) {
     if (
       !confirm(
@@ -2448,6 +2472,17 @@ export default function SettingsPage({
                         >
                           Retry push
                         </button>
+                        {repo.name === "setlists" && repo.conflict.kind === "push" && (
+                          <button
+                            type="button"
+                            className="button ghost small"
+                            onClick={() => void createSetlistConflictCopies(repo.name)}
+                            disabled={gitRepoBusy === repo.name}
+                            title="Copy the local set lists, take remote versions for the originals, merge and retry the push"
+                          >
+                            Create conflict copies
+                          </button>
+                        )}
                         {repo.remote && (
                           <button
                             type="button"

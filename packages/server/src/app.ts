@@ -377,7 +377,12 @@ export async function buildApp(
     async (request, reply) => {
       const body = (request.body ?? {}) as Record<string, unknown>;
       const action = body.action;
-      if (action !== "pull" && action !== "retry" && action !== "discard-local") {
+      if (
+        action !== "pull" &&
+        action !== "retry" &&
+        action !== "discard-local" &&
+        action !== "conflict-copy"
+      ) {
         return reply.code(400).send({ error: "Invalid conflict resolution action" });
       }
       if (action === "discard-local" && body.confirm !== true) {
@@ -405,7 +410,12 @@ export async function buildApp(
     async (request, reply) => {
       const body = (request.body ?? {}) as Record<string, unknown>;
       const action = body.action;
-      if (action !== "pull" && action !== "retry" && action !== "discard-local") {
+      if (
+        action !== "pull" &&
+        action !== "retry" &&
+        action !== "discard-local" &&
+        action !== "conflict-copy"
+      ) {
         return reply.code(400).send({ error: "Invalid conflict resolution action" });
       }
       if (action === "discard-local" && body.confirm !== true) {
