@@ -37,13 +37,14 @@ function newControl(): MqttControl {
   return {
     id: newId("control"),
     enabled: true,
-    label: "Next",
-    path: "next",
+    label: "",
+    path: "",
     usePrefix: true,
     type: "button",
-    payload: "next",
+    payload: "",
     options: [],
     placement: "live",
+    group: "",
     feedbackTopic: "",
     feedbackOnValue: "",
     feedbackColour: "#22c55e",
@@ -246,6 +247,14 @@ export default function MqttPage({
         },
       ])
     : [];
+
+  const definedGroups = Array.from(
+    new Set(
+      settings.controls
+        .map((control) => control.group?.trim() ?? "")
+        .filter(Boolean),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
 
   return (
     <div className="config-page mqtt-page">
@@ -643,6 +652,17 @@ export default function MqttPage({
                   }
                 />
                 <input
+                  className="mqtt-control-group-input"
+                  aria-label="UI group"
+                  placeholder="UI Group"
+                  list="mqtt-control-groups"
+                  value={control.group ?? ""}
+                  onChange={(event) =>
+                    updateControl(control.id, { group: event.target.value })
+                  }
+                  title="Optional group title used to keep related controls together"
+                />
+                <input
                   className="mqtt-control-path"
                   aria-label="MQTT path"
                   placeholder="MQTT path"
@@ -862,6 +882,11 @@ export default function MqttPage({
             <p className="muted">No outgoing controls configured.</p>
           )}
         </div>
+        <datalist id="mqtt-control-groups">
+          {definedGroups.map((group) => (
+            <option key={group} value={group} />
+          ))}
+        </datalist>
       </section>
 
       <div className="mqtt-save-row">

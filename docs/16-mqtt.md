@@ -125,7 +125,10 @@ Each control has:
 - A type: **Button**, **Dropdown** or **Slider**.
 - A payload, a list of labelled dropdown arguments, or a slider payload template.
 - A placement: **Live control page** or **Menu dropdown**.
+- An optional **UI Group** title. Controls with the same group appear together under that title on the Live and Menu surfaces. The field is free text with a dropdown of groups already used by other controls.
 - Optional feedback settings: a feedback topic, comma-separated active values and an active colour.
+
+New controls start with empty label, path, payload and group fields so nothing is sent by accident.
 
 Admin controls can be dragged into a new order with the handle on the left of each card. The order controls both the settings list and the order of the Live/Menu buttons.
 

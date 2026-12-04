@@ -1610,6 +1610,8 @@ export interface MqttControl {
   payload: string;
   options: MqttControlOption[];
   placement: "live" | "menu";
+  /** Optional UI group title used to keep related controls together. */
+  group: string;
   /** Optional topic that reports the control state. Uses the same prefix setting. */
   feedbackTopic: string;
   /** Comma-separated payload value(s) that mark the control active. */
@@ -1667,6 +1669,7 @@ export interface MqttPublicControl {
   label: string;
   type: "button" | "select" | "slider";
   placement: "live" | "menu";
+  group: string;
   options: Array<{ label: string }>;
   min: number;
   max: number;
@@ -3995,6 +3998,7 @@ export const mqttControlSchema = z
     payload: z.string().max(4000).default(""),
     options: z.array(mqttControlOptionSchema).max(50).default([]),
     placement: z.enum(["live", "menu"]).default("live"),
+    group: z.string().trim().max(120).default(""),
     feedbackTopic: z
       .string()
       .trim()

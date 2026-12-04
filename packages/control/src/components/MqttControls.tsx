@@ -116,10 +116,8 @@ export function MqttControls({
     }
   }
 
-  const body = (
-    <div className={`mqtt-controls ${placement}`}>
-      {visible.map((control) => {
-        const style = feedbackStyle(control);
+  function renderControl(control: MqttPublicControl) {
+    const style = feedbackStyle(control);
         if (control.type === "slider") {
           const value = sliderValues[control.id] ?? control.min;
           return (
@@ -217,6 +215,24 @@ export function MqttControls({
             >
               {publishing === control.id ? "Sending…" : control.label}
             </button>
+          </div>
+    );
+  }
+
+  const renderedGroups = new Set<string>();
+  const body = (
+    <div className={`mqtt-controls ${placement}`}>
+      {visible.map((control) => {
+        const group = (control.group ?? "").trim();
+        if (!group) return renderControl(control);
+        if (renderedGroups.has(group)) return null;
+        renderedGroups.add(group);
+        return (
+          <div className="mqtt-control-group" key={`group-${group}`}>
+            <span className="mqtt-control-group-title">{group}</span>
+            {visible
+              .filter((entry) => (entry.group ?? "").trim() === group)
+              .map((entry) => renderControl(entry))}
           </div>
         );
       })}

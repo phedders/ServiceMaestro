@@ -619,6 +619,7 @@ export function listMqttControls(): MqttPublicControl[] {
         label: control.label,
         type: control.type,
         placement: control.placement,
+        group: control.group ?? "",
         options: control.options.map((option) => ({ label: option.label })),
         min: control.min,
         max: control.max,

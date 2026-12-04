@@ -8753,6 +8753,11 @@ body.resizing-live-queue {
   min-width: 100px;
 }
 
+.mqtt-control-group-input {
+  flex: 0 1 130px;
+  min-width: 100px;
+}
+
 .mqtt-control-path {
   flex: 1 1 180px;
   min-width: 130px;
@@ -8916,6 +8921,36 @@ body.resizing-live-queue {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+.mqtt-control-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--border-soft, var(--border));
+  border-radius: 10px;
+  padding: 6px 9px 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.mqtt-control-group-title {
+  flex: 1 0 100%;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.mqtt-controls.menu .mqtt-control-group {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+
+.mqtt-controls.menu .mqtt-control-group-title {
+  margin-bottom: 2px;
 }
 
 .mqtt-control {
