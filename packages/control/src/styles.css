@@ -2056,6 +2056,14 @@ body.resizing-live-queue {
   grid-column: 1 / -1;
 }
 
+.theme-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  justify-content: flex-start;
+}
+
 .display-background-grid {
   display: flex;
   flex-wrap: wrap;

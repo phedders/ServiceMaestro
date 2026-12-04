@@ -1,5 +1,15 @@
-import { displayBackgroundSchema, SMART_WRAP_MODULES } from "@sm/shared";
-import type { DisplayBackground, DisplayConfig, SmartWrapModule } from "@sm/shared";
+import {
+  DEFAULT_DISPLAY_THEMES,
+  displayBackgroundSchema,
+  displayThemeSchema,
+  SMART_WRAP_MODULES,
+} from "@sm/shared";
+import type {
+  DisplayBackground,
+  DisplayConfig,
+  DisplayTheme,
+  SmartWrapModule,
+} from "@sm/shared";
 import { db } from "./db.js";
 
 interface Row {
@@ -17,6 +27,25 @@ interface Row {
   lower_third_image_padding: number;
   lower_third_font_family: string | null;
   lower_third_text_scale: number | null;
+  themes_json: string | null;
+}
+
+function parseDisplayThemes(value: string | null | undefined): DisplayTheme[] {
+  if (!value) return DEFAULT_DISPLAY_THEMES.map((theme) => ({ ...theme }));
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!Array.isArray(parsed)) return DEFAULT_DISPLAY_THEMES.map((theme) => ({ ...theme }));
+    const themes: DisplayTheme[] = [];
+    for (const entry of parsed) {
+      const result = displayThemeSchema.safeParse(entry);
+      if (result.success) themes.push(result.data);
+    }
+    return themes.length
+      ? themes
+      : DEFAULT_DISPLAY_THEMES.map((theme) => ({ ...theme }));
+  } catch {
+    return DEFAULT_DISPLAY_THEMES.map((theme) => ({ ...theme }));
+  }
 }
 
 function parseSmartWrapModules(value: string | null | undefined): SmartWrapModule[] {
@@ -51,7 +80,8 @@ export function getDisplayConfig(): DisplayConfig {
       `SELECT font_family, text_color, text_scale, font_size_unit, background_json,
               max_lines, max_words, smart_page_splits, smart_wrap_min_words,
               smart_wrap_modules, lower_third_image_max_height_percent,
-              lower_third_image_padding, lower_third_font_family, lower_third_text_scale
+              lower_third_image_padding, lower_third_font_family, lower_third_text_scale,
+              themes_json
        FROM display_config WHERE id = 'default'`,
     )
     .get() as Row | undefined;
@@ -73,6 +103,7 @@ export function getDisplayConfig(): DisplayConfig {
       row?.font_family ??
       '"Clear Sans", "Segoe UI", system-ui, -apple-system, sans-serif',
     lowerThirdTextScale: row?.lower_third_text_scale ?? row?.text_scale ?? 1,
+    themes: parseDisplayThemes(row?.themes_json),
   };
 }
 
@@ -82,8 +113,8 @@ export function saveDisplayConfig(config: DisplayConfig): DisplayConfig {
        (id, font_family, text_color, text_scale, font_size_unit, background_json,
         max_lines, max_words, smart_page_splits, smart_wrap_min_words, smart_wrap_modules,
         lower_third_image_max_height_percent, lower_third_image_padding,
-        lower_third_font_family, lower_third_text_scale, updated_at)
-     VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        lower_third_font_family, lower_third_text_scale, themes_json, updated_at)
+     VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET font_family = excluded.font_family, text_color = excluded.text_color,
        text_scale = excluded.text_scale, font_size_unit = excluded.font_size_unit,
        background_json = excluded.background_json,
@@ -95,6 +126,7 @@ export function saveDisplayConfig(config: DisplayConfig): DisplayConfig {
        lower_third_image_padding = excluded.lower_third_image_padding,
        lower_third_font_family = excluded.lower_third_font_family,
        lower_third_text_scale = excluded.lower_third_text_scale,
+       themes_json = excluded.themes_json,
        updated_at = excluded.updated_at`,
   ).run(
     config.fontFamily,
@@ -111,6 +143,7 @@ export function saveDisplayConfig(config: DisplayConfig): DisplayConfig {
     config.lowerThirdImagePadding,
     config.lowerThirdFontFamily,
     config.lowerThirdTextScale,
+    JSON.stringify(config.themes ?? DEFAULT_DISPLAY_THEMES),
     new Date().toISOString(),
   );
   return getDisplayConfig();

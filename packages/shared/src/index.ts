@@ -809,6 +809,58 @@ export type DisplayBackground =
   | { type: "asset"; backgroundId: string }
   | { type: "image"; path: string };
 
+export interface DisplayTheme {
+  id: string;
+  name: string;
+  fontFamily: string;
+  textColor: string;
+  textScale: number;
+  lowerThirdFontFamily: string;
+  lowerThirdTextScale: number;
+}
+
+const DEFAULT_SANS =
+  '"Clear Sans", "Segoe UI", system-ui, -apple-system, sans-serif';
+
+export const DEFAULT_DISPLAY_THEMES: DisplayTheme[] = [
+  {
+    id: "clear",
+    name: "Clear",
+    fontFamily: DEFAULT_SANS,
+    textColor: "#ffffff",
+    textScale: 1,
+    lowerThirdFontFamily: DEFAULT_SANS,
+    lowerThirdTextScale: 1,
+  },
+  {
+    id: "paper",
+    name: "Paper",
+    fontFamily: 'Georgia, "Times New Roman", serif',
+    textColor: "#1d1a16",
+    textScale: 1,
+    lowerThirdFontFamily: 'Georgia, "Times New Roman", serif',
+    lowerThirdTextScale: 1,
+  },
+  {
+    id: "warm",
+    name: "Warm",
+    fontFamily: '"Trebuchet MS", "Segoe UI", sans-serif',
+    textColor: "#fff7ed",
+    textScale: 1,
+    lowerThirdFontFamily: '"Trebuchet MS", "Segoe UI", sans-serif',
+    lowerThirdTextScale: 1,
+  },
+  {
+    id: "high-contrast",
+    name: "High contrast",
+    fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+    textColor: "#ffffff",
+    textScale: 1.1,
+    lowerThirdFontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+    lowerThirdTextScale: 1.1,
+  },
+];
+
 export interface DisplayConfig {
   fontFamily: string;
   textColor: string;
@@ -824,6 +876,7 @@ export interface DisplayConfig {
   lowerThirdImagePadding: number;
   lowerThirdFontFamily: string;
   lowerThirdTextScale: number;
+  themes: DisplayTheme[];
 }
 
 export interface DisplayViewLink {
@@ -899,6 +952,7 @@ export interface DisplayOutput {
   showIn: DisplayOutputShowIn;
   background: string;
   backgroundAlpha: number;
+  themeId: string | null;
   layout: {
     align: "left" | "center";
     verticalAlign: "start" | "center" | "end";
@@ -965,6 +1019,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     showIn: { livePreviews: true, outputsMenu: true, musicians: true },
     background: "#000000",
     backgroundAlpha: 0,
+    themeId: null,
     layout: {
       align: "center",
       verticalAlign: "end",
@@ -1022,6 +1077,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     showIn: { livePreviews: true, outputsMenu: true, musicians: true },
     background: "#000000",
     backgroundAlpha: 1,
+    themeId: null,
     layout: {
       align: "center",
       verticalAlign: "center",
@@ -1079,6 +1135,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     showIn: { livePreviews: true, outputsMenu: true, musicians: true },
     background: "#000000",
     backgroundAlpha: 1,
+    themeId: null,
     layout: {
       align: "center",
       verticalAlign: "center",
@@ -1136,6 +1193,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     showIn: { livePreviews: true, outputsMenu: true, musicians: true },
     background: "#000000",
     backgroundAlpha: 1,
+    themeId: null,
     layout: {
       align: "left",
       verticalAlign: "start",
@@ -1193,6 +1251,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     showIn: { livePreviews: true, outputsMenu: true, musicians: true },
     background: "#000000",
     backgroundAlpha: 1,
+    themeId: null,
     layout: {
       align: "center",
       verticalAlign: "start",
@@ -3529,6 +3588,16 @@ const layoutItemSchema = z.object({
 
 const displayColorSchema = z.string().trim().regex(/^#[0-9a-f]{6}$/i);
 
+export const displayThemeSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(120),
+  fontFamily: z.string().trim().min(1).max(200),
+  textColor: displayColorSchema,
+  textScale: z.number().min(0.5).max(2.5),
+  lowerThirdFontFamily: z.string().trim().min(1).max(200),
+  lowerThirdTextScale: z.number().min(0.5).max(2.5),
+});
+
 export const displayBackgroundSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") }),
   z.object({ type: z.literal("color"), color: displayColorSchema }),
@@ -3563,6 +3632,7 @@ export const displayConfigSchema = z.object({
   lowerThirdImagePadding: z.number().int().min(0).max(200).default(48),
   lowerThirdFontFamily: z.string().trim().min(1).max(200),
   lowerThirdTextScale: z.number().min(0.5).max(2.5),
+  themes: z.array(displayThemeSchema).max(50).default(DEFAULT_DISPLAY_THEMES),
 });
 
 const displayOutputHexColor = z.string().trim().regex(/^#[0-9a-f]{6}$/i);
@@ -3661,6 +3731,7 @@ export const displayOutputSchema = z.object({
     .default({ livePreviews: true, outputsMenu: true, musicians: true }),
   background: displayOutputHexColor.default("#000000"),
   backgroundAlpha: z.number().min(0).max(1).default(1),
+  themeId: z.string().trim().max(100).nullable().default(null),
   layout: displayOutputLayoutSchema.default({}),
   panel: displayOutputPanelSchema.default({}),
   text: displayOutputTextSchema.default({}),

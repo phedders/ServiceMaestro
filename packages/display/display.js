@@ -302,9 +302,25 @@ body.sm-output-configured.mode-image .sm-footer {
       return;
     }
 
-    const textScale = (output.text.scale ?? 1) * baseScale;
+    const themes = Array.isArray(config.themes) ? config.themes : [];
+    const theme =
+      output.themeId && themes.find((entry) => entry.id === output.themeId);
+    const themeScale = theme
+      ? main
+        ? theme.lowerThirdTextScale ?? theme.textScale ?? 1
+        : theme.textScale ?? 1
+      : null;
+    const outputBaseScale = themeScale ?? baseScale;
+    const themeFont = theme
+      ? main
+        ? theme.lowerThirdFontFamily || theme.fontFamily
+        : theme.fontFamily
+      : null;
+    const themeColor = theme ? theme.textColor : null;
+    const textScale = (output.text.scale ?? 1) * outputBaseScale;
     const fontFamily =
       output.text.fontFamily ||
+      themeFont ||
       (main ? config.lowerThirdFontFamily || config.fontFamily : config.fontFamily) ||
       '"Clear Sans", "Segoe UI", system-ui, -apple-system, sans-serif';
     const imageMaxHeight =
@@ -332,7 +348,10 @@ body.sm-output-configured.mode-image .sm-footer {
       `rgba(${hexRgb(output.background, "0, 0, 0")}, ${output.backgroundAlpha})`,
     );
     vars.setProperty("--sm-output-text-scale", String(textScale));
-    vars.setProperty("--sm-output-text-color", output.text.textColor || config.textColor || "#ffffff");
+    vars.setProperty(
+      "--sm-output-text-color",
+      output.text.textColor || themeColor || config.textColor || "#ffffff",
+    );
     vars.setProperty("--sm-output-font-family", fontFamily);
     vars.setProperty(
       "--sm-output-font-weight",

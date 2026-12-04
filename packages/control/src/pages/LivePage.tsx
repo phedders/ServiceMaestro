@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
+  DEFAULT_DISPLAY_THEMES,
   DISPLAY_BACKGROUND_PATTERNS,
   type BackgroundAsset,
   type DisplayBackground,
@@ -165,11 +166,13 @@ export default function LivePage({
       lowerThirdImagePadding: 48,
       lowerThirdFontFamily: '"Clear Sans", "Segoe UI", system-ui, -apple-system, sans-serif',
       lowerThirdTextScale: 1,
+      themes: DEFAULT_DISPLAY_THEMES,
     },
   );
   const [savedDisplayConfig, setSavedDisplayConfig] =
     useState<DisplayConfig>(displayConfig);
   const [configSaving, setConfigSaving] = useState(false);
+  const [themeSelection, setThemeSelection] = useState("");
   const [previewView, setPreviewView] = useSessionState("live:preview-view", "full");
   const [previewScreenId] = useState(loadPreviewScreenId);
   const previewScreen = findPreviewScreen(previewScreenId);
@@ -358,6 +361,79 @@ export default function LivePage({
     );
   }
 
+  function applyTheme(themeId: string) {
+    setThemeSelection(themeId);
+    const theme = displayConfig.themes.find((entry) => entry.id === themeId);
+    if (!theme) return;
+    setDisplayConfig((current) => ({
+      ...current,
+      fontFamily: theme.fontFamily,
+      textColor: theme.textColor,
+      textScale: theme.textScale,
+      lowerThirdFontFamily: theme.lowerThirdFontFamily,
+      lowerThirdTextScale: theme.lowerThirdTextScale,
+    }));
+  }
+
+  function saveTheme() {
+    const name = window.prompt("Name this text theme", "New theme")?.trim();
+    if (!name) return;
+    const baseId = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "theme";
+    setDisplayConfig((current) => {
+      let id = baseId;
+      let counter = 2;
+      while (current.themes.some((entry) => entry.id === id)) {
+        id = `${baseId}-${counter++}`;
+      }
+      const theme = {
+        id,
+        name,
+        fontFamily: current.fontFamily,
+        textColor: current.textColor,
+        textScale: current.textScale,
+        lowerThirdFontFamily: current.lowerThirdFontFamily,
+        lowerThirdTextScale: current.lowerThirdTextScale,
+      };
+      setThemeSelection(id);
+      return { ...current, themes: [...current.themes, theme] };
+    });
+  }
+
+  function updateTheme() {
+    if (!themeSelection) return;
+    setDisplayConfig((current) => ({
+      ...current,
+      themes: current.themes.map((theme) =>
+        theme.id === themeSelection
+          ? {
+              ...theme,
+              fontFamily: current.fontFamily,
+              textColor: current.textColor,
+              textScale: current.textScale,
+              lowerThirdFontFamily: current.lowerThirdFontFamily,
+              lowerThirdTextScale: current.lowerThirdTextScale,
+            }
+          : theme,
+      ),
+    }));
+    notify("Theme updated in the display settings draft; save to apply it");
+  }
+
+  function deleteTheme() {
+    if (!themeSelection) return;
+    const theme = displayConfig.themes.find((entry) => entry.id === themeSelection);
+    if (!theme) return;
+    if (!window.confirm(`Delete the “${theme.name}” theme?`)) return;
+    setDisplayConfig((current) => ({
+      ...current,
+      themes: current.themes.filter((entry) => entry.id !== themeSelection),
+    }));
+    setThemeSelection("");
+  }
+
   async function saveConfig() {
     setConfigSaving(true);
     try {
@@ -506,6 +582,11 @@ export default function LivePage({
       label: "Lower-third text size",
       before: savedDisplayConfig.lowerThirdTextScale,
       after: displayConfig.lowerThirdTextScale,
+    },
+    {
+      label: "Text themes",
+      before: savedDisplayConfig.themes,
+      after: displayConfig.themes,
     },
   ]);
 
@@ -889,6 +970,52 @@ export default function LivePage({
             <p className="hint">
               Set-list and item backgrounds take precedence. Images are stretched to cover the
               output without changing their aspect ratio.
+            </p>
+          </section>
+
+          <section className="display-config-section display-config-wide">
+            <h3>Text themes</h3>
+            <div className="display-config-fields">
+              <label>
+                Theme
+                <select
+                  value={themeSelection}
+                  onChange={(event) => applyTheme(event.target.value)}
+                  title="Apply a saved theme to the global and lower-third text settings"
+                >
+                  <option value="">Custom / current values</option>
+                  {displayConfig.themes.map((theme) => (
+                    <option key={theme.id} value={theme.id}>
+                      {theme.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="theme-actions">
+                <button type="button" className="button ghost small" onClick={saveTheme}>
+                  Save current as theme
+                </button>
+                <button
+                  type="button"
+                  className="button ghost small"
+                  onClick={updateTheme}
+                  disabled={!themeSelection}
+                >
+                  Update theme
+                </button>
+                <button
+                  type="button"
+                  className="button danger small"
+                  onClick={deleteTheme}
+                  disabled={!themeSelection}
+                >
+                  Delete theme
+                </button>
+              </div>
+            </div>
+            <p className="hint">
+              Themes save the global and lower-third font, colour and size. Choose a theme here to
+              apply it globally, or assign a theme to an individual output under Outputs.
             </p>
           </section>
 

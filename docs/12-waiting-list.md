@@ -9,7 +9,7 @@ Items deliberately parked while other implementation continues.
 | **Real guitar-tab samples** | Waiting | The current `songselect-tabs` sample is a lead sheet, not tablature. Need text/ASCII, PDF or image tab examples to validate the tab viewer. |
 | **Git-backed shared data** | Local foundation implemented | Local-only repos, auto-save/commit default on, optional remote pull/push, startup import/export. Song assets in Git and conflict UI remain. See [11-git-data-sync.md](11-git-data-sync.md). |
 | **Immutable song versions/arrangements** | Not started | Final shape of arrangements/versions and migration from the single lyrics field. |
-| **Dynamic text themes** | Not started | Theme module set, token editor scope, and CSS policy. |
+| **Dynamic text themes** | Theme presets implemented | Named presets for global and lower-third text, applied globally or per output. Richer token/CSS policy remains open. |
 | **Dashboard palette + Yjs co-editing** | Not started | Which widgets each role may add, and whether simultaneous editing is required at launch. |
 
 ## Notes

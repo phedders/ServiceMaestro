@@ -443,6 +443,7 @@ ensureColumn("display_config", "lower_third_image_max_height_percent", "REAL NOT
 ensureColumn("display_config", "lower_third_image_padding", "INTEGER NOT NULL DEFAULT 48");
 ensureColumn("display_config", "lower_third_font_family", "TEXT");
 ensureColumn("display_config", "lower_third_text_scale", "REAL");
+ensureColumn("display_config", "themes_json", "TEXT");
 db.exec("CREATE INDEX IF NOT EXISTS idx_songs_source_path ON songs(source_path)");
 db.exec("CREATE INDEX IF NOT EXISTS idx_songs_source_ref ON songs(source_ref)");
 

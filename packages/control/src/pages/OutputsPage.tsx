@@ -8,6 +8,7 @@ import {
   type DisplayOutputEntry,
   type DisplayOutputScope,
   type DisplayOutputTemplate,
+  type DisplayTheme,
   type DisplayViewLink,
   type SongFileFallback,
   type SongFileKind,
@@ -114,6 +115,7 @@ export default function OutputsPage({
   const { canWrite } = usePageAccess();
   const [outputs, setOutputs] = useState<DisplayOutputEntry[]>([]);
   const [views, setViews] = useState<DisplayViewLink[]>([]);
+  const [themes, setThemes] = useState<DisplayTheme[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DisplayOutput | null>(null);
   const [creatingScope, setCreatingScope] = useState<DisplayOutputScope | null>(null);
@@ -129,9 +131,14 @@ export default function OutputsPage({
   async function load() {
     setLoading(true);
     try {
-      const [result, viewResult] = await Promise.all([api.outputs(), api.displayViews()]);
+      const [result, viewResult, configResult] = await Promise.all([
+        api.outputs(),
+        api.displayViews(),
+        api.displayConfig(),
+      ]);
       setOutputs(result.outputs);
       setViews(viewResult.views);
+      setThemes(configResult.config.themes ?? []);
       if (selectedId) {
         const current = result.outputs.find((entry) => entry.id === selectedId);
         if (current) setDraft(clone(current));
@@ -809,12 +816,27 @@ export default function OutputsPage({
           <section className="output-form-section">
             <h3>Text</h3>
             <div className="output-form-grid">
+              <label>
+                Text theme
+                <select
+                  value={draft.themeId ?? ""}
+                  onChange={(event) => setField("themeId", event.target.value || null)}
+                  title="Apply a saved display theme to this output"
+                >
+                  <option value="">Inherit global look</option>
+                  {themes.map((theme) => (
+                    <option key={theme.id} value={theme.id}>
+                      {theme.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="grow">
                 Font family override
                 <input
                   value={draft.text.fontFamily ?? ""}
                   onChange={(event) => setText("fontFamily", event.target.value.trim() || null)}
-                  placeholder="Inherit global font"
+                  placeholder="Inherit theme or global font"
                 />
               </label>
               <label>
