@@ -32,6 +32,15 @@ export default function BiblePage({
   const [books, setBooks] = useState<BibleBook[]>([]);
   const [bookNumber, setBookNumber] = useSessionState("bible:book", 1);
   const [chapter, setChapter] = useSessionState("bible:chapter", 1);
+  const [referenceQuery, setReferenceQuery] = useState("");
+  const [referenceError, setReferenceError] = useState("");
+  const [referenceBusy, setReferenceBusy] = useState(false);
+  const [pendingReference, setPendingReference] = useState<{
+    bookNumber: number;
+    chapter: number;
+    from: number;
+    to: number;
+  } | null>(null);
   const [chapterPassage, setChapterPassage] = useState<BiblePassage | null>(null);
   const [rangePassage, setRangePassage] = useState<BiblePassage | null>(null);
   const [endChapterPassage, setEndChapterPassage] = useState<BiblePassage | null>(null);
@@ -132,6 +141,21 @@ export default function BiblePage({
   }, [translation, bookNumber, chapter]);
 
   useEffect(() => {
+    if (
+      !pendingReference ||
+      !chapterPassage ||
+      pendingReference.bookNumber !== bookNumber ||
+      pendingReference.chapter !== chapter ||
+      chapterPassage.chapter !== chapter
+    ) {
+      return;
+    }
+    setFrom(pendingReference.from);
+    setTo(pendingReference.to);
+    setPendingReference(null);
+  }, [pendingReference, chapterPassage, bookNumber, chapter]);
+
+  useEffect(() => {
     if (!multiChapter || !translation || !bookNumber || !toChapter) {
       setEndChapterPassage(null);
       return;
@@ -218,6 +242,31 @@ export default function BiblePage({
     }
     return groups;
   }, [verses, chapterPassage, chapter]);
+
+  async function goToReference() {
+    const query = referenceQuery.trim();
+    if (!query || !translation) return;
+    setReferenceBusy(true);
+    setReferenceError("");
+    try {
+      const result = await api.bibleResolve(translation, query);
+      setBookNumber(result.bookNumber);
+      setChapter(result.chapter);
+      setPendingReference({
+        bookNumber: result.bookNumber,
+        chapter: result.chapter,
+        from: result.from,
+        to: result.to,
+      });
+      setReferenceQuery(result.reference);
+    } catch (error) {
+      setReferenceError(
+        error instanceof ApiError ? error.message : "Could not find that reference",
+      );
+    } finally {
+      setReferenceBusy(false);
+    }
+  }
 
   function reference() {
     const active = multiChapter ? rangePassage ?? chapterPassage : chapterPassage;
@@ -310,6 +359,37 @@ export default function BiblePage({
         <div className="panel-heading">
           <h2>Bible passage</h2>
           <span className="muted">{live.status === "idle" ? "Start a live session to display" : "Ready"}</span>
+        </div>
+        <div className="bible-reference-search">
+          <label>
+            Reference
+            <div className="bible-reference-input">
+              <input
+                value={referenceQuery}
+                placeholder="e.g. 2 Tim 4:9-22"
+                onChange={(event) => {
+                  setReferenceQuery(event.target.value);
+                  setReferenceError("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void goToReference();
+                  }
+                }}
+                title="Type a full or abbreviated reference, then press Enter"
+              />
+              <button
+                type="button"
+                className="button ghost small"
+                onClick={() => void goToReference()}
+                disabled={referenceBusy || !referenceQuery.trim()}
+              >
+                {referenceBusy ? "Finding…" : "Go"}
+              </button>
+            </div>
+          </label>
+          {referenceError && <span className="bible-reference-error">{referenceError}</span>}
         </div>
         <div className="bible-controls">
           <label className="bible-field-translation">

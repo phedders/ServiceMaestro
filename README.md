@@ -39,7 +39,7 @@ grant model, iframe setup and nginx reverse-proxy recipe. Mixer Maestro packages
 - SongSelect search, lyric/ChordPro/lead/vocal downloads and automatic update checks.
 - Set lists with drag reordering, per-item edits, and printable Big Print song sheets (portrait, landscape or saddle-stitch booklet) and chord charts in PDF, Word (DOCX) or OpenDocument (ODF).
 - ChurchSuite plan import, song matching, service-time inference and repeatable sync.
-- Bible passage import with paragraph or line-per-verse layouts and optional verse numbers.
+- Bible passage import with paragraph or line-per-verse layouts, optional verse numbers and freeform reference search such as `2 Tim 4:9-22`.
 - Export/import of reference JSON or self-contained set-list bundles.
 
 ### Live control

@@ -1,5 +1,10 @@
 import type { BibleVerse } from "@sm/shared";
 
+export interface BibleBookOption {
+  number: number;
+  name: string;
+}
+
 export interface ParsedBibleReference {
   bookName: string;
   chapter: number;
@@ -7,6 +12,91 @@ export interface ParsedBibleReference {
   to: number | null;
   fromPart: string | null;
   toPart: string | null;
+}
+
+const BOOK_ALIASES: Record<string, string> = {
+  gn: "genesis",
+  gen: "genesis",
+  ex: "exodus",
+  exod: "exodus",
+  dt: "deuteronomy",
+  deut: "deuteronomy",
+  mt: "matthew",
+  matt: "matthew",
+  mk: "mark",
+  mrk: "mark",
+  lk: "luke",
+  luk: "luke",
+  jn: "john",
+  jhn: "john",
+  "1 jn": "1 john",
+  "2 jn": "2 john",
+  "3 jn": "3 john",
+  phil: "philippians",
+  phlm: "philemon",
+  philem: "philemon",
+  sng: "song of solomon",
+  "song of songs": "song of solomon",
+  canticles: "song of solomon",
+  "revelation of john": "revelation",
+  rev: "revelation",
+  ps: "psalms",
+  psalm: "psalms",
+};
+
+/** Normalize a book name or abbreviation for comparison. */
+export function normalizeBookName(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\./g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/^psalm$/, "psalms")
+    .replace(/^song of songs$/, "song of solomon")
+    .replace(/^revelation of john$/, "revelation")
+    .replace(/^canticles$/, "song of solomon");
+}
+
+/**
+ * Resolve a full or abbreviated book name against the books available in the
+ * selected translation. Exact and standard aliases win; otherwise a unique
+ * prefix match is accepted, so "2 Tim" resolves to "2 Timothy" and "Gen" to
+ * "Genesis". Ambiguous abbreviations are rejected rather than guessed.
+ */
+export function resolveBibleBook<T extends BibleBookOption>(
+  bookName: string,
+  books: T[],
+): T | null {
+  const target = normalizeBookName(bookName);
+  if (!target) return null;
+
+  const exact = books.find((book) => normalizeBookName(book.name) === target);
+  if (exact) return exact;
+
+  const alias = BOOK_ALIASES[target];
+  if (alias) {
+    const aliased = books.find(
+      (book) => normalizeBookName(book.name) === alias,
+    );
+    if (aliased) return aliased;
+  }
+
+  if (target.length < 2) return null;
+  const numbered = target.match(/^([1-3])\s+(.+)$/);
+  const candidates = books.filter((book) => {
+    const normalized = normalizeBookName(book.name);
+    if (numbered) {
+      return (
+        normalized.startsWith(`${numbered[1]} `) &&
+        normalized.slice(2).startsWith(numbered[2])
+      );
+    }
+    return normalized.startsWith(target);
+  });
+  if (candidates.length !== 1) return null;
+  return candidates[0];
 }
 
 export function parseBibleReferences(value: string): ParsedBibleReference[] {

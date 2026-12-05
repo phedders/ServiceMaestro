@@ -7,6 +7,7 @@ import {
   listTranslations,
   reloadBibleCatalog,
 } from "../bible.js";
+import { parseBibleReference, resolveBibleBook } from "../bible-reference.js";
 
 function int(value: unknown): number | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
@@ -24,6 +25,50 @@ export async function bibleRoutes(app: FastifyInstance): Promise<void> {
     const books = getBooks(code);
     if (!books) return reply.code(404).send({ error: "Translation not found" });
     return { books };
+  });
+
+  app.get("/api/bible/resolve", { preHandler: requireAuth }, async (request, reply) => {
+    const query = request.query as { translation?: string; reference?: string };
+    if (!query.translation || !query.reference?.trim()) {
+      return reply.code(400).send({ error: "translation and reference are required" });
+    }
+    const parsed = parseBibleReference(query.reference);
+    if (!parsed) {
+      return reply.code(400).send({ error: "Could not read that Bible reference" });
+    }
+    const books = getBooks(query.translation);
+    if (!books) return reply.code(404).send({ error: "Translation not found" });
+    const book = resolveBibleBook(parsed.bookName, books);
+    if (!book) {
+      return reply.code(404).send({ error: `Unknown Bible book: ${parsed.bookName}` });
+    }
+    const chapterPassage = getChapter(query.translation, book.number, parsed.chapter);
+    if (!chapterPassage) {
+      return reply.code(404).send({
+        error: `${book.name} ${parsed.chapter} was not found in this translation`,
+      });
+    }
+    const first = chapterPassage.verses[0]?.number ?? 1;
+    const last =
+      chapterPassage.verses[chapterPassage.verses.length - 1]?.number ?? first;
+    const from = parsed.from ?? first;
+    const to = parsed.to ?? last;
+    if (from < first || to > last || from > to) {
+      return reply.code(400).send({
+        error: `${book.name} ${parsed.chapter} has verses ${first}–${last}`,
+      });
+    }
+    const range = to !== from ? `${from}–${to}` : `${from}`;
+    return {
+      reference: `${book.name} ${parsed.chapter}:${range}`,
+      bookNumber: book.number,
+      bookName: book.name,
+      chapter: parsed.chapter,
+      from,
+      to,
+      fromPart: parsed.fromPart,
+      toPart: parsed.toPart,
+    };
   });
 
   app.get("/api/bible/chapter", { preHandler: requireAuth }, async (request, reply) => {

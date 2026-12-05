@@ -127,6 +127,8 @@ passage(translation, { book, chapter, from, toChapter, to }) ->
 ```
 
 - Book/chapter navigation uses the normalized cache; the UI can offer the canonical 66 books plus only translations that are present.
+- The Bible page also accepts a freeform reference alongside the guided Book/Chapter/Verse fields. Common abbreviations and shortened book names resolve against the selected translation, for example `2 Tim 4:9-22`, `1 Cor 14:33b-40`, `Ps 23`, `Phil 4:4-7` and `Rev 21`. Ambiguous abbreviations are rejected rather than guessed. The resolved book, chapter and verse range populate the guided fields.
+- `GET /api/bible/resolve?translation=...&reference=...` parses and resolves a reference, returning the canonical book number, chapter and verse range.
 - Verse ranges are inclusive; missing verse numbers are reported rather than silently collapsed.
 - Optional comments/study notes are fetched only when the UI asks for "study notes"; they are not mixed into the lyric/passage text.
 - Translation metadata (name, copyright, source file) is exposed for attribution.

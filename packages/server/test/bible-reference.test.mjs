@@ -4,6 +4,7 @@ import {
   applyBiblePartRange,
   parseBibleReference,
   parseBibleReferences,
+  resolveBibleBook,
   verseFromPart,
 } from "../dist/bible-reference.js";
 
@@ -97,4 +98,46 @@ test("starts a verse at the second sentence when the reference says b", () => {
   );
   assert.equal(verses[0].text, "Second sentence.");
   assert.equal(verses[1].text, "Whole verse.");
+});
+
+test("resolves common full and abbreviated book names", () => {
+  const books = [
+    { number: 1, name: "Genesis" },
+    { number: 18, name: "Job" },
+    { number: 19, name: "Psalms" },
+    { number: 22, name: "Song of Solomon" },
+    { number: 29, name: "Joel" },
+    { number: 32, name: "Jonah" },
+    { number: 43, name: "John" },
+    { number: 46, name: "1 Corinthians" },
+    { number: 50, name: "Philippians" },
+    { number: 55, name: "2 Timothy" },
+    { number: 57, name: "Philemon" },
+    { number: 66, name: "Revelation" },
+  ];
+
+  assert.equal(resolveBibleBook("2 Tim", books)?.name, "2 Timothy");
+  assert.equal(resolveBibleBook("2 timothy", books)?.name, "2 Timothy");
+  assert.equal(resolveBibleBook("1 Cor", books)?.name, "1 Corinthians");
+  assert.equal(resolveBibleBook("Jn", books)?.name, "John");
+  assert.equal(resolveBibleBook("Gen", books)?.name, "Genesis");
+  assert.equal(resolveBibleBook("Ps", books)?.name, "Psalms");
+  assert.equal(resolveBibleBook("Psalm", books)?.name, "Psalms");
+  assert.equal(resolveBibleBook("Phil", books)?.name, "Philippians");
+  assert.equal(resolveBibleBook("Phlm", books)?.name, "Philemon");
+  assert.equal(resolveBibleBook("Song of Songs", books)?.name, "Song of Solomon");
+  assert.equal(resolveBibleBook("Rev", books)?.name, "Revelation");
+  assert.equal(resolveBibleBook("jo", books), null);
+  assert.equal(resolveBibleBook("Unknown", books), null);
+});
+
+test("parses a short numbered reference such as 2 Tim 4:9-22", () => {
+  assert.deepEqual(parseBibleReference("2 Tim 4:9-22"), {
+    bookName: "2 Tim",
+    chapter: 4,
+    from: 9,
+    to: 22,
+    fromPart: null,
+    toPart: null,
+  });
 });

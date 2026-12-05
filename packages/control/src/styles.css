@@ -6898,6 +6898,33 @@ body.resizing-live-queue {
   gap: 16px;
 }
 
+.bible-reference-search {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.bible-reference-search label {
+  display: grid;
+  gap: 4px;
+  max-width: 460px;
+}
+
+.bible-reference-input {
+  display: flex;
+  gap: 6px;
+}
+
+.bible-reference-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+.bible-reference-error {
+  color: #fca5a5;
+  font-size: 0.76rem;
+}
+
 .bible-controls {
   display: grid;
   grid-template-columns: 240px 165px 74px 62px 62px;

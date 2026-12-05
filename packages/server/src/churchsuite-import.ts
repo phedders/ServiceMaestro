@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import {
   formatBibleVerses,
   inferServiceTimeFromText,
-  type BibleBook,
   type BibleLayout,
   type ChurchSuiteBibleReading,
   type ChurchSuiteExistingSetlist,
@@ -19,6 +18,7 @@ import { getBooks, getPassage, listTranslations } from "./bible.js";
 import {
   applyBiblePartRange,
   parseBibleReferences,
+  resolveBibleBook,
   type ParsedBibleReference,
 } from "./bible-reference.js";
 import { db } from "./db.js";
@@ -145,19 +145,6 @@ function normalize(value: string): string {
     .replace(/[^a-z0-9]+/g, "");
 }
 
-function normalizeBookName(value: string): string {
-  return value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\./g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .replace(/^psalm$/, "psalms")
-    .replace(/^song of songs$/, "song of solomon")
-    .replace(/^revelation of john$/, "revelation");
-}
-
 function readingTexts(item: ChurchsuitePlanItem): string[] {
   return [
     item.name,
@@ -181,14 +168,11 @@ export function readingsForItem(
   if (!translation) return [];
   const books = getBooks(translation.code);
   if (!books?.length) return [];
-  const bookByName = new Map<string, BibleBook>(
-    books.map((book) => [normalizeBookName(book.name), book]),
-  );
   const readings: ChurchSuiteBibleReading[] = [];
   const seen = new Set<string>();
   for (const text of readingTexts(item)) {
     for (const parsed of parseBibleReferences(text)) {
-      const book = bookByName.get(normalizeBookName(parsed.bookName));
+      const book = resolveBibleBook(parsed.bookName, books);
       if (!book) continue;
       const passage = getPassage(
         translation.code,

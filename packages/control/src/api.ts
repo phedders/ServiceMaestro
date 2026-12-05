@@ -1260,6 +1260,19 @@ export const api = {
   bibleTranslations: () => request<{ translations: BibleTranslationInfo[] }>("/api/bible/translations"),
   bibleBooks: (translation: string) =>
     request<{ books: BibleBook[] }>(`/api/bible/books?translation=${encodeURIComponent(translation)}`),
+  bibleResolve: (translation: string, reference: string) => {
+    const params = new URLSearchParams({ translation, reference });
+    return request<{
+      reference: string;
+      bookNumber: number;
+      bookName: string;
+      chapter: number;
+      from: number;
+      to: number;
+      fromPart: string | null;
+      toPart: string | null;
+    }>(`/api/bible/resolve?${params.toString()}`);
+  },
   bibleChapter: (translation: string, book: number, chapter: number) =>
     request<{ passage: BiblePassage }>(
       `/api/bible/chapter?translation=${encodeURIComponent(translation)}&book=${book}&chapter=${chapter}`,
