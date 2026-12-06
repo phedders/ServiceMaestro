@@ -114,6 +114,8 @@ export function ObsSettingsPanel({
                 placement: "obs",
                 action: "command",
                 sceneName: null,
+                group: "",
+                confirm: "never",
               },
             ],
           }
@@ -154,6 +156,8 @@ export function ObsSettingsPanel({
                 placement: "obs",
                 action: "command",
                 sceneName: null,
+                group: "",
+                confirm: "never",
               },
             ],
           }
@@ -178,6 +182,8 @@ export function ObsSettingsPanel({
                 placement: "obs",
                 action: "scene",
                 sceneName: name,
+                group: "",
+                confirm: "never",
               },
             ],
           }
@@ -252,6 +258,14 @@ export function ObsSettingsPanel({
       setTesting(false);
     }
   }
+
+  const definedGroups = Array.from(
+    new Set(
+      (form?.commands ?? [])
+        .map((command) => command.group?.trim() ?? "")
+        .filter(Boolean),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
 
   if (!form) {
     return (
@@ -531,6 +545,35 @@ export function ObsSettingsPanel({
                   <option value="both">Both</option>
                 </select>
               </label>
+              <label className="obs-command-group">
+                UI Group
+                <input
+                  value={command.group}
+                  list="obs-command-groups"
+                  onChange={(event) =>
+                    updateCommand(command.id, { group: event.target.value })
+                  }
+                  placeholder="Optional group"
+                  title="Optional group title used to keep related OBS buttons together"
+                />
+              </label>
+              <label className="obs-command-confirm">
+                Verify
+                <select
+                  value={command.confirm}
+                  onChange={(event) =>
+                    updateCommand(command.id, {
+                      confirm: event.target.value as ObsSettingsInput["commands"][number]["confirm"],
+                    })
+                  }
+                  title="Ask for confirmation before sending this button"
+                >
+                  <option value="never">Never</option>
+                  <option value="on">When turning on</option>
+                  <option value="off">When turning off</option>
+                  <option value="always">Always</option>
+                </select>
+              </label>
               <label className="checkbox obs-command-enabled">
                 <input
                   type="checkbox"
@@ -616,6 +659,11 @@ export function ObsSettingsPanel({
         {!form.commands.length && (
           <p className="muted">No additional OBS commands configured.</p>
         )}
+        <datalist id="obs-command-groups">
+          {definedGroups.map((group) => (
+            <option key={group} value={group} />
+          ))}
+        </datalist>
       </div>
     </section>
   );

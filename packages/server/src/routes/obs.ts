@@ -114,12 +114,18 @@ export async function obsRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/api/obs/controls", { preHandler: [requireAuth, requireObs] }, async () => {
     const settings = getObsSettings();
+    try {
+      await refreshObsStatus();
+    } catch {
+      // Listing controls still works while OBS is disconnected.
+    }
     return {
       controls: listObsPublicControls(),
       sourceOverride: {
         enabled: settings.sourceNameOverride,
         sourceName: settings.sourceName,
       },
+      status: getObsStatus(),
     };
   });
 

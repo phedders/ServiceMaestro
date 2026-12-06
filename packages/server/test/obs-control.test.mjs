@@ -156,6 +156,8 @@ test("sends OBS page and custom commands with optional source override", () => {
           enabled: true,
           label: "Stream",
           command: JSON.stringify({ requestType: "ToggleStream", requestData: {} }),
+          group: "Streaming",
+          confirm: "off",
         },
         {
           id: "scene",
@@ -164,6 +166,8 @@ test("sends OBS page and custom commands with optional source override", () => {
           command: JSON.stringify({ action: "select-scene", sceneName: "Scene B" }),
           action: "scene",
           sceneName: "Scene B",
+          group: "Scenes",
+          confirm: "always",
         },
         {
           id: "disabled",
@@ -244,7 +248,7 @@ test("sends OBS page and custom commands with optional source override", () => {
   assert.equal(result.status, 0, result.stderr);
   const data = JSON.parse(result.stdout);
 
-  assert.equal(data.requests.length, 17);
+  assert.equal(data.requests.length, 20);
   assert.equal(data.identifyEventSubscriptions, undefined);
   assert.deepEqual(data.sources, ["alpha", "SM Main", "Zulu"]);
   assert.deepEqual(data.sceneList.scenes, ["Scene A", "Scene B"]);
@@ -277,12 +281,15 @@ test("sends OBS page and custom commands with optional source override", () => {
       control.label,
       control.streamAction,
       control.sceneName,
+      control.group,
+      control.confirm,
+      control.targetState,
     ]),
     [
-      ["Space", null, null],
-      ["Version", null, null],
-      ["Stream", "toggle", null],
-      ["Scene B", null, "Scene B"],
+      ["Space", null, null, "", "never", "unknown"],
+      ["Version", null, null, "", "never", "unknown"],
+      ["Stream", "toggle", null, "Streaming", "off", "off"],
+      ["Scene B", null, "Scene B", "Scenes", "always", "on"],
     ],
   );
   const vendorCalls = data.requests.filter(

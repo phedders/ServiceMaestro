@@ -19,21 +19,25 @@ function useObsControls(
   const [savingSource, setSavingSource] = useState(false);
   const [sending, setSending] = useState<string | null>(null);
 
+  async function refresh() {
+    try {
+      const result = await api.obsControls();
+      setControls(
+        result.controls.filter(
+          (control) => control.placement === placement || control.placement === "both",
+        ),
+      );
+      setSourceOverride(result.sourceOverride);
+      setStatus(result.status);
+    } catch {
+      setControls([]);
+      setSourceOverride(null);
+      setStatus(null);
+    }
+  }
+
   useEffect(() => {
-    api
-      .obsControls()
-      .then((result) => {
-        setControls(
-          result.controls.filter(
-            (control) => control.placement === placement || control.placement === "both",
-          ),
-        );
-        setSourceOverride(result.sourceOverride);
-      })
-      .catch(() => {
-        setControls([]);
-        setSourceOverride(null);
-      });
+    void refresh();
   }, [placement]);
 
   async function loadSources() {
@@ -81,37 +85,29 @@ function useObsControls(
 
   useEffect(() => {
     if (!controls.length) return;
-    let cancelled = false;
-    const refresh = async () => {
-      try {
-        const result = await api.obsStatus();
-        if (!cancelled) setStatus(result.status);
-      } catch {
-        if (!cancelled) setStatus(null);
-      }
-    };
-    void refresh();
     const timer = setInterval(() => void refresh(), 4_000);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [controls.length]);
+    return () => clearInterval(timer);
+  }, [controls.length, placement]);
 
   async function send(control: ObsPublicControl) {
-    if (status?.streaming && control.streamAction !== "start") {
-      if (!window.confirm(`Stop the OBS stream via “${control.label}”?`)) return;
+    const needsConfirmation =
+      control.confirm === "always" ||
+      (control.confirm === "on" && control.targetState !== "off") ||
+      (control.confirm === "off" && control.targetState !== "on");
+    if (needsConfirmation) {
+      const change =
+        control.targetState === "on"
+          ? "turn on"
+          : control.targetState === "off"
+            ? "turn off"
+            : "change";
+      if (!window.confirm(`${control.label}: ${change} this in OBS?`)) return;
     }
     setSending(control.id);
     try {
       await api.sendObsControl(control.id);
       notify(`Sent ${control.label} to OBS`);
-      try {
-        const result = await api.obsStatus();
-        setStatus(result.status);
-      } catch {
-        // The command succeeded; status will refresh on the next poll.
-      }
+      await refresh();
     } catch (error) {
       notify(
         error instanceof ApiError ? error.message : `Could not send ${control.label}`,
@@ -152,44 +148,61 @@ function ObsControlButtons({
   send: (control: ObsPublicControl) => void;
 }) {
   if (!controls.length) return null;
+
+  function renderControl(control: ObsPublicControl) {
+    const liveStream = Boolean(status?.streaming && control.streamAction);
+    const sceneState =
+      control.sceneName && status
+        ? status.programScene === control.sceneName
+          ? "program"
+          : status.studioMode && status.previewScene === control.sceneName
+            ? "preview"
+            : null
+        : null;
+    const variant = liveStream
+      ? "obs-stream-live"
+      : sceneState === "program"
+        ? "obs-scene-program"
+        : sceneState === "preview"
+          ? "obs-scene-preview"
+          : "ghost";
+    return (
+      <button
+        key={control.id}
+        type="button"
+        className={`button small ${variant}`}
+        disabled={disabled || sending === control.id}
+        onClick={() => send(control)}
+        title={
+          liveStream
+            ? `${control.label} — OBS is currently streaming`
+            : sceneState === "program"
+              ? `${control.label} — current OBS program scene`
+              : sceneState === "preview"
+                ? `${control.label} — current OBS preview scene`
+                : `Send ${control.label} to OBS`
+        }
+      >
+        {sending === control.id ? "Sending…" : control.label}
+      </button>
+    );
+  }
+
+  const renderedGroups = new Set<string>();
   return (
     <div className={`obs-control-grid ${compact ? "compact" : ""}`}>
       {controls.map((control) => {
-        const liveStream = Boolean(status?.streaming && control.streamAction);
-        const sceneState =
-          control.sceneName && status
-            ? status.programScene === control.sceneName
-              ? "program"
-              : status.studioMode && status.previewScene === control.sceneName
-                ? "preview"
-                : null
-            : null;
-        const variant = liveStream
-          ? "obs-stream-live"
-          : sceneState === "program"
-            ? "obs-scene-program"
-            : sceneState === "preview"
-              ? "obs-scene-preview"
-              : "ghost";
+        const group = (control.group ?? "").trim();
+        if (!group) return renderControl(control);
+        if (renderedGroups.has(group)) return null;
+        renderedGroups.add(group);
         return (
-          <button
-            key={control.id}
-            type="button"
-            className={`button small ${variant}`}
-            disabled={disabled || sending === control.id}
-            onClick={() => send(control)}
-            title={
-              liveStream
-                ? `${control.label} — OBS is currently streaming`
-                : sceneState === "program"
-                  ? `${control.label} — current OBS program scene`
-                  : sceneState === "preview"
-                    ? `${control.label} — current OBS preview scene`
-                    : `Send ${control.label} to OBS`
-            }
-          >
-            {sending === control.id ? "Sending…" : control.label}
-          </button>
+          <div className="obs-control-group" key={`group-${group}`}>
+            <span className="obs-control-group-title">{group}</span>
+            {controls
+              .filter((entry) => (entry.group ?? "").trim() === group)
+              .map((entry) => renderControl(entry))}
+          </div>
         );
       })}
     </div>

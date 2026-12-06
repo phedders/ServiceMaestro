@@ -1694,6 +1694,10 @@ export type ObsControlPlacement = "obs" | "transport" | "both";
 
 export type ObsControlAction = "command" | "scene";
 
+export type ObsControlConfirm = "never" | "on" | "off" | "always";
+
+export type ObsControlTargetState = "on" | "off" | "unknown";
+
 export interface ObsControl {
   id: string;
   enabled: boolean;
@@ -1702,6 +1706,8 @@ export interface ObsControl {
   placement: ObsControlPlacement;
   action: ObsControlAction;
   sceneName: string | null;
+  group: string;
+  confirm: ObsControlConfirm;
 }
 
 export interface ObsSettings {
@@ -1727,6 +1733,9 @@ export interface ObsStatus {
   configured: boolean;
   connected: boolean;
   streaming: boolean;
+  recording: boolean;
+  virtualCamera: boolean;
+  replayBuffer: boolean;
   studioMode: boolean;
   programScene: string | null;
   previewScene: string | null;
@@ -1744,6 +1753,9 @@ export interface ObsPublicControl {
   placement: ObsControlPlacement;
   streamAction: ObsStreamAction | null;
   sceneName: string | null;
+  group: string;
+  confirm: ObsControlConfirm;
+  targetState: ObsControlTargetState;
 }
 
 export interface ObsSourceOverride {
@@ -4148,6 +4160,8 @@ export const obsControlSchema = z
     placement: z.enum(["obs", "transport", "both"]).default("obs"),
     action: z.enum(["command", "scene"]).default("command"),
     sceneName: z.string().trim().max(200).nullable().default(null),
+    group: z.string().trim().max(120).default(""),
+    confirm: z.enum(["never", "on", "off", "always"]).default("never"),
   })
   .refine((value) => value.action !== "scene" || Boolean(value.sceneName?.trim()), {
     message: "Scene buttons need a scene name",

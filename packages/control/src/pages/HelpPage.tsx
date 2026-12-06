@@ -317,7 +317,11 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 <strong>OBS controls</strong> on the Live page; it lists{" "}
                 <code>current</code>, <code>interact</code> and browser sources read from OBS.
                 Each extra button can appear in the OBS controls panel, the Transport, or both,
-                and can be reordered by dragging. Scene buttons can be added from the OBS scene
+                can be grouped under a shared title, and can be reordered by dragging. The
+                per-button **Verify** option can ask before sending: **Never**, **Always**, only
+                when turning something **on**, or only when turning it **off**. On/off decisions
+                use the live OBS stream, record, virtual-camera, replay-buffer and scene state;
+                unknown states ask for confirmation. Scene buttons can be added from the OBS scene
                 list: in Studio Mode they select the preview scene, otherwise they switch the
                 program scene directly. Scene buttons are coloured red for the program scene and
                 green for the preview scene, updating live from OBS scene events.

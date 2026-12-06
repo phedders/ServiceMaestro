@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import WebSocket, { type RawData } from "ws";
 import type {
+  ObsControl,
+  ObsControlTargetState,
   ObsPublicControl,
   ObsSceneList,
   ObsSettingsInput,
@@ -30,6 +32,9 @@ let lastConnectedAt: string | null = null;
 let webSocketVersion: string | null = null;
 let obsVersion: string | null = null;
 let streaming = false;
+let recording = false;
+let virtualCamera = false;
+let replayBuffer = false;
 let studioMode = false;
 let programScene: string | null = null;
 let previewScene: string | null = null;
@@ -49,6 +54,9 @@ function closeSocket(message?: string): void {
   if (message) lastError = message;
   connected = false;
   streaming = false;
+  recording = false;
+  virtualCamera = false;
+  replayBuffer = false;
   studioMode = false;
   programScene = null;
   previewScene = null;
@@ -74,6 +82,9 @@ export function resetObsConnection(): void {
   webSocketVersion = null;
   obsVersion = null;
   streaming = false;
+  recording = false;
+  virtualCamera = false;
+  replayBuffer = false;
 }
 
 function authString(password: string, challenge: string, salt: string): string {
@@ -375,6 +386,67 @@ function streamActionFor(command: string): ObsStreamAction | null {
   return null;
 }
 
+function commandTargetState(command: string): ObsControlTargetState {
+  try {
+    const parsed = JSON.parse(command) as Record<string, unknown>;
+    const requestType =
+      typeof parsed.requestType === "string" ? parsed.requestType : "";
+    const requestData =
+      parsed.requestData && typeof parsed.requestData === "object"
+        ? (parsed.requestData as Record<string, unknown>)
+        : {};
+    switch (requestType) {
+      case "StartStream":
+      case "StartRecord":
+      case "StartVirtualCam":
+      case "StartReplayBuffer":
+      case "SetCurrentProgramScene":
+      case "SetCurrentPreviewScene":
+        return "on";
+      case "StopStream":
+      case "StopRecord":
+      case "StopVirtualCam":
+      case "StopReplayBuffer":
+        return "off";
+      case "ToggleStream":
+        return connected ? (streaming ? "off" : "on") : "unknown";
+      case "ToggleRecord":
+        return connected ? (recording ? "off" : "on") : "unknown";
+      case "ToggleVirtualCam":
+        return connected ? (virtualCamera ? "off" : "on") : "unknown";
+      case "ToggleReplayBuffer":
+        return connected ? (replayBuffer ? "off" : "on") : "unknown";
+      case "SetSceneItemEnabled":
+        return requestData.sceneItemEnabled === true
+          ? "on"
+          : requestData.sceneItemEnabled === false
+            ? "off"
+            : "unknown";
+      case "SetInputMute":
+        return requestData.inputMuted === true
+          ? "on"
+          : requestData.inputMuted === false
+            ? "off"
+            : "unknown";
+      case "SetSourceFilterEnabled":
+        return requestData.filterEnabled === true
+          ? "on"
+          : requestData.filterEnabled === false
+            ? "off"
+            : "unknown";
+      default:
+        return "unknown";
+    }
+  } catch {
+    return "unknown";
+  }
+}
+
+function controlTargetState(control: ObsControl): ObsControlTargetState {
+  if (control.action === "scene") return "on";
+  return commandTargetState(control.command);
+}
+
 export function listObsPublicControls(): ObsPublicControl[] {
   if (!isObsEnabled()) return [];
   return getObsSettings().commands
@@ -385,6 +457,9 @@ export function listObsPublicControls(): ObsPublicControl[] {
       placement: control.placement,
       streamAction: streamActionFor(control.command),
       sceneName: control.action === "scene" ? control.sceneName : null,
+      group: control.group ?? "",
+      confirm: control.confirm ?? "never",
+      targetState: controlTargetState(control),
     }));
 }
 
@@ -397,6 +472,28 @@ export async function refreshObsStatus(): Promise<ObsStatus> {
     if (!sceneStateKnown) await listObsScenes();
   } catch (error) {
     setError(error);
+  }
+  try {
+    const result = await callObs("GetRecordStatus");
+    if (typeof result.outputActive === "boolean") recording = result.outputActive;
+  } catch {
+    // Older OBS builds or the record output may be unavailable.
+  }
+  try {
+    const result = await callObs("GetVirtualCamStatus");
+    if (typeof result.outputActive === "boolean") {
+      virtualCamera = result.outputActive;
+    }
+  } catch {
+    // Virtual camera is optional.
+  }
+  try {
+    const result = await callObs("GetReplayBufferStatus");
+    if (typeof result.outputActive === "boolean") {
+      replayBuffer = result.outputActive;
+    }
+  } catch {
+    // Replay buffer is optional.
   }
   return getObsStatus();
 }
@@ -478,6 +575,9 @@ export function getObsStatus(): ObsStatus {
     configured: Boolean(settings.host.trim()),
     connected,
     streaming,
+    recording,
+    virtualCamera,
+    replayBuffer,
     studioMode,
     programScene,
     previewScene,

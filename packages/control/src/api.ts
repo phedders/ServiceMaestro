@@ -552,9 +552,11 @@ export const api = {
   obsScenes: () =>
     request<{ sceneList: ObsSceneList; status: ObsStatus }>("/api/obs/scenes"),
   obsControls: () =>
-    request<{ controls: ObsPublicControl[]; sourceOverride: ObsSourceOverride }>(
-      "/api/obs/controls",
-    ),
+    request<{
+      controls: ObsPublicControl[];
+      sourceOverride: ObsSourceOverride;
+      status: ObsStatus;
+    }>("/api/obs/controls"),
   avBridgeSettings: () =>
     request<{ settings: AvBridgeSettings; status: AvBridgeStatus }>("/api/av-bridge/settings"),
   saveAvBridgeSettings: (settings: AvBridgeSettingsInput) =>

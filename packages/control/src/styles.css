@@ -9400,6 +9400,30 @@ body.resizing-live-queue {
   gap: 8px;
 }
 
+.obs-control-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--border-soft, var(--border));
+  border-radius: 10px;
+  padding: 6px 9px 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.obs-control-group-title {
+  flex: 1 0 100%;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.obs-control-grid.compact .obs-control-group {
+  flex: 1 1 100%;
+}
+
 .obs-control-grid .button {
   width: 100%;
 }
@@ -9657,6 +9681,16 @@ body.resizing-live-queue {
 
 .obs-command-placement {
   flex: 0 0 160px !important;
+  min-width: 0 !important;
+}
+
+.obs-command-group {
+  flex: 0 1 150px !important;
+  min-width: 110px !important;
+}
+
+.obs-command-confirm {
+  flex: 0 0 150px !important;
   min-width: 0 !important;
 }
 
