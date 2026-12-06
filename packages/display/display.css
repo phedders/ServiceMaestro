@@ -143,6 +143,9 @@ body.display-full .section-label {
   display: none;
 }
 
+body.sm-not-live .sm-content,
+body.sm-not-live .sm-footer,
+body.sm-not-live .sm-meta,
 body.sm-not-live #content,
 body.sm-not-live #footer,
 body.sm-not-live #sm-file-layer {
@@ -153,6 +156,30 @@ body.sm-not-live #sm-file-layer {
 
 body.sm-not-live #sm-background-layer {
   opacity: 0.55;
+}
+
+/* While not live, keep the page readable but remove emphasis so it cannot be
+   mistaken for the current live output. */
+body.sm-not-live .sm-content,
+body.sm-not-live .sm-content *,
+body.sm-not-live .sm-meta,
+body.sm-not-live .sm-meta *,
+body.sm-not-live .sm-footer,
+body.sm-not-live .sm-footer *,
+body.sm-not-live #content,
+body.sm-not-live #content *,
+body.sm-not-live #meta,
+body.sm-not-live #footer,
+body.sm-not-live .tarp-object-text,
+body.sm-not-live .tarp-object-markdown * {
+  font-weight: 400 !important;
+  font-style: normal !important;
+  text-shadow: none !important;
+}
+
+body.sm-not-live .section-label {
+  text-transform: none !important;
+  letter-spacing: normal !important;
 }
 
 body.blank #content,
