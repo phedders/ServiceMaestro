@@ -76,6 +76,38 @@ The generated password is only used when the admin account is first created.
 Remove or protect the initial credentials file after saving the password if you
 do not want it to remain on disk.
 
+### Recover a user password
+
+If the web UI is unavailable or the only administrator has lost their password,
+run the repository recovery script on the server host. It writes the same scrypt
+hash format as the application and prompts for the new password twice:
+
+```sh
+cd /path/to/ServiceMaestro
+sudo systemctl stop service-maestro
+sudo SM_DATA_DIR=/var/lib/service-maestro ./tools/sm-reset-password --username admin
+sudo systemctl start service-maestro
+```
+
+For a Docker/Compose install, stop the container, run the script against the
+mounted data directory, then start it again:
+
+```sh
+docker compose stop service-maestro
+./tools/sm-reset-password --db ./data/app.sqlite --username admin
+docker compose up -d service-maestro
+```
+
+List users without changing anything:
+
+```sh
+./tools/sm-reset-password --db ./data/app.sqlite --list
+```
+
+The script uses only Python 3 and its standard library. It refuses passwords
+shorter than 8 characters and does not accept the password as a command-line
+argument, so it is not left in shell history or the process list.
+
 ## Configuration
 
 Environment:
