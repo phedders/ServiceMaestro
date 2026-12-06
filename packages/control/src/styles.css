@@ -6634,6 +6634,10 @@ body.resizing-live-queue {
   flex: 0 1 220px;
 }
 
+.openlp-import-controls .openlp-ccli-filter {
+  flex: 0 1 180px;
+}
+
 .openlp-summary {
   display: flex;
   align-items: center;

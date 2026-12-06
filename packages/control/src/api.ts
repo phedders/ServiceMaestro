@@ -885,6 +885,7 @@ export const api = {
     username?: string | null;
     password?: string;
     clearPassword?: boolean;
+    ignoreChurchCcli?: string | null;
   }) =>
     request<OpenLpRemoteInfo>("/api/import/openlp/remote", {
       method: "PUT",

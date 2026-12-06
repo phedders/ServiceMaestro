@@ -3217,6 +3217,8 @@ export interface OpenLpRemoteInfo {
   url: string | null;
   username: string;
   hasPassword: boolean;
+  /** Church-wide CCLI number sometimes stored in OpenLP's song CCLI field. */
+  ignoreChurchCcli: string;
 }
 
 export interface OpenLpSyncResult {

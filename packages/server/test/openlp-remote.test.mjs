@@ -47,6 +47,10 @@ test("stores OpenLP remote credentials locally and sanitizes shared URLs", () =>
       username: "newuser",
       clearPassword: true,
     });
+    const ignored = saveOpenLpRemoteSettings({
+      url: "https://example.com/new/songs.sqlite",
+      ignoreChurchCcli: " 12 345 ",
+    });
     console.log(JSON.stringify({
       migrated,
       rawUrl,
@@ -57,6 +61,7 @@ test("stores OpenLP remote credentials locally and sanitizes shared URLs", () =>
       inlineCredentials,
       replaced,
       cleared,
+      ignored,
     }));
   `;
 
@@ -80,6 +85,7 @@ test("stores OpenLP remote credentials locally and sanitizes shared URLs", () =>
     url: "https://example.com/path/songs.sqlite",
     username: "olduser",
     hasPassword: true,
+    ignoreChurchCcli: "",
   });
   assert.equal(data.rawUrl, "https://example.com/path/songs.sqlite");
   assert.ok(data.rawPassword);
@@ -94,6 +100,7 @@ test("stores OpenLP remote credentials locally and sanitizes shared URLs", () =>
     url: "https://example.org/openlp/songs.sqlite",
     username: "inline",
     hasPassword: true,
+    ignoreChurchCcli: "",
   });
   assert.deepEqual(data.inlineCredentials, {
     url: "https://example.org/openlp/songs.sqlite",
@@ -104,10 +111,14 @@ test("stores OpenLP remote credentials locally and sanitizes shared URLs", () =>
     url: "https://example.com/new/songs.sqlite",
     username: "newuser",
     hasPassword: true,
+    ignoreChurchCcli: "",
   });
   assert.deepEqual(data.cleared, {
     url: "https://example.com/new/songs.sqlite",
     username: "newuser",
     hasPassword: false,
+    ignoreChurchCcli: "",
   });
+  assert.equal(data.ignored.ignoreChurchCcli, "12345");
+  assert.equal(data.ignored.username, "newuser");
 });

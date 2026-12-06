@@ -159,6 +159,7 @@ export default function SettingsPage({
   const [openLpPasswordDraft, setOpenLpPasswordDraft] = useState("");
   const [openLpHasPassword, setOpenLpHasPassword] = useState(false);
   const [openLpClearPassword, setOpenLpClearPassword] = useState(false);
+  const [openLpIgnoreCcliDraft, setOpenLpIgnoreCcliDraft] = useState("");
   const [openLpSyncing, setOpenLpSyncing] = useState(false);
   const [openLpSyncResult, setOpenLpSyncResult] = useState("");
 
@@ -192,6 +193,7 @@ export default function SettingsPage({
         setOpenLpUrlDraft(result.url ?? "");
         setOpenLpUsernameDraft(result.username);
         setOpenLpHasPassword(result.hasPassword);
+        setOpenLpIgnoreCcliDraft(result.ignoreChurchCcli);
       })
       .catch(() => undefined);
     api
@@ -609,12 +611,14 @@ export default function SettingsPage({
     url: string | null;
     username: string;
     hasPassword: boolean;
+    ignoreChurchCcli: string;
   }) {
     setOpenLpUrlDraft(result.url ?? "");
     setOpenLpUsernameDraft(result.username);
     setOpenLpHasPassword(result.hasPassword);
     setOpenLpPasswordDraft("");
     setOpenLpClearPassword(false);
+    setOpenLpIgnoreCcliDraft(result.ignoreChurchCcli);
     const next = { ...settings, openLpRemoteUrl: result.url };
     setSettings(next);
     setSavedSettings(next);
@@ -629,6 +633,7 @@ export default function SettingsPage({
         username: openLpUsernameDraft.trim() || null,
         password: openLpPasswordDraft || undefined,
         clearPassword: openLpClearPassword,
+        ignoreChurchCcli: openLpIgnoreCcliDraft.trim() || null,
       });
       applyOpenLpRemoteInfo(result);
       notify("OpenLP remote connection saved");
@@ -653,6 +658,7 @@ export default function SettingsPage({
         username: openLpUsernameDraft.trim() || null,
         password: openLpPasswordDraft || undefined,
         clearPassword: openLpClearPassword,
+        ignoreChurchCcli: openLpIgnoreCcliDraft.trim() || null,
       });
       applyOpenLpRemoteInfo(saved);
       const result = await api.syncOpenLpDatabase();
@@ -1308,9 +1314,24 @@ export default function SettingsPage({
               Remove saved password
             </label>
           </div>
+          <label>
+            Ignore Church CCLI number
+            <input
+              value={openLpIgnoreCcliDraft}
+              onChange={(event) =>
+                setOpenLpIgnoreCcliDraft(event.target.value.replace(/\D+/g, ""))
+              }
+              placeholder="e.g. 12345"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              title="If this number appears in an OpenLP song's CCLI field, ignore that CCLI value"
+            />
+          </label>
           <p className="hint">
-            You can paste a URL containing <code>user:password@</code>; the credentials are moved
-            out of the shared URL and stored locally. Use HTTPS for authenticated downloads.
+            Some OpenLP databases store the church-wide CCLI number in the song CCLI field. Enter
+            that number here and it will be treated as empty for new and updated songs. You can
+            paste a URL containing <code>user:password@</code>; the credentials are moved out of the
+            shared URL and stored locally. Use HTTPS for authenticated downloads.
           </p>
           <div className="button-row">
             <button

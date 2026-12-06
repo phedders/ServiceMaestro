@@ -163,6 +163,7 @@ export default function SongsPage({
   const [showOpenlpUnchanged, setShowOpenlpUnchanged] = useState(false);
   const [openlpApprovedBy, setOpenlpApprovedBy] = useState("");
   const [openlpRemoteUrl, setOpenlpRemoteUrl] = useState<string | null>(null);
+  const [openlpIgnoreChurchCcli, setOpenlpIgnoreChurchCcli] = useState("");
   const [importReport, setImportReport] = useState<SongImportReport | null>(null);
   const [importDecisions, setImportDecisions] = useState<
     Record<
@@ -874,7 +875,10 @@ export default function SongsPage({
   useEffect(() => {
     api
       .openLpRemote()
-      .then((result) => setOpenlpRemoteUrl(result.url))
+      .then((result) => {
+        setOpenlpRemoteUrl(result.url);
+        setOpenlpIgnoreChurchCcli(result.ignoreChurchCcli);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -1017,11 +1021,19 @@ export default function SongsPage({
     }
   }
 
+  async function persistOpenLpIgnoreSetting() {
+    await api.saveOpenLpRemote({
+      url: openlpRemoteUrl,
+      ignoreChurchCcli: openlpIgnoreChurchCcli.trim() || null,
+    });
+  }
+
   async function downloadOpenLpDatabase() {
     setOpenlpScanning(true);
     setOpenlpScan(null);
     setOpenlpSelected(new Set());
     try {
+      await persistOpenLpIgnoreSetting();
       const result = await api.downloadOpenLpDatabase();
       setOpenlpScan(result);
       setOpenlpSelected(
@@ -1050,6 +1062,7 @@ export default function SongsPage({
     setOpenlpScan(null);
     setOpenlpSelected(new Set());
     try {
+      await persistOpenLpIgnoreSetting();
       const result = await api.previewOpenLpDatabase(openlpFile);
       setOpenlpScan(result);
       setOpenlpSelected(
@@ -1088,6 +1101,7 @@ export default function SongsPage({
     if (!openlpScan || !openlpSelected.size) return;
     setOpenlpApplying(true);
     try {
+      await persistOpenLpIgnoreSetting();
       const result = await api.applyOpenLpDatabase(
         openlpScan.scanId,
         [...openlpSelected],
@@ -2108,6 +2122,22 @@ export default function SongsPage({
               Download from URL
             </button>
           )}
+          <label className="openlp-ccli-filter" title="If this number appears in an OpenLP song's CCLI field, ignore that CCLI value">
+            Ignore church CCLI
+            <input
+              value={openlpIgnoreChurchCcli}
+              onChange={(event) =>
+                setOpenlpIgnoreChurchCcli(event.target.value.replace(/\D+/g, ""))
+              }
+              onBlur={() => {
+                void persistOpenLpIgnoreSetting().catch(() => undefined);
+              }}
+              placeholder="e.g. 12345"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              disabled={!canWrite || openlpApplying}
+            />
+          </label>
           <label className="openlp-approved-by">
             Set approved by (optional)
             <input

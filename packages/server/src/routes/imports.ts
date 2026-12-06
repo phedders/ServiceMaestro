@@ -50,6 +50,7 @@ const openLpRemoteSchema = z.object({
   username: z.string().trim().max(200).optional().nullable(),
   password: z.string().max(500).optional(),
   clearPassword: z.boolean().optional(),
+  ignoreChurchCcli: z.string().trim().regex(/^\d*$/).max(20).optional().nullable(),
 });
 
 export async function importRoutes(app: FastifyInstance): Promise<void> {

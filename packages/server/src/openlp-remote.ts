@@ -4,11 +4,14 @@ import { decryptSecret, encryptSecret } from "./secrets.js";
 const URL_KEY = "openlp_remote_url";
 const USERNAME_KEY = "openlp_remote_username";
 const PASSWORD_KEY = "openlp_remote_password";
+const IGNORE_CCLI_KEY = "openlp_ignore_church_ccli";
 
 export interface OpenLpRemoteInfo {
   url: string | null;
   username: string;
   hasPassword: boolean;
+  /** Church-wide CCLI number sometimes stored in OpenLP's song CCLI field. */
+  ignoreChurchCcli: string;
 }
 
 export interface OpenLpRemoteCredentials {
@@ -22,6 +25,7 @@ export interface OpenLpRemoteInput {
   username?: string | null;
   password?: string;
   clearPassword?: boolean;
+  ignoreChurchCcli?: string | null;
 }
 
 interface PasswordSecret {
@@ -91,7 +95,16 @@ function storedPassword(): string {
 export function getOpenLpRemoteSettings(): OpenLpRemoteInfo {
   const url = sanitizeRemoteUrl(readValue(URL_KEY));
   const username = readValue(USERNAME_KEY) ?? "";
-  return { url, username, hasPassword: Boolean(storedPassword()) };
+  return {
+    url,
+    username,
+    hasPassword: Boolean(storedPassword()),
+    ignoreChurchCcli: readValue(IGNORE_CCLI_KEY) ?? "",
+  };
+}
+
+export function getOpenLpIgnoreChurchCcli(): string {
+  return readValue(IGNORE_CCLI_KEY) ?? "";
 }
 
 export function getOpenLpRemoteCredentials(): OpenLpRemoteCredentials {
@@ -100,15 +113,27 @@ export function getOpenLpRemoteCredentials(): OpenLpRemoteCredentials {
 }
 
 export function saveOpenLpRemoteSettings(input: OpenLpRemoteInput): OpenLpRemoteInfo {
+  const ignoreChurchCcli =
+    input.ignoreChurchCcli?.replace(/\D+/g, "").slice(0, 20) ?? "";
+  if (ignoreChurchCcli) writeValue(IGNORE_CCLI_KEY, ignoreChurchCcli);
+  else deleteValue(IGNORE_CCLI_KEY);
   const parsed = parseRemoteCredentials(input.url);
   const url = parsed.url;
   if (!url) {
     deleteValue(URL_KEY);
     deleteValue(USERNAME_KEY);
     deleteValue(PASSWORD_KEY);
-    return { url: null, username: "", hasPassword: false };
+    return {
+      url: null,
+      username: "",
+      hasPassword: false,
+      ignoreChurchCcli,
+    };
   }
-  const username = (input.username ?? parsed.username).trim();
+  const username =
+    input.username !== undefined
+      ? (input.username ?? "").trim()
+      : parsed.username || readValue(USERNAME_KEY) || "";
   const password = input.password?.trim() || parsed.password;
   writeValue(URL_KEY, url);
   if (username) writeValue(USERNAME_KEY, username);
@@ -121,6 +146,7 @@ export function saveOpenLpRemoteSettings(input: OpenLpRemoteInput): OpenLpRemote
     hasPassword: input.clearPassword
       ? false
       : Boolean(password || storedPassword()),
+    ignoreChurchCcli,
   };
 }
 

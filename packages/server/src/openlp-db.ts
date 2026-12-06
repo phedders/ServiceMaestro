@@ -12,7 +12,10 @@ import {
 } from "@sm/shared";
 import { DATA_DIR } from "./config.js";
 import { db } from "./db.js";
-import { parseRemoteCredentials } from "./openlp-remote.js";
+import {
+  getOpenLpIgnoreChurchCcli,
+  parseRemoteCredentials,
+} from "./openlp-remote.js";
 
 const OPENLP_SOURCE = "openlp";
 const SCAN_DIR = path.join(DATA_DIR, "imports", "openlp");
@@ -173,6 +176,7 @@ function parseOpenLpDatabase(filePath: string): {
 } {
   const songs: ParsedSong[] = [];
   const errors: string[] = [];
+  const ignoreChurchCcli = getOpenLpIgnoreChurchCcli();
   const database = new Database(filePath, { readonly: true, fileMustExist: true });
   try {
     const authors = new Map<number, string[]>();
@@ -214,6 +218,13 @@ function parseOpenLpDatabase(filePath: string): {
         continue;
       }
       const verseOrder = mapVerseOrder(row.verse_order, sections);
+      const rawCcli = cleanText(row.ccli_number);
+      const ccli =
+        rawCcli &&
+        ignoreChurchCcli &&
+        rawCcli.replace(/\D+/g, "") === ignoreChurchCcli
+          ? null
+          : rawCcli;
       songs.push({
         openlpId: row.id,
         sourceRef: `${OPENLP_SOURCE}:${row.id}`,
@@ -221,7 +232,7 @@ function parseOpenLpDatabase(filePath: string): {
         alternateTitles: cleanText(row.alternate_title),
         author: authors.get(row.id)?.join(", ") || null,
         copyright: cleanText(row.copyright),
-        ccli: cleanText(row.ccli_number),
+        ccli,
         lyrics: sections.map((section) => `[${section.label}]\n${section.text}`).join("\n\n"),
         verseOrder,
         remoteModified: cleanText(row.last_modified),
