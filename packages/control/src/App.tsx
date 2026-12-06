@@ -1358,6 +1358,41 @@ export default function App() {
             ⛉
           </span>
         </button>
+        {user?.role === "admin" && (
+          <button
+            type="button"
+            className={`nav-dropdown-link ${layoutMode ? "active" : ""}`}
+            role="menuitem"
+            onClick={() => {
+              if (layoutMode) finishLayoutMode();
+              else beginLayoutMode();
+              close();
+            }}
+            title="Drag navigation tabs and page sections, rows, buttons, chips or fields to rearrange them"
+          >
+            <span>{layoutMode ? "Finish layout mode" : "Layout mode"}</span>
+            <span className="nav-dropdown-external" aria-hidden="true">
+              ▦
+            </span>
+          </button>
+        )}
+        {user?.role === "admin" && (
+          <button
+            type="button"
+            className={`nav-dropdown-link ${page === "users" ? "active" : ""}`}
+            role="menuitem"
+            onClick={() => {
+              setPage("users");
+              close();
+            }}
+            title="Manage users, read and write permissions and activity"
+          >
+            <span>Users</span>
+            <span className="nav-dropdown-external" aria-hidden="true">
+              ⚇
+            </span>
+          </button>
+        )}
         {user?.role === "admin" && adapterContext.mqttEnabled && (
           <button
             type="button"
@@ -1696,54 +1731,6 @@ export default function App() {
             )}
           </div>
           <div className="nav-admin-actions" role="group" aria-label="Administration">
-            {user?.role === "admin" && (
-              <button
-                type="button"
-                className={`nav-icon-button ${layoutMode ? "active" : ""}`}
-                onClick={() => (layoutMode ? finishLayoutMode() : beginLayoutMode())}
-                aria-label="Layout mode"
-                title="Layout mode: drag navigation tabs to rearrange pages"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <rect x="3" y="3" width="7" height="7" rx="1" />
-                  <rect x="14" y="3" width="7" height="7" rx="1" />
-                  <rect x="3" y="14" width="7" height="7" rx="1" />
-                  <rect x="14" y="14" width="7" height="7" rx="1" />
-                </svg>
-              </button>
-            )}
-            {user?.role === "admin" && (
-              <button
-                type="button"
-                className={`nav-icon-button ${page === "users" ? "active" : ""}`}
-                onClick={() => setPage("users")}
-                aria-label="Users"
-                title="Manage users, read and write permissions and activity"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-              </button>
-            )}
             {canReadModule("settings") && (
               <button
                 type="button"
