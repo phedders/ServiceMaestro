@@ -36,51 +36,11 @@ export const BUILTIN_BACKGROUNDS: Array<{
   useGlobalColors: boolean;
 }> = [
   {
-    id: "background-aurora",
-    name: "Aurora Wash",
-    kind: "css",
-    preset: "aurora",
-    colors: { background: "#06131d", primary: "#2dd4bf", secondary: "#818cf8", accent: "#f0abfc" },
-    useGlobalColors: false,
-  },
-  {
-    id: "background-silk",
-    name: "Silk Mesh",
-    kind: "css",
-    preset: "silk",
-    colors: { background: "#120b24", primary: "#a78bfa", secondary: "#f472b6", accent: "#67e8f9" },
-    useGlobalColors: false,
-  },
-  {
-    id: "background-ripples",
-    name: "Soft Ripples",
-    kind: "css",
-    preset: "ripples",
-    colors: { background: "#061019", primary: "#38bdf8", secondary: "#7dd3fc", accent: "#e0f2fe" },
-    useGlobalColors: false,
-  },
-  {
-    id: "background-neon-grid",
-    name: "Neon Grid",
-    kind: "css",
-    preset: "neon-grid",
-    colors: { background: "#05010f", primary: "#f0abfc", secondary: "#22d3ee", accent: "#facc15" },
-    useGlobalColors: false,
-  },
-  {
     id: "background-stardust",
     name: "Star Dust",
     kind: "svg",
     preset: "stardust",
     colors: { background: "#030712", primary: "#e0f2fe", secondary: "#7dd3fc", accent: "#fef3c7" },
-    useGlobalColors: false,
-  },
-  {
-    id: "background-orbits",
-    name: "Orbital Drift",
-    kind: "svg",
-    preset: "orbits",
-    colors: { background: "#08111f", primary: "#38bdf8", secondary: "#c084fc", accent: "#fbbf24" },
     useGlobalColors: false,
   },
   {
