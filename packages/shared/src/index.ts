@@ -3634,6 +3634,7 @@ export const quickTextSchema = z.object({
 
 export const quickSongSchema = z.object({
   songId: z.string().min(1),
+  mode: z.enum(["now", "append"]).default("now"),
   keyOverride: z.string().trim().max(10).optional().nullable(),
   transpose: z.number().int().min(-24).max(24).optional(),
   verseOrder: z.string().trim().max(1000).optional().nullable(),

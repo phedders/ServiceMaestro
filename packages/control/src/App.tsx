@@ -745,6 +745,20 @@ export default function App() {
     }
   };
 
+  const appendSong = async (songId: string) => {
+    if (!canWriteLive) return;
+    try {
+      const result = await api.quickSong(songId, "append");
+      setLive(result.state);
+      notify("Song appended to the live page queue");
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not append song",
+        "error",
+      );
+    }
+  };
+
   const quickImage = async (path: string, title?: string) => {
     if (!canWriteLive) return;
     try {
@@ -1956,7 +1970,14 @@ export default function App() {
               notify={notify}
             />
           )}
-          {page === "songs" && <SongsPage live={live} onQuickSong={quickSong} notify={notify} />}
+          {page === "songs" && (
+            <SongsPage
+              live={live}
+              onQuickSong={quickSong}
+              onAppendSong={appendSong}
+              notify={notify}
+            />
+          )}
           {page === "images" && (
             <ImagesPage live={live} notify={notify} onQuickImage={quickImage} />
           )}

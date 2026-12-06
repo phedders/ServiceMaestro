@@ -137,15 +137,22 @@ export async function liveRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(400).send({ error: "Invalid song", issues: parsed.error.issues });
       }
       try {
+        const options = {
+          keyOverride: parsed.data.keyOverride,
+          transpose: parsed.data.transpose,
+          verseOrder: parsed.data.verseOrder,
+        };
         return {
-          state: live.quickSong(parsed.data.songId, {
-            keyOverride: parsed.data.keyOverride,
-            transpose: parsed.data.transpose,
-            verseOrder: parsed.data.verseOrder,
-          }),
+          state:
+            parsed.data.mode === "append"
+              ? live.appendSong(parsed.data.songId, options)
+              : live.quickSong(parsed.data.songId, options),
         };
       } catch (error) {
-        return reply.code(404).send({ error: (error as Error).message });
+        const message = (error as Error).message;
+        return reply
+          .code(message === "Song not found" ? 404 : /live session/.test(message) ? 409 : 500)
+          .send({ error: message });
       }
     },
   );

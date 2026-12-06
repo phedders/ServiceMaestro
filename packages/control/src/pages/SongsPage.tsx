@@ -102,10 +102,12 @@ function songSearchValues(
 export default function SongsPage({
   live,
   onQuickSong,
+  onAppendSong,
   notify,
 }: {
   live: LiveState;
   onQuickSong: (songId: string) => Promise<void>;
+  onAppendSong: (songId: string) => Promise<void>;
   notify: (text: string, kind?: "info" | "error") => void;
 }) {
   const { canWrite, canApproveSongs } = usePageAccess();
@@ -185,6 +187,7 @@ export default function SongsPage({
   const [targetSetlist, setTargetSetlist] = useState("");
   const [addingToSetlist, setAddingToSetlist] = useState(false);
   const [showingLive, setShowingLive] = useState(false);
+  const [appendingLive, setAppendingLive] = useState(false);
 
   async function load(): Promise<Song[]> {
     const result = await api.songs();
@@ -740,6 +743,16 @@ export default function SongsPage({
       await onQuickSong(selectedId);
     } finally {
       setShowingLive(false);
+    }
+  }
+
+  async function appendInLive() {
+    if (!selectedId) return;
+    setAppendingLive(true);
+    try {
+      await onAppendSong(selectedId);
+    } finally {
+      setAppendingLive(false);
     }
   }
 
@@ -1933,7 +1946,19 @@ export default function SongsPage({
                     : "Show this song immediately without changing the set list"
                 }
               >
-                {showingLive ? "Showing…" : "Make LIVE Now"}
+                {showingLive ? "Showing…" : "LIVE"}
+              </button>
+              <button
+                className="button"
+                onClick={appendInLive}
+                disabled={!selectedId || live.status === "idle" || appendingLive}
+                title={
+                  live.status === "idle"
+                    ? "Start a live session first"
+                    : "Append this song's pages to the live page queue"
+                }
+              >
+                {appendingLive ? "Appending…" : "+LIVE"}
               </button>
             </div>
           </div>
@@ -1942,7 +1967,7 @@ export default function SongsPage({
               ? "Save the song first to add or display it."
               : live.status === "idle"
                 ? "Start a live session to display the song immediately."
-                : "“Make LIVE Now” displays the song now and is not saved to the set list."}
+                : "“LIVE” displays this song now. “+LIVE” appends its pages to the live queue. Neither changes the set list."}
           </p>
         </div>
       </ReadOnlyFieldset>

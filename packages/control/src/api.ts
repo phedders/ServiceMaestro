@@ -1122,10 +1122,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ text, mode: "direct", replace: true }),
     }),
-  quickSong: (songId: string) =>
+  quickSong: (songId: string, mode: "now" | "append" = "now") =>
     request<{ state: LiveState }>("/api/live/quick-song", {
       method: "POST",
-      body: JSON.stringify({ songId }),
+      body: JSON.stringify({ songId, mode }),
     }),
   quickImage: (path: string, title?: string) =>
     request<{ state: LiveState }>("/api/live/quick-image", {

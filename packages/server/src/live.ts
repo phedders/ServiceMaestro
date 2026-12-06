@@ -1271,11 +1271,11 @@ class LiveService {
     return this.getState();
   }
 
-  quickSong(
+  private songSnapshot(
     songId: string,
-    options: { keyOverride?: string | null; transpose?: number; verseOrder?: string | null } = {},
-  ): LiveState {
-    if (!this.active) return idleState();
+    options: { keyOverride?: string | null; transpose?: number; verseOrder?: string | null },
+    maxLines: number,
+  ): SnapshotItem {
     const song = db.prepare("SELECT * FROM songs WHERE id = ?").get(songId) as
       | (Song & {
           lyrics_markdown: number;
@@ -1284,13 +1284,12 @@ class LiveService {
         })
       | undefined;
     if (!song) throw new Error("Song not found");
-    const record = this.active;
     const resolved = resolveVerseOrder(
       options.verseOrder,
       song.verse_order,
       song.lyrics,
     );
-    const item: SnapshotItem = {
+    return {
       kind: "song",
       itemId: null,
       songId: song.id,
@@ -1300,19 +1299,29 @@ class LiveService {
       key: song.key,
       keyOverride: options.keyOverride ?? null,
       transpose: options.transpose ?? 0,
-      maxLines: record.state.maxLines,
+      maxLines,
       verseOrder: resolved.value,
       verseOrderSource: resolved.source,
       sourcePageOverrides: parsePageOverrides(song.page_overrides_json),
       notes: null,
     };
+  }
+
+  quickSong(
+    songId: string,
+    options: { keyOverride?: string | null; transpose?: number; verseOrder?: string | null } = {},
+  ): LiveState {
+    if (!this.active) return idleState();
+    const record = this.active;
+    const item = this.songSnapshot(songId, options, record.state.maxLines);
     if (!record.transient) {
       record.transientReturnItemIndex =
         record.state.itemIndex >= 0 ? record.state.itemIndex : 0;
     }
     record.transient = item;
+    record.quickAppendedItems = [];
     record.state.mode = "song";
-    record.state.title = song.title;
+    record.state.title = item.title;
     record.state.itemIndex = -1;
     record.state.pageIndex = 0;
     record.state.halfPageMode = false;
@@ -1325,6 +1334,15 @@ class LiveService {
     this.persist();
     this.broadcast();
     return this.getState();
+  }
+
+  appendSong(
+    songId: string,
+    options: { keyOverride?: string | null; transpose?: number; verseOrder?: string | null } = {},
+  ): LiveState {
+    if (!this.active) throw new Error("Start a live session first");
+    const item = this.songSnapshot(songId, options, this.active.state.maxLines);
+    return this.appendQuickItem(item);
   }
 
   quickImage(imagePath: string, title?: string): LiveState {
