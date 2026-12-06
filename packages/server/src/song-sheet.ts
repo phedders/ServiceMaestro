@@ -19,6 +19,9 @@ const BOTTOM_MARGIN = 48;
 const HEADER_SIZE = 9;
 const COLUMN_GAP = 22;
 const SONG_GAP = 16;
+// Soft page-split marker used by the live renderer. Print output treats it as
+// invisible rather than printing the marker or forcing a layout break.
+const SPLIT_HINT = "[---]";
 
 interface PageGeometry {
   width: number;
@@ -221,6 +224,7 @@ export function songSheetLayout(lyrics: string): SongSheetLine[] {
   const lines: SongSheetLine[] = [];
   let currentChorus = false;
   for (const raw of lyrics.replace(/\r\n?/g, "\n").split("\n")) {
+    if (raw.trim() === SPLIT_HINT) continue;
     const section = sectionLabelForRaw(raw);
     if (section) {
       currentChorus = isChorusSectionLabel(section);
@@ -339,6 +343,7 @@ export interface ChordSheetLine {
 export function chordSheetLines(lyrics: string): ChordSheetLine[] {
   const lines: ChordSheetLine[] = [];
   for (const raw of lyrics.replace(/\r\n?/g, "\n").split("\n")) {
+    if (raw.trim() === SPLIT_HINT) continue;
     const section = sectionLabelForRaw(raw);
     if (section) {
       lines.push({ text: "", chords: [], section });

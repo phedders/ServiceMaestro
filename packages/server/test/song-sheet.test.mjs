@@ -455,3 +455,66 @@ test("prints repeated choruses and exports DOCX/ODF big-print and chord sheets",
   assert.ok(Math.abs(data.bookletSize.height - 595.28) < 0.01);
   assert.match(data.bookletName, /songs-booklet\.pdf$/);
 });
+
+test("ignores page split hints in printable song and chord sheets", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-song-hints-"));
+  const emptyEnv = path.join(dir, "empty.env");
+  const emptyConfig = path.join(dir, "config.yaml");
+  fs.writeFileSync(emptyEnv, "");
+  fs.writeFileSync(emptyConfig, "{}\n");
+
+  const script = `
+    const { songSheetLines, chordSheetLines } = await import(
+      process.env.SM_MODULE_BASE + "song-sheet.js"
+    );
+    const lyrics = [
+      "[Verse 1]",
+      "First line",
+      "[---]",
+      "Second line",
+      "  [---]  ",
+      "Third line",
+      "",
+      "[Chorus]",
+      "How [F]sweet",
+      "[---]",
+      "the [C]sound",
+    ].join("\\n");
+    const chords = chordSheetLines(lyrics).map((line) => ({
+      text: line.text,
+      section: line.section,
+      chords: line.chords.map((chord) => chord.chord),
+    }));
+    console.log(JSON.stringify({ words: songSheetLines(lyrics), chords }));
+  `;
+
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      SM_ENV_FILE: emptyEnv,
+      SM_CONFIG_FILE: emptyConfig,
+      SM_DATA_DIR: dir,
+      SM_GIT_ENABLED: "false",
+      SM_MODULE_BASE: moduleBase,
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const data = JSON.parse(result.stdout);
+
+  assert.deepEqual(data.words, [
+    "First line",
+    "Second line",
+    "Third line",
+    "",
+    "How sweet",
+    "the sound",
+  ]);
+  assert.ok(data.chords.every((line) => !line.text.includes("[---]")));
+  assert.deepEqual(
+    data.chords.filter((line) => line.text).map((line) => line.text),
+    ["First line", "Second line", "Third line", "How sweet", "the sound"],
+  );
+  const flatChords = data.chords.flatMap((line) => line.chords);
+  assert.deepEqual(flatChords, ["F", "C"]);
+});
