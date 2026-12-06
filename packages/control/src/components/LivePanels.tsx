@@ -122,6 +122,8 @@ export function ItemList({ live, onCommand }: { live: LiveState; onCommand: (pay
           onCommand({ type: "queueItem", itemIndex: item.index });
         const appendItem = () =>
           onCommand({ type: "appendItem", itemIndex: item.index });
+        const previewAvailable =
+          item.index === live.queuedItemIndex && Boolean(live.queuedPages?.length);
         return (
           <div
             key={item.index}
@@ -150,6 +152,25 @@ export function ItemList({ live, onCommand }: { live: LiveState; onCommand: (pay
               <span className="item-title">{item.title}</span>
               {item.notes && <span className="item-notes">{item.notes}</span>}
             </button>
+            {previewAvailable && (
+              <button
+                type="button"
+                className={`item-preview ${live.stagePreview ? "active" : ""}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onCommand({ type: "stagePreview" });
+                }}
+                title={
+                  live.stagePreview
+                    ? "Hide the queued item preview"
+                    : `Preview ${item.title} on outputs with Show previews enabled`
+                }
+                aria-label={`Preview ${item.title}`}
+                aria-pressed={live.stagePreview}
+              >
+                Preview
+              </button>
+            )}
             <button
               className="item-live"
               onClick={(event) => {
