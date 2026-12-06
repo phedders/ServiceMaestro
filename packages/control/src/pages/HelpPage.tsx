@@ -435,7 +435,8 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
                 centered two-thirds and full-screen outputs. Each output honours the Live
                 transport Show/Blank state by default; turn off **Honour Show/Blank** in the
                 output editor for a confidence monitor that should stay visible while the main
-                output is blanked.
+                output is blanked. Non-live content is dimmed and desaturated, including Stage
+                previews, so it is visually distinct from the live page.
               </li>
               <li>
                 Server smart wrap can be enabled for Songs, Text and Bible independently. Bible

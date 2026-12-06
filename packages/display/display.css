@@ -143,6 +143,18 @@ body.display-full .section-label {
   display: none;
 }
 
+body.sm-not-live #content,
+body.sm-not-live #footer,
+body.sm-not-live #sm-file-layer {
+  opacity: 0.55;
+  filter: saturate(0.55) brightness(0.78);
+  transition: opacity 180ms ease, filter 180ms ease;
+}
+
+body.sm-not-live #sm-background-layer {
+  opacity: 0.55;
+}
+
 body.blank #content,
 body.blank #footer {
   opacity: 0;

@@ -1303,6 +1303,19 @@ body.sm-output-configured.mode-image .sm-footer {
 
   function apply(state) {
     const configuredOutput = state.outputs && state.outputs[outputId];
+    const ignoreBlanking = configuredOutput?.honourBlanking === false;
+    const previewing = Boolean(
+      state.stagePreview &&
+        configuredOutput?.stagePreviews &&
+        state.queuedItemIndex != null &&
+        state.queuedItemIndex !== state.itemIndex &&
+        Array.isArray(state.queuedPages) &&
+        state.queuedPages.length
+    );
+    document.body.classList.toggle(
+      "sm-not-live",
+      previewing || (Boolean(state.blank) && ignoreBlanking),
+    );
     const alternateFile = alternateSongFile(state, configuredOutput);
     if (alternateFile) {
       applyAlternateFile(alternateFile);
@@ -1333,8 +1346,8 @@ body.sm-output-configured.mode-image .sm-footer {
     }
     const page = state.pages && state.pages[state.pageIndex];
     const idle = !page || state.mode === "idle";
-    const blank =
-      (configuredOutput?.honourBlanking !== false && Boolean(state.blank)) || idle;
+    const liveBlank = Boolean(state.blank) && !ignoreBlanking;
+    const blank = liveBlank || idle;
     document.body.classList.toggle("blank", blank);
     document.body.classList.toggle("idle", idle);
     document.body.classList.toggle(
@@ -1354,7 +1367,12 @@ body.sm-output-configured.mode-image .sm-footer {
         root.querySelector(".tarp-page-root"),
     );
     const stinger =
-      (target === "full" || target === "two_thirds") && !blank && page ? page.stinger : null;
+      (target === "full" || target === "two_thirds") &&
+      !blank &&
+      !previewing &&
+      page
+        ? page.stinger
+        : null;
     const backgroundHtml = target === "main" ? "" : state.background?.render || "";
     const applyBackground = () => {
       if (backgroundHtml === lastBackground) return;
@@ -1396,13 +1414,14 @@ body.sm-output-configured.mode-image .sm-footer {
     );
     const html = compose(state, template, halfHeight, scrollHeight, availableHeight);
     const sameContent = html === lastHtml && template.css === lastCss;
-    const halfMode = Boolean(state.halfPageMode) && !blank && Boolean(page);
+    const halfMode =
+      Boolean(state.halfPageMode) && !blank && !previewing && Boolean(page);
 
     if (pendingStingerPage && pendingStingerPage === pageKey) {
-      if (!blank && page) return;
+      if (!blank && !previewing && page) return;
       cancelStinger();
     }
-    if (blank || !page) cancelStinger();
+    if (blank || !page || previewing) cancelStinger();
     if (sameContent && pageKey === displayedPageKey) return;
     if (sameContent && pageChanged && !stinger) {
       displayedPageKey = pageKey;
