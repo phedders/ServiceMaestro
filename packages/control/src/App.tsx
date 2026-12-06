@@ -1719,31 +1719,33 @@ export default function App() {
               );
             })}
           </div>
-          <div className="nav-more" ref={menuRef}>
-            <button
-              type="button"
-              className={`nav-more-toggle ${menuOpen || menuPageActive ? "active" : ""}`}
-              onClick={toggleMenu}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              title="Open external display links, tools and account settings"
-            >
-              <span className="nav-icon">☰</span> Menu
-            </button>
-            {menuOpen && menuPosition && (
-              <div
-                className="nav-dropdown"
-                role="menu"
-                style={{
-                  top: menuPosition.top,
-                  left: menuPosition.left,
-                  maxHeight: menuPosition.maxHeight,
-                }}
+          {!topbarMode && (
+            <div className="nav-more" ref={menuRef}>
+              <button
+                type="button"
+                className={`nav-more-toggle ${menuOpen || menuPageActive ? "active" : ""}`}
+                onClick={toggleMenu}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                title="Open external display links, tools and account settings"
               >
-                {renderMoreMenu(() => setMenuOpen(false))}
-              </div>
-            )}
-          </div>
+                <span className="nav-icon">☰</span> Menu
+              </button>
+              {menuOpen && menuPosition && (
+                <div
+                  className="nav-dropdown"
+                  role="menu"
+                  style={{
+                    top: menuPosition.top,
+                    left: menuPosition.left,
+                    maxHeight: menuPosition.maxHeight,
+                  }}
+                >
+                  {renderMoreMenu(() => setMenuOpen(false))}
+                </div>
+              )}
+            </div>
+          )}
           <div className="nav-admin-actions" role="group" aria-label="Administration">
             {canReadModule("settings") && (
               <button
