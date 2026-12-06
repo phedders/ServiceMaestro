@@ -54,8 +54,9 @@ export default function BiblePage({
     "bible:include-reference",
     true,
   );
+  // The v2 key ignores an older tab that remembered the previous off default.
   const [separateReference, setSeparateReference] = useSessionState(
-    "bible:separate-reference",
+    "bible:separate-reference-v2",
     true,
   );
   const [layout, setLayout] = useSessionState<BibleLayout>("bible:layout", "verses");
