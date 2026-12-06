@@ -966,7 +966,8 @@ export default function App() {
   const visibleNavItems = activeNavOrder
     .map((id) => NAV_ITEMS.find((item) => item.id === id))
     .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item && navVisibility[item.id]));
-  const navItemKey = visibleNavItems.map((item) => item.id).join("|");
+  const barNavItems = visibleNavItems.filter((item) => item.id !== "reports");
+  const navItemKey = barNavItems.map((item) => item.id).join("|");
 
   useLayoutEffect(() => {
     if (!topbarMode || layoutMode) return;
@@ -974,7 +975,7 @@ export default function App() {
     if (!container) return;
 
     const measure = () => {
-      const items = visibleNavItems;
+      const items = barNavItems;
       if (!items.length) return;
       const widths = navWidthsRef.current;
       for (const item of items) {
@@ -1440,7 +1441,8 @@ export default function App() {
       (item) => !(omitLive && item.id === "live"),
     );
     const hidden = available.filter(
-      (item) => (navItemMode[item.id] ?? "full") === "hidden",
+      (item) =>
+        item.id === "reports" || (navItemMode[item.id] ?? "full") === "hidden",
     );
     const items = hiddenOnly ? (hidden.length ? hidden : available) : available;
     return items.map((item) => (
@@ -1652,7 +1654,7 @@ export default function App() {
           </div>
           )}
           <div className="nav-items" ref={navItemsRef}>
-            {visibleNavItems.map((item) => {
+            {barNavItems.map((item) => {
               const mode =
                 topbarMode && !layoutMode
                   ? navItemMode[item.id] ?? "full"
