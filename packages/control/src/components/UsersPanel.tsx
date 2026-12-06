@@ -5,6 +5,7 @@ import {
   MODULE_PERMISSIONS,
   defaultPermissionsForRole,
   defaultReadPermissionsForRole,
+  mixerMaestroGrantsForUser,
   type MixerMaestroApp,
   type MixerMaestroGrantLevel,
   type MixerMaestroGrants,
@@ -85,6 +86,22 @@ function draftFromUser(user: UserManagementEntry): UserDraft {
   };
 }
 
+function blankUserDraft(role: Role = "viewer"): UserDraft {
+  return {
+    username: "",
+    role,
+    permissions: defaultPermissionsForRole(role),
+    readPermissions: defaultReadPermissionsForRole(role),
+    songApproval: false,
+    mixerMaestroOverride: null,
+  };
+}
+
+function initialsFor(name: string): string {
+  const trimmed = name.trim();
+  return trimmed ? trimmed.slice(0, 2).toUpperCase() : "?";
+}
+
 export function UsersPanel({
   currentUser,
   notify,
@@ -94,22 +111,17 @@ export function UsersPanel({
 }) {
   const [users, setUsers] = useState<UserManagementEntry[]>([]);
   const [drafts, setDrafts] = useState<Record<string, UserDraft>>({});
-  const [loading, setLoading] = useState(true);
-  const [newUsername, setNewUsername] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [newRole, setNewRole] = useState<Role>("viewer");
-  const [newPermissions, setNewPermissions] = useState<ModulePermissions>(
-    defaultPermissionsForRole("viewer"),
-  );
-  const [newReadPermissions, setNewReadPermissions] = useState<ModulePermissions>(
-    defaultReadPermissionsForRole("viewer"),
-  );
-  const [newSongApproval, setNewSongApproval] = useState(false);
-  const [passwords, setPasswords] = useState<Record<string, string>>({});
-  const [busyId, setBusyId] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [newUser, setNewUser] = useState<UserDraft>(() => blankUserDraft());
+  const [newPassword, setNewPassword] = useState("");
+  const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [userSearch, setUserSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [creatingBusy, setCreatingBusy] = useState(false);
 
-  async function loadUsers() {
+  async function loadUsers(preferredId?: string | null) {
     setLoading(true);
     try {
       const result = await api.users();
@@ -117,6 +129,18 @@ export function UsersPanel({
       setDrafts(
         Object.fromEntries(result.users.map((user) => [user.id, draftFromUser(user)])),
       );
+      const nextSelected =
+        (preferredId && result.users.some((user) => user.id === preferredId)
+          ? preferredId
+          : null) ??
+        (selectedId && result.users.some((user) => user.id === selectedId)
+          ? selectedId
+          : null) ??
+        result.users.find((user) => user.id === currentUser.id)?.id ??
+        result.users[0]?.id ??
+        null;
+      setSelectedId(nextSelected);
+      if (!nextSelected) setCreating(false);
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not load users", "error");
     } finally {
@@ -128,97 +152,127 @@ export function UsersPanel({
     void loadUsers();
   }, []);
 
-  function patchDraft(id: string, patch: Partial<UserDraft>) {
-    setDrafts((current) => ({
-      ...current,
-      [id]: { ...current[id], ...patch },
-    }));
-  }
+  const selectedUser = users.find((user) => user.id === selectedId) ?? null;
+  const currentDraft = creating
+    ? newUser
+    : selectedId
+      ? drafts[selectedId] ?? null
+      : null;
+  const busy = creating ? creatingBusy : selectedUser ? busyId === selectedUser.id : false;
+  const filteredUsers = users.filter((user) => {
+    const query = userSearch.trim().toLowerCase();
+    if (!query) return true;
+    return `${user.username} ${user.role}`.toLowerCase().includes(query);
+  });
 
-  function changeRole(id: string, role: Role) {
-    patchDraft(id, {
-      role,
-      permissions: defaultPermissionsForRole(role),
-      readPermissions: defaultReadPermissionsForRole(role),
+  function updateDraft(updater: (draft: UserDraft) => UserDraft) {
+    if (creating) {
+      setNewUser(updater);
+      return;
+    }
+    if (!selectedId) return;
+    setDrafts((current) => {
+      const draft = current[selectedId];
+      if (!draft) return current;
+      return { ...current, [selectedId]: updater(draft) };
     });
   }
 
-  function toggleReadPermission(
-    id: string,
-    module: keyof ModulePermissions,
-    checked: boolean,
-  ) {
-    setDrafts((current) => ({
-      ...current,
-      [id]: {
-        ...current[id],
-        readPermissions: { ...current[id].readPermissions, [module]: checked },
-        permissions: checked
-          ? current[id].permissions
-          : { ...current[id].permissions, [module]: false },
-      },
+  function patchDraft(patch: Partial<UserDraft>) {
+    updateDraft((draft) => ({ ...draft, ...patch }));
+  }
+
+  function changeRole(role: Role) {
+    updateDraft((draft) => ({
+      ...draft,
+      role,
+      permissions: defaultPermissionsForRole(role),
+      readPermissions: defaultReadPermissionsForRole(role),
     }));
   }
 
-  function toggleWritePermission(
-    id: string,
-    module: keyof ModulePermissions,
-    checked: boolean,
-  ) {
-    setDrafts((current) => ({
-      ...current,
-      [id]: {
-        ...current[id],
-        permissions: { ...current[id].permissions, [module]: checked },
-      },
+  function toggleReadPermission(module: keyof ModulePermissions, checked: boolean) {
+    updateDraft((draft) => ({
+      ...draft,
+      readPermissions: { ...draft.readPermissions, [module]: checked },
+      permissions: checked
+        ? draft.permissions
+        : { ...draft.permissions, [module]: false },
     }));
+  }
+
+  function toggleWritePermission(module: keyof ModulePermissions, checked: boolean) {
+    updateDraft((draft) => ({
+      ...draft,
+      permissions: { ...draft.permissions, [module]: checked },
+    }));
+  }
+
+  function selectUser(id: string) {
+    setCreating(false);
+    setSelectedId(id);
+    setNewPassword("");
+  }
+
+  function startNewUser() {
+    setCreating(true);
+    setSelectedId(null);
+    setNewUser(blankUserDraft());
+    setNewPassword("");
+    setUserSearch("");
+  }
+
+  function cancelNewUser() {
+    setCreating(false);
+    setNewPassword("");
+    setSelectedId((current) => {
+      if (current && users.some((user) => user.id === current)) return current;
+      return users.find((user) => user.id === currentUser.id)?.id ?? users[0]?.id ?? null;
+    });
   }
 
   async function createUser() {
-    if (!newUsername.trim() || newPassword.length < 8) {
+    if (!newUser.username.trim() || newPassword.length < 8) {
       notify("Enter a username and a password of at least 8 characters", "error");
       return;
     }
-    setCreating(true);
+    setCreatingBusy(true);
     try {
-      await api.createUser({
-        username: newUsername.trim(),
+      const result = await api.createUser({
+        username: newUser.username.trim(),
         password: newPassword,
-        role: newRole,
-        permissions: newPermissions,
-        readPermissions: newReadPermissions,
-        songApproval: newSongApproval,
+        role: newUser.role,
+        permissions: newUser.permissions,
+        readPermissions: newUser.readPermissions,
+        songApproval: newUser.songApproval,
+        mixerMaestro: newUser.mixerMaestroOverride,
       });
-      setNewUsername("");
+      setCreating(false);
       setNewPassword("");
-      setNewRole("viewer");
-      setNewPermissions(defaultPermissionsForRole("viewer"));
-      setNewReadPermissions(defaultReadPermissionsForRole("viewer"));
-      setNewSongApproval(false);
-      await loadUsers();
+      setNewUser(blankUserDraft());
+      await loadUsers(result.user.id);
       notify("User created");
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not create user", "error");
     } finally {
-      setCreating(false);
+      setCreatingBusy(false);
     }
   }
 
-  async function saveUser(user: UserManagementEntry) {
-    const draft = drafts[user.id];
-    if (!draft) return;
-    setBusyId(user.id);
+  async function saveUser() {
+    if (!selectedUser || !currentDraft) return;
+    setBusyId(selectedUser.id);
     try {
-      await api.updateUser(user.id, {
-        username: draft.username.trim(),
-        role: draft.role,
-        permissions: draft.permissions,
-        readPermissions: draft.readPermissions,
-        songApproval: draft.songApproval,
-        mixerMaestro: draft.mixerMaestroOverride,
+      await api.updateUser(selectedUser.id, {
+        username: currentDraft.username.trim(),
+        role: currentDraft.role,
+        permissions: currentDraft.permissions,
+        readPermissions: currentDraft.readPermissions,
+        songApproval: currentDraft.songApproval,
+        mixerMaestro: currentDraft.mixerMaestroOverride,
       });
-      await loadUsers();
-      notify(`Updated ${draft.username}`);
+      await loadUsers(selectedUser.id);
+      notify(`Updated ${currentDraft.username}`);
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not update user", "error");
     } finally {
@@ -226,17 +280,18 @@ export function UsersPanel({
     }
   }
 
-  async function resetPassword(user: UserManagementEntry) {
-    const password = passwords[user.id] ?? "";
+  async function resetPassword() {
+    if (!selectedUser) return;
+    const password = passwords[selectedUser.id] ?? "";
     if (password.length < 8) {
       notify("Password must be at least 8 characters", "error");
       return;
     }
-    setBusyId(user.id);
+    setBusyId(selectedUser.id);
     try {
-      await api.resetUserPassword(user.id, password);
-      setPasswords((current) => ({ ...current, [user.id]: "" }));
-      notify(`Password reset for ${user.username}`);
+      await api.resetUserPassword(selectedUser.id, password);
+      setPasswords((current) => ({ ...current, [selectedUser.id]: "" }));
+      notify(`Password reset for ${selectedUser.username}`);
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not reset password", "error");
     } finally {
@@ -244,13 +299,19 @@ export function UsersPanel({
     }
   }
 
-  async function deleteUser(user: UserManagementEntry) {
-    if (!confirm(`Delete user “${user.username}”? Their sessions and passkeys will be removed.`)) {
+  async function deleteUser() {
+    if (!selectedUser) return;
+    if (
+      !confirm(
+        `Delete user “${selectedUser.username}”? Their sessions and passkeys will be removed.`,
+      )
+    ) {
       return;
     }
-    setBusyId(user.id);
+    setBusyId(selectedUser.id);
     try {
-      await api.deleteUser(user.id);
+      await api.deleteUser(selectedUser.id);
+      setSelectedId(null);
       await loadUsers();
       notify("User deleted");
     } catch (error) {
@@ -260,164 +321,155 @@ export function UsersPanel({
     }
   }
 
+  const baselineDraft = selectedUser ? draftFromUser(selectedUser) : null;
+  const changes =
+    selectedUser && currentDraft
+      ? changeList([
+          { label: "Username", before: baselineDraft!.username, after: currentDraft.username },
+          { label: "Role", before: baselineDraft!.role, after: currentDraft.role },
+          {
+            label: "Mixer Maestro grants",
+            before: baselineDraft!.mixerMaestroOverride,
+            after: currentDraft.mixerMaestroOverride,
+          },
+          ...MODULE_PERMISSIONS.flatMap((module) => [
+            {
+              label: `${module.label} read access`,
+              before: baselineDraft!.readPermissions[module.id],
+              after: currentDraft.readPermissions[module.id],
+            },
+            {
+              label: `${module.label} write access`,
+              before: baselineDraft!.permissions[module.id],
+              after: currentDraft.permissions[module.id],
+            },
+          ]),
+          ...(currentDraft.role === "admin"
+            ? []
+            : [
+                {
+                  label: "Can approve songs",
+                  before: baselineDraft!.songApproval,
+                  after: currentDraft.songApproval,
+                },
+              ]),
+        ])
+      : [];
+
   return (
     <section className="panel users-panel">
       <div className="panel-heading">
         <div>
           <h2>Users and access</h2>
           <p className="muted">
-            Admin-only. Read access controls which modules and pages a user can see. Write access
-            controls what they may change or operate, and is only available for modules they can
-            read.
+            Admin-only. Select a local user to edit their role and permissions, or create a new
+            user from a blank template.
           </p>
         </div>
-        <span className="muted">{users.length} users</span>
-      </div>
-
-      <div className="user-create-grid">
-        <label>
-          Username
-          <input
-            value={newUsername}
-            onChange={(event) => setNewUsername(event.target.value)}
-            autoComplete="off"
-          />
-        </label>
-        <label>
-          Initial password
-          <input
-            type="password"
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
-            autoComplete="new-password"
-            placeholder="At least 8 characters"
-          />
-        </label>
-        <label>
-          Role
-          <select value={newRole} onChange={(event) => {
-            const role = event.target.value as Role;
-            setNewRole(role);
-            setNewPermissions(defaultPermissionsForRole(role));
-            setNewReadPermissions(defaultReadPermissionsForRole(role));
-          }}>
-            {ROLE_OPTIONS.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
-        </label>
         <button
+          type="button"
           className="button primary"
-          onClick={createUser}
+          onClick={startNewUser}
           disabled={creating}
-          title="Create a new user account"
+          title="Create a new local user"
         >
-          {creating ? "Creating…" : "Add user"}
+          + New user
         </button>
       </div>
-      {newRole !== "admin" && (
-        <>
-          <PermissionChecks
-            readPermissions={newReadPermissions}
-            writePermissions={newPermissions}
-            onToggleRead={(module, checked) => {
-              setNewReadPermissions((current) => ({ ...current, [module]: checked }));
-              if (!checked) {
-                setNewPermissions((current) => ({ ...current, [module]: false }));
-              }
-            }}
-            onToggleWrite={(module, checked) =>
-              setNewPermissions((current) => ({ ...current, [module]: checked }))
-            }
-          />
-          <label
-            className="checkbox permission-check song-approval-check"
-            title="Allow this user to tick the Approved field on songs and record themselves as the approver"
-          >
-            <input
-              type="checkbox"
-              checked={newSongApproval}
-              onChange={(event) => setNewSongApproval(event.target.checked)}
-            />
-            Can approve songs
-          </label>
-        </>
-      )}
 
-      {loading ? (
-        <p className="muted">Loading users…</p>
-      ) : (
-        <div className="user-list">
-          {users.map((user) => {
-            const draft = drafts[user.id] ?? draftFromUser(user);
-            const baseline = draftFromUser(user);
-            const changes = changeList([
-              {
-                label: "Username",
-                before: baseline.username,
-                after: draft.username,
-              },
-              { label: "Role", before: baseline.role, after: draft.role },
-              {
-                label: "Mixer Maestro grants",
-                before: baseline.mixerMaestroOverride,
-                after: draft.mixerMaestroOverride,
-              },
-              ...MODULE_PERMISSIONS.flatMap((module) => [
-                {
-                  label: `${module.label} read access`,
-                  before: baseline.readPermissions[module.id],
-                  after: draft.readPermissions[module.id],
-                },
-                {
-                  label: `${module.label} write access`,
-                  before: baseline.permissions[module.id],
-                  after: draft.permissions[module.id],
-                },
-              ]),
-              ...(draft.role === "admin"
-                ? []
-                : [
-                    {
-                      label: "Can approve songs",
-                      before: baseline.songApproval,
-                      after: draft.songApproval,
-                    },
-                  ]),
-            ]);
-            const busy = busyId === user.id;
-            return (
-              <article key={user.id} className="user-row">
-                <div className="user-row-heading">
-                  <label>
-                    Username
-                    <input
-                      value={draft.username}
-                      onChange={(event) => patchDraft(user.id, { username: event.target.value })}
-                    />
-                  </label>
-                  <label>
-                    Role
-                    <select
-                      value={draft.role}
-                      onChange={(event) => changeRole(user.id, event.target.value as Role)}
-                    >
-                      {ROLE_OPTIONS.map((role) => (
-                        <option key={role} value={role}>
-                          {role}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <span className="muted">
-                    {user.passkeyCount} passkey{user.passkeyCount === 1 ? "" : "s"}
+      <div className="users-workspace">
+        <aside className="user-picker" aria-label="User selector">
+          <div className="user-picker-heading">
+            <strong>Local users</strong>
+            <span className="muted">{users.length}</span>
+          </div>
+          <input
+            className="user-picker-search"
+            value={userSearch}
+            onChange={(event) => setUserSearch(event.target.value)}
+            placeholder="Search users…"
+            aria-label="Search users"
+          />
+          <div className="user-picker-list">
+            {filteredUsers.map((user) => {
+              const active = !creating && user.id === selectedId;
+              return (
+                <button
+                  type="button"
+                  key={user.id}
+                  className={`user-picker-item ${active ? "active" : ""}`}
+                  onClick={() => selectUser(user.id)}
+                  title={`Edit ${user.username}`}
+                >
+                  <span className="user-picker-avatar" aria-hidden="true">
+                    {initialsFor(user.username)}
                   </span>
-                  <div className="button-row">
+                  <span className="user-picker-text">
+                    <strong>{user.username}</strong>
+                    <span>
+                      {user.role}
+                      {user.passkeyCount
+                        ? ` · ${user.passkeyCount} passkey${user.passkeyCount === 1 ? "" : "s"}`
+                        : ""}
+                    </span>
+                  </span>
+                  {user.id === currentUser.id && <span className="user-picker-you">You</span>}
+                </button>
+              );
+            })}
+            {!filteredUsers.length && (
+              <p className="muted user-picker-empty">No matching local users.</p>
+            )}
+          </div>
+        </aside>
+
+        <div className="user-settings">
+          {loading ? (
+            <p className="muted">Loading users…</p>
+          ) : !currentDraft ? (
+            <div className="user-settings-empty">
+              <h3>Select a user</h3>
+              <p className="muted">
+                Choose a local user to edit their role, module permissions and Mixer Maestro grants.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="user-editor-heading">
+                <div>
+                  <h3>{creating ? "New user" : currentDraft.username || "User"}</h3>
+                  <p className="muted">
+                    {creating
+                      ? "Blank local user template. Set a username, initial password and role."
+                      : `${selectedUser?.role ?? currentDraft.role} · ${
+                          selectedUser?.passkeyCount ?? 0
+                        } passkey${(selectedUser?.passkeyCount ?? 0) === 1 ? "" : "s"}`}
+                  </p>
+                </div>
+                <div className="button-row">
+                  {creating ? (
+                    <>
+                      <button
+                        type="button"
+                        className="button ghost"
+                        onClick={cancelNewUser}
+                        disabled={busy}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="button primary"
+                        onClick={() => void createUser()}
+                        disabled={busy}
+                      >
+                        {busy ? "Creating…" : "Create user"}
+                      </button>
+                    </>
+                  ) : (
                     <SaveButton
                       label="Save"
-                      onClick={() => saveUser(user)}
+                      onClick={() => void saveUser()}
                       changes={changes}
                       disabled={busy}
                       disabledTitle="Saving…"
@@ -425,89 +477,118 @@ export function UsersPanel({
                       className="button"
                       small
                     />
-                    {user.id !== currentUser.id && (
-                      <button
-                        className="button ghost small danger-text"
-                        onClick={() => deleteUser(user)}
-                        disabled={busy}
-                        title="Delete this user and their passkeys"
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {draft.role === "admin" ? (
-                  <p className="hint">
-                    Administrators always have full read and write access, can approve songs, and
-                    always receive full Mixer Maestro grants.
-                  </p>
-                ) : (
-                  <>
-                    <PermissionChecks
-                      readPermissions={draft.readPermissions}
-                      writePermissions={draft.permissions}
-                      onToggleRead={(module, checked) =>
-                        toggleReadPermission(user.id, module, checked)
-                      }
-                      onToggleWrite={(module, checked) =>
-                        toggleWritePermission(user.id, module, checked)
-                      }
-                    />
-                    <label
-                      className="checkbox permission-check song-approval-check"
-                      title="Allow this user to tick the Approved field on songs and record themselves as the approver"
+                  )}
+                  {selectedUser && selectedUser.id !== currentUser.id && !creating && (
+                    <button
+                      type="button"
+                      className="button ghost small danger-text"
+                      onClick={() => void deleteUser()}
+                      disabled={busy}
+                      title="Delete this user and their passkeys"
                     >
-                      <input
-                        type="checkbox"
-                        checked={draft.songApproval}
-                        onChange={(event) =>
-                          patchDraft(user.id, { songApproval: event.target.checked })
-                        }
-                      />
-                      Can approve songs
-                    </label>
-                    <MixerMaestroGrantsEditor
-                      value={draft.mixerMaestroOverride}
-                      defaults={user.mixerMaestro}
-                      onChange={(mixerMaestroOverride) =>
-                        patchDraft(user.id, { mixerMaestroOverride })
-                      }
-                    />
-                  </>
-                )}
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                <div className="user-password-row">
-                  <label>
-                    Reset password
+              <div className="user-row-heading">
+                <label>
+                  Username
+                  <input
+                    value={currentDraft.username}
+                    onChange={(event) => patchDraft({ username: event.target.value })}
+                    autoComplete="off"
+                  />
+                </label>
+                <label>
+                  Role
+                  <select
+                    value={currentDraft.role}
+                    onChange={(event) => changeRole(event.target.value as Role)}
+                  >
+                    {ROLE_OPTIONS.map((role) => (
+                      <option key={role} value={role}>
+                        {role}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {currentDraft.role === "admin" ? (
+                <p className="hint">
+                  Administrators always have full read and write access, can approve songs, and
+                  always receive full Mixer Maestro grants.
+                </p>
+              ) : (
+                <>
+                  <PermissionChecks
+                    readPermissions={currentDraft.readPermissions}
+                    writePermissions={currentDraft.permissions}
+                    onToggleRead={(module, checked) => toggleReadPermission(module, checked)}
+                    onToggleWrite={(module, checked) => toggleWritePermission(module, checked)}
+                  />
+                  <label
+                    className="checkbox permission-check song-approval-check"
+                    title="Allow this user to tick the Approved field on songs and record themselves as the approver"
+                  >
                     <input
-                      type="password"
-                      value={passwords[user.id] ?? ""}
-                      onChange={(event) =>
-                        setPasswords((current) => ({
-                          ...current,
-                          [user.id]: event.target.value,
-                        }))
-                      }
-                      autoComplete="new-password"
-                      placeholder="At least 8 characters"
+                      type="checkbox"
+                      checked={currentDraft.songApproval}
+                      onChange={(event) => patchDraft({ songApproval: event.target.checked })}
                     />
+                    Can approve songs
                   </label>
+                  <MixerMaestroGrantsEditor
+                    value={currentDraft.mixerMaestroOverride}
+                    defaults={
+                      selectedUser?.mixerMaestro ??
+                      mixerMaestroGrantsForUser({
+                        role: currentDraft.role,
+                        permissions: defaultPermissionsForRole(currentDraft.role),
+                      })
+                    }
+                    onChange={(mixerMaestroOverride) => patchDraft({ mixerMaestroOverride })}
+                  />
+                </>
+              )}
+
+              <div className="user-password-row">
+                <label>
+                  {creating ? "Initial password" : "Reset password"}
+                  <input
+                    type="password"
+                    value={creating ? newPassword : passwords[selectedUser?.id ?? ""] ?? ""}
+                    onChange={(event) =>
+                      creating
+                        ? setNewPassword(event.target.value)
+                        : selectedUser &&
+                          setPasswords((current) => ({
+                            ...current,
+                            [selectedUser.id]: event.target.value,
+                          }))
+                    }
+                    autoComplete="new-password"
+                    placeholder="At least 8 characters"
+                  />
+                </label>
+                {!creating && (
                   <button
+                    type="button"
                     className="button ghost small"
-                    onClick={() => resetPassword(user)}
+                    onClick={() => void resetPassword()}
                     disabled={busy}
-                    title={`Set a new password for ${user.username}`}
+                    title={`Set a new password for ${selectedUser?.username ?? "this user"}`}
                   >
                     Set password
                   </button>
-                </div>
-              </article>
-            );
-          })}
+                )}
+              </div>
+            </>
+          )}
         </div>
-      )}
+      </div>
 
       <section className="users-role-summary">
         <div>
