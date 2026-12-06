@@ -12,6 +12,8 @@ test("lists enabled outputs by Outputs menu title and carries the token", () => 
   assert.match(html, />Stage monitor</);
   assert.match(html, />Chord charts</);
   assert.match(html, />Lower-third lyrics</);
+  assert.match(html, />Choose a display type</);
+  assert.doesNotMatch(html, />Choose an output</);
   assert.doesNotMatch(html, />Stage</);
   assert.match(html, /href="\/display\/stage\?token=secret-token"/);
   assert.match(html, /href="\/display\/chords\?token=secret-token"/);
@@ -44,6 +46,11 @@ test("shows an empty state when no outputs are enabled", () => {
   const html = outputSelectorDocument(
     entries().map((output) => ({ ...output, enabled: false })),
   );
-  assert.match(html, /No enabled outputs are configured/);
+  assert.match(html, /No enabled display types are configured/);
   assert.doesNotMatch(html, /class="output-button"/);
+});
+
+test("uses the branding navigation background", () => {
+  const html = outputSelectorDocument(entries(), null, "#123456");
+  assert.match(html, /background: #123456/);
 });

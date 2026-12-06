@@ -21,6 +21,7 @@ import { readPreview } from "./preview-store.js";
 import { listDisplayOutputs, resolveDisplayOutput } from "./display-outputs.js";
 import { getAsset } from "./assets.js";
 import { outputSelectorDocument } from "./display-output-selector.js";
+import { getBranding } from "./branding.js";
 import { installSecurityHeaders } from "./security.js";
 import type { DisplayOutputEntry, DisplayOutputTemplate, LiveState } from "@sm/shared";
 
@@ -210,7 +211,13 @@ export async function registerDisplayRoutes(
     return reply
       .type("text/html; charset=utf-8")
       .header("cache-control", "no-store")
-      .send(outputSelectorDocument(listDisplayOutputs(), token));
+      .send(
+        outputSelectorDocument(
+          listDisplayOutputs(),
+          token,
+          getBranding().navBackground,
+        ),
+      );
   });
 
   app.get("/display/outputs/", async (request, reply) => {
@@ -218,7 +225,13 @@ export async function registerDisplayRoutes(
     return reply
       .type("text/html; charset=utf-8")
       .header("cache-control", "no-store")
-      .send(outputSelectorDocument(listDisplayOutputs(), token));
+      .send(
+        outputSelectorDocument(
+          listDisplayOutputs(),
+          token,
+          getBranding().navBackground,
+        ),
+      );
   });
 
   app.get("/display/:page", async (request, reply) => {

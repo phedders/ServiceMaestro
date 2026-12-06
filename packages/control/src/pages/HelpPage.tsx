@@ -988,8 +988,8 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
           During Stage preview it follows the queued song when Show previews is enabled.
         </p>
         <p className="hint">
-          Open <code>/display/outputs</code> on a display to choose from the enabled outputs by
-          <strong>Outputs menu title</strong>. Add <code>?token=…</code> when the display listener
+          Open <code>/display/outputs</code> on a display to choose a display type from the
+          enabled outputs by <strong>Outputs menu title</strong>. Add <code>?token=…</code> when the display listener
           requires the output token. Each output has <strong>Show in…</strong> toggles for{" "}
           <strong>Live Previews</strong>, <strong>Outputs Menu</strong> and{" "}
           <strong>Musicians Page</strong>; the menu and musicians page also require a non-empty

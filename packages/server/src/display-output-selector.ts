@@ -20,7 +20,11 @@ function displayName(output: DisplayOutputEntry): string {
 export function outputSelectorDocument(
   outputs: DisplayOutputEntry[],
   token?: string | null,
+  navBackground?: string | null,
 ): string {
+  const background = /^#[0-9a-f]{6}$/i.test(navBackground?.trim() ?? "")
+    ? navBackground!.trim()
+    : "#05080d";
   const enabled = outputs
     .filter(
       (output) => output.enabled && output.showIn.outputsMenu && displayName(output),
@@ -46,13 +50,13 @@ export function outputSelectorDocument(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>Service Maestro — Choose output</title>
+    <title>Service Maestro — Choose a display type</title>
     <link rel="icon" type="image/svg+xml" href="/display/icon.svg" />
     <style>
       :root {
         color-scheme: dark;
         font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-        background: #05080d;
+        background: ${background};
         color: #e7eef8;
       }
       * { box-sizing: border-box; }
@@ -64,7 +68,7 @@ export function outputSelectorDocument(
         padding: 24px;
         background:
           radial-gradient(circle at 50% 20%, rgba(76, 194, 255, 0.12), transparent 55%),
-          #05080d;
+          ${background};
       }
       main {
         width: min(560px, 100%);
@@ -110,15 +114,15 @@ export function outputSelectorDocument(
   <body>
     <main>
       <div>
-        <h1>Choose an output</h1>
-        <p>Select the screen or view you want this display to show.</p>
+        <h1>Choose a display type</h1>
+        <p>Select what you want this screen to show.</p>
       </div>
       ${
         enabled.length
           ? `<div class="output-buttons">${buttons}</div>`
-          : '<p class="empty">No enabled outputs are configured.</p>'
+          : '<p class="empty">No enabled display types are configured.</p>'
       }
-      <p class="hint">Choose an output to open it. Nothing is saved.</p>
+      <p class="hint">Choose a display type to open it. Nothing is saved.</p>
     </main>
   </body>
 </html>`;
