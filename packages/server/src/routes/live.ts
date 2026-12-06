@@ -15,7 +15,7 @@ import { isObsEnabled } from "../integrations.js";
 
 async function remoteClicker(direction: -1 | 1, reply: FastifyReply) {
   const state = live.getState();
-  if (state.rClickerTarget === "obs") {
+  if (state.obsForward || state.rClickerTarget === "obs") {
     if (!isObsEnabled()) {
       return reply.code(409).send({ error: "OBS is not enabled" });
     }

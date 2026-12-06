@@ -31,6 +31,7 @@ export function Transport({
     Boolean(live.queuedPages?.length);
   const previewHighlighted = previewAvailable && !live.stagePreview;
   const rClickerTarget = live.rClickerTarget ?? "sm";
+  const rClickerToObs = live.obsForward || rClickerTarget === "obs";
   const shownMaxLines =
     queuedSelection && live.queuedMaxLines != null ? live.queuedMaxLines : live.maxLines;
   const queuedKind =
@@ -123,27 +124,39 @@ export function Transport({
           className="transport-segment"
           role="group"
           aria-label="Remote clicker destination"
-          title="Remote clicker endpoints: SM moves the live queue, OBS sends the configured OBS Page Previous/Next key (default Left/Right)"
+          title={
+            live.obsForward
+              ? "Remote clicker endpoints follow Forward to OBS-Browser while it is enabled"
+              : "Remote clicker endpoints: SM moves the live queue, OBS sends the configured OBS Page Previous/Next key (default Left/Right)"
+          }
         >
           <span className="transport-segment-label">R-Clicker 2</span>
           <div className="segmented-buttons">
             <button
               type="button"
-              className={`button small ${rClickerTarget === "sm" ? "active" : ""}`}
-              disabled={!active}
-              aria-pressed={rClickerTarget === "sm"}
+              className={`button small ${rClickerToObs ? "" : "active"}`}
+              disabled={!active || live.obsForward}
+              aria-pressed={!rClickerToObs}
               onClick={() => onCommand({ type: "rClickerTarget", value: "sm" })}
-              title="Map r-prev/r-next to Service Maestro previous/next"
+              title={
+                live.obsForward
+                  ? "Disabled while Forward to OBS-Browser is enabled"
+                  : "Map r-prev/r-next to Service Maestro previous/next"
+              }
             >
               SM
             </button>
             <button
               type="button"
-              className={`button small ${rClickerTarget === "obs" ? "active" : ""}`}
-              disabled={!active}
-              aria-pressed={rClickerTarget === "obs"}
+              className={`button small ${rClickerToObs ? "active" : ""}`}
+              disabled={!active || live.obsForward}
+              aria-pressed={rClickerToObs}
               onClick={() => onCommand({ type: "rClickerTarget", value: "obs" })}
-              title="Map r-prev/r-next to the OBS Browser HID Left/Right keys"
+              title={
+                live.obsForward
+                  ? "Forward to OBS-Browser is routing r-prev/r-next to OBS"
+                  : "Map r-prev/r-next to the OBS Browser HID Left/Right keys"
+              }
             >
               OBS
             </button>

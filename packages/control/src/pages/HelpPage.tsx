@@ -308,6 +308,8 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
               </li>
               <li>
                 <strong>Forward to OBS-Browser</strong> turns bright red and pulses while active.
+                While it is on, Page Previous/Next and the remote-clicker r-prev/r-next endpoints
+                are both sent to OBS; the R-Clicker 2 SM/OBS selector applies when forwarding is off.
                 In that mode <strong>Previous</strong> and <strong>Next</strong> are sent to the
                 OBS <code>obs-browser-hid</code> source as <code>Left</code> and <code>Right</code>{" "}
                 key presses instead of changing the live page queue. Enable OBS as a Local or

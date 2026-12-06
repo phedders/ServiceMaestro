@@ -123,14 +123,6 @@ test("live page commands are forwarded to OBS while the transport toggle is acti
       };
     };
 
-    const before = live.getState();
-    const toggle = await command({ type: "obsForward", value: true });
-    const forwarded = await command({ type: "page", delta: 1 });
-    const afterForward = live.getState();
-    const off = await command({ type: "obsForward", value: false });
-    const local = await command({ type: "page", delta: 1 });
-    const afterLocal = live.getState();
-
     const remote = async (direction) => {
       const response = await app.inject({
         method: "POST",
@@ -142,6 +134,20 @@ test("live page commands are forwarded to OBS while the transport toggle is acti
         body: JSON.parse(response.body),
       };
     };
+
+    const before = live.getState();
+    const toggle = await command({ type: "obsForward", value: true });
+    // With Forward to OBS-Browser enabled, the remote clicker endpoints follow
+    // OBS even while R-Clicker 2 is set to SM.
+    const rNextForced = await remote("next");
+    const afterRNextForced = live.getState();
+    const rPrevForced = await remote("prev");
+    const afterRPrevForced = live.getState();
+    const forwarded = await command({ type: "page", delta: 1 });
+    const afterForward = live.getState();
+    const off = await command({ type: "obsForward", value: false });
+    const local = await command({ type: "page", delta: 1 });
+    const afterLocal = live.getState();
     const obsTarget = await command({ type: "rClickerTarget", value: "obs" });
     const rNextObs = await remote("next");
     const afterRNextObs = live.getState();
@@ -166,6 +172,8 @@ test("live page commands are forwarded to OBS while the transport toggle is acti
         pageIndex: afterForward.pageIndex,
         obsForward: afterForward.obsForward,
       },
+      rNextForced: { status: rNextForced.status, pageIndex: afterRNextForced.pageIndex },
+      rPrevForced: { status: rPrevForced.status, pageIndex: afterRPrevForced.pageIndex },
       off: off.body.state.obsForward,
       localStatus: local.status,
       afterLocal: {
@@ -204,6 +212,10 @@ test("live page commands are forwarded to OBS while the transport toggle is acti
   assert.equal(data.forwardedStatus, 200);
   assert.equal(data.afterForward.obsForward, true);
   assert.equal(data.afterForward.pageIndex, data.before.pageIndex);
+  assert.equal(data.rNextForced.status, 200);
+  assert.equal(data.rNextForced.pageIndex, data.before.pageIndex);
+  assert.equal(data.rPrevForced.status, 200);
+  assert.equal(data.rPrevForced.pageIndex, data.before.pageIndex);
   assert.equal(data.off, false);
   assert.equal(data.localStatus, 200);
   assert.equal(data.afterLocal.obsForward, false);
@@ -220,16 +232,17 @@ test("live page commands are forwarded to OBS while the transport toggle is acti
   assert.equal(data.rNextSm.status, 200);
   assert.equal(data.rNextSm.pageIndex, 1);
 
-  assert.equal(data.requests.length, 3);
+  assert.equal(data.requests.length, 5);
   for (const request of data.requests) {
     assert.equal(request.requestType, "CallVendorRequest");
     assert.equal(request.requestData.vendorName, "obs-browser-hid");
     assert.equal(request.requestData.requestType, "SendKey");
     assert.equal(request.requestData.requestData.sourceName, "current");
   }
-  assert.equal(data.requests[0].requestData.requestData.key, "Right");
-  assert.equal(data.requests[1].requestData.requestData.key, "Right");
-  assert.equal(data.requests[2].requestData.requestData.key, "Left");
+  assert.deepEqual(
+    data.requests.map((request) => request.requestData.requestData.key),
+    ["Right", "Left", "Right", "Right", "Left"],
+  );
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
