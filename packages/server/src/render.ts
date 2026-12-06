@@ -545,9 +545,9 @@ function visibleTextLength(value: string): number {
     .length;
 }
 
-function wrapWords(text: string, maxChars: number): string[] {
+function wordUnits(text: string): string[] {
   const words = protectBibleVerseMarkers(text).trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return [""];
+  if (!words.length) return [];
 
   // Keep SongSelect-style "sat - is - fied" sequences together so a line wrap
   // never separates the " - " marker from the following syllable.
@@ -556,10 +556,7 @@ function wrapWords(text: string, maxChars: number): string[] {
     const word = words[index];
     // A Bible verse number is markup, so keep it with the first word of its
     // verse instead of wrapping it onto a line of its own.
-    if (
-      /^\uE100\d{1,3}\uE101$/.test(word) &&
-      index + 1 < words.length
-    ) {
+    if (/^\uE100\d{1,3}\uE101$/.test(word) && index + 1 < words.length) {
       units.push(`${word} ${words[index + 1]}`);
       index += 2;
       continue;
@@ -577,10 +574,19 @@ function wrapWords(text: string, maxChars: number): string[] {
       index += 1;
     }
   }
+  return units;
+}
 
+function wrapIntoLine(
+  text: string,
+  startLine = "",
+  startWidth = 0,
+  maxChars = 80,
+): { lines: string[]; line: string; width: number } {
+  const units = wordUnits(text);
   const lines: string[] = [];
-  let current = "";
-  let currentWidth = 0;
+  let current = startLine;
+  let currentWidth = startWidth;
   for (const unit of units) {
     const unitWidth = visibleTextLength(unit);
     if (!current) {
@@ -595,8 +601,125 @@ function wrapWords(text: string, maxChars: number): string[] {
       currentWidth = unitWidth;
     }
   }
-  if (current) lines.push(current);
-  return lines.map(restoreBibleVerseMarkers);
+  return {
+    lines: lines.map(restoreBibleVerseMarkers),
+    line: restoreBibleVerseMarkers(current),
+    width: currentWidth,
+  };
+}
+
+function wrapWords(text: string, maxChars: number): string[] {
+  const wrapped = wrapIntoLine(text, "", 0, maxChars);
+  if (wrapped.line) return [...wrapped.lines, wrapped.line];
+  return wrapped.lines.length ? wrapped.lines : [""];
+}
+
+function splitSentences(text: string): string[] {
+  const matches = text.match(/[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)/g);
+  const sentences = (matches ?? [text])
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  return sentences.length ? sentences : [text];
+}
+
+/**
+ * Pack Bible text a sentence at a time. The page is flushed before a sentence
+ * only when the whole sentence would not fit, so a page boundary normally lands
+ * between sentences rather than through the middle of one.
+ */
+function paginateSentenceBlock(
+  block: Block,
+  metrics: PaginationMetrics,
+  maxWords: number,
+): Block[] {
+  const pages: Block[] = [];
+  let pageLines: string[] = [];
+  let pageWords = 0;
+  let section = block.section;
+  let currentLine = "";
+  let currentWidth = 0;
+
+  const pushLine = () => {
+    if (!currentLine) return;
+    pageLines.push(currentLine);
+    currentLine = "";
+    currentWidth = 0;
+  };
+
+  const flush = () => {
+    pushLine();
+    if (!pageLines.length) return;
+    pages.push({
+      section,
+      lines: pageLines.map((text) => ({ text })),
+      hardBreakAfter: false,
+    });
+    section = null;
+    pageLines = [];
+    pageWords = 0;
+  };
+
+  const addSegment = (segment: string) => {
+    const words = countWords(segment);
+    if (pageWords > 0 && pageWords + words > maxWords) flush();
+    if (pageLines.length >= metrics.maxLines) flush();
+    pageLines.push(segment);
+    pageWords += words;
+    if (pageWords >= maxWords) flush();
+  };
+
+  for (const sourceLine of block.lines) {
+    if (!sourceLine.text.trim()) {
+      pushLine();
+      continue;
+    }
+    for (const sentence of splitSentences(sourceLine.text)) {
+      const words = countWords(sentence);
+      const simulated = wrapIntoLine(
+        sentence,
+        currentLine,
+        currentWidth,
+        metrics.charsPerLine,
+      );
+      const resultingLines =
+        pageLines.length + simulated.lines.length + (simulated.line ? 1 : 0);
+      if (
+        (pageLines.length > 0 || currentLine) &&
+        (resultingLines > metrics.maxLines || pageWords + words > maxWords)
+      ) {
+        flush();
+      }
+
+      let wrapped = wrapIntoLine(
+        sentence,
+        currentLine,
+        currentWidth,
+        metrics.charsPerLine,
+      );
+      let resultingAfterFlush =
+        pageLines.length + wrapped.lines.length + (wrapped.line ? 1 : 0);
+      if (
+        resultingAfterFlush > metrics.maxLines ||
+        pageWords + words > maxWords
+      ) {
+        // The sentence cannot fit on an empty page. Fall back to splitting its
+        // wrapped lines so a very long sentence cannot overflow the output.
+        for (const line of wrapWords(sentence, metrics.charsPerLine)) {
+          addSegment(line);
+        }
+        continue;
+      }
+
+      pageLines.push(...wrapped.lines);
+      currentLine = wrapped.line;
+      currentWidth = wrapped.width;
+      pageWords += words;
+      if (pageWords >= maxWords) flush();
+    }
+    pushLine();
+  }
+  flush();
+  return pages;
 }
 
 function paginateBlock(block: Block, options: RenderOptions): Block[] {
@@ -649,6 +772,10 @@ function paginateBlock(block: Block, options: RenderOptions): Block[] {
       }
     }
     workingBlock = { ...block, lines: contentLines };
+  }
+
+  if (smart && shouldSmartWrap && options.smartWrapModule === "bible") {
+    return paginateSentenceBlock(workingBlock, metrics, maxWords);
   }
 
   const pages: Block[] = [];

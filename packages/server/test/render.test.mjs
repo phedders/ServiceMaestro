@@ -65,6 +65,33 @@ test("renders Bible verse markers for fullscreen text", () => {
   assert.match(pages[0]?.html ?? "", /sm-bible-verse/);
 });
 
+test("Bible smart page splits prefer sentence boundaries", () => {
+  const content = [
+    "First sentence here.",
+    "Second sentence follows.",
+    "Third sentence next.",
+    "Fourth sentence last.",
+  ].join(" ");
+  const pages = buildPages(
+    {
+      kind: "text",
+      title: "Sentence pages",
+      content,
+      format: "text",
+      textAlign: "left",
+      contentSource: "bible",
+      transpose: 0,
+      maxLines: 2,
+    },
+    0,
+    { maxLines: 2, maxWords: 100, smartPageSplits: true, smartWrapMinWords: 15 },
+  );
+  assert.ok(pages.length > 1);
+  for (const page of pages) {
+    assert.match((page.source ?? "").trim(), /[.!?…]$/);
+  }
+});
+
 test("splits sections into pages by max lines", () => {
   const pages = buildPages({
     kind: "song",
