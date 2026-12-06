@@ -56,7 +56,7 @@ export default function BiblePage({
   );
   const [separateReference, setSeparateReference] = useSessionState(
     "bible:separate-reference",
-    false,
+    true,
   );
   const [layout, setLayout] = useSessionState<BibleLayout>("bible:layout", "verses");
   const [setlists, setSetlists] = useState<SetlistSummary[]>([]);

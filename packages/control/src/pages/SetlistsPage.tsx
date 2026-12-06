@@ -1680,7 +1680,7 @@ export default function SetlistsPage({
   const [bibleFrom, setBibleFrom] = useState(1);
   const [bibleTo, setBibleTo] = useState(1);
   const [bibleIncludeReference, setBibleIncludeReference] = useState(true);
-  const [bibleSeparateReference, setBibleSeparateReference] = useState(false);
+  const [bibleSeparateReference, setBibleSeparateReference] = useState(true);
   const [bibleLayout, setBibleLayout] = useState<BibleLayout>("verses");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [songSearch, setSongSearch] = useState("");
