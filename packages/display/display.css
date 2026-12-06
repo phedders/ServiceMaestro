@@ -160,6 +160,16 @@ body.sm-not-live #sm-background-layer {
 
 /* While not live, keep the page readable but remove emphasis so it cannot be
    mistaken for the current live output. */
+body.sm-not-live {
+  --sm-output-font-weight: 400;
+  --sm-output-meta-font-weight: 400;
+  --sm-output-footer-font-weight: 400;
+}
+
+body.sm-not-live .sm-template,
+body.sm-not-live .sm-template *,
+body.sm-not-live .sm-lowerthird-panel,
+body.sm-not-live .sm-lowerthird-panel *,
 body.sm-not-live .sm-content,
 body.sm-not-live .sm-content *,
 body.sm-not-live .sm-meta,
@@ -180,6 +190,16 @@ body.sm-not-live .tarp-object-markdown * {
 body.sm-not-live .section-label {
   text-transform: none !important;
   letter-spacing: normal !important;
+}
+
+body.sm-not-live mark {
+  background: transparent !important;
+  color: inherit !important;
+}
+
+body.sm-not-live code {
+  background: transparent !important;
+  padding: 0 !important;
 }
 
 body.blank #content,
