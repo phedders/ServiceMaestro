@@ -432,7 +432,10 @@ export default function HelpPage({ onOpenSettings }: { onOpenSettings: () => voi
             <ul className="help-list">
               <li>
                 Font, text colour, text size and smart page splitting apply to the lower-third,
-                centered two-thirds and full-screen outputs.
+                centered two-thirds and full-screen outputs. Each output honours the Live
+                transport Show/Blank state by default; turn off **Honour Show/Blank** in the
+                output editor for a confidence monitor that should stay visible while the main
+                output is blanked.
               </li>
               <li>
                 Server smart wrap can be enabled for Songs, Text and Bible independently. Bible

@@ -403,6 +403,11 @@ export default function OutputsPage({
             { label: "Text", before: baselineOutput.text, after: draft.text },
             { label: "Pages", before: baselineOutput.content.pages, after: draft.content.pages },
             {
+              label: "Honour Show/Blank",
+              before: baselineOutput.honourBlanking,
+              after: draft.honourBlanking,
+            },
+            {
               label: "Show previews",
               before: baselineOutput.stagePreviews,
               after: draft.stagePreviews,
@@ -748,6 +753,19 @@ export default function OutputsPage({
                   />
                   Show previews
                 </label>
+                <label
+                  className="checkbox output-checkbox"
+                  title="Honour the Live transport Show/Blank state on this output"
+                >
+                  <input
+                    type="checkbox"
+                    checked={draft.honourBlanking}
+                    onChange={(event) =>
+                      setField("honourBlanking", event.target.checked)
+                    }
+                  />
+                  Honour Show/Blank
+                </label>
               </div>
             </div>
             <div className="output-form-subsection">
@@ -811,6 +829,11 @@ export default function OutputsPage({
                 </>
               )}
             </div>
+            <p className="hint">
+              Turn off <strong>Honour Show/Blank</strong> for a confidence or stage monitor that
+              should keep showing the current page when the main output is blanked. The output
+              still goes blank when there is no live page.
+            </p>
           </section>
 
           <section className="output-form-section">

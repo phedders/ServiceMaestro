@@ -979,6 +979,7 @@ export interface DisplayOutput {
   background: string;
   backgroundAlpha: number;
   themeId: string | null;
+  honourBlanking: boolean;
   layout: {
     align: "left" | "center";
     verticalAlign: "start" | "center" | "end";
@@ -1046,6 +1047,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     background: "#000000",
     backgroundAlpha: 0,
     themeId: null,
+    honourBlanking: true,
     layout: {
       align: "center",
       verticalAlign: "end",
@@ -1104,6 +1106,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     background: "#000000",
     backgroundAlpha: 1,
     themeId: null,
+    honourBlanking: true,
     layout: {
       align: "center",
       verticalAlign: "center",
@@ -1162,6 +1165,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     background: "#000000",
     backgroundAlpha: 1,
     themeId: null,
+    honourBlanking: true,
     layout: {
       align: "center",
       verticalAlign: "center",
@@ -1220,6 +1224,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     background: "#000000",
     backgroundAlpha: 1,
     themeId: null,
+    honourBlanking: true,
     layout: {
       align: "left",
       verticalAlign: "start",
@@ -1278,6 +1283,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     background: "#000000",
     backgroundAlpha: 1,
     themeId: null,
+    honourBlanking: true,
     layout: {
       align: "center",
       verticalAlign: "start",
@@ -3835,6 +3841,7 @@ export const displayOutputSchema = z.object({
   background: displayOutputHexColor.default("#000000"),
   backgroundAlpha: z.number().min(0).max(1).default(1),
   themeId: z.string().trim().max(100).nullable().default(null),
+  honourBlanking: z.boolean().default(true),
   layout: displayOutputLayoutSchema.default({}),
   panel: displayOutputPanelSchema.default({}),
   text: displayOutputTextSchema.default({}),

@@ -1237,7 +1237,12 @@ body.sm-output-configured.mode-image .sm-footer {
   }
 
   function alternateSongFile(state, output) {
-    if (!output?.files?.enabled || state.blank) return null;
+    if (
+      !output?.files?.enabled ||
+      (output.honourBlanking !== false && state.blank)
+    ) {
+      return null;
+    }
     const queued =
       state.stagePreview &&
       output.stagePreviews &&
@@ -1328,7 +1333,8 @@ body.sm-output-configured.mode-image .sm-footer {
     }
     const page = state.pages && state.pages[state.pageIndex];
     const idle = !page || state.mode === "idle";
-    const blank = Boolean(state.blank) || idle;
+    const blank =
+      (configuredOutput?.honourBlanking !== false && Boolean(state.blank)) || idle;
     document.body.classList.toggle("blank", blank);
     document.body.classList.toggle("idle", idle);
     document.body.classList.toggle(
