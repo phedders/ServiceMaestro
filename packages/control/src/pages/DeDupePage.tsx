@@ -567,7 +567,16 @@ export default function DeDupePage({
                     <h3>
                       {group.songs.length} possible duplicate{group.songs.length === 1 ? "" : "s"}
                     </h3>
-                    <p className="dedupe-reasons">{group.reasons.join(" · ")}</p>
+                    <div className="dedupe-similarity-summary">
+                      <span className="dedupe-similarity-label">Seen as similar because</span>
+                      <div className="dedupe-similarity-chips">
+                        {group.reasons.map((reason) => (
+                          <span className="dedupe-similarity-chip" key={reason}>
+                            {reason}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </header>
                 <div className="dedupe-songs">
@@ -587,6 +596,11 @@ export default function DeDupePage({
                         key={song.id}
                       >
                         <div className="dedupe-song-main">
+                          {song.matchedReasons?.length ? (
+                            <p className="dedupe-song-match">
+                              <strong>Matched:</strong> {song.matchedReasons.join(" · ")}
+                            </p>
+                          ) : null}
                           <div className="dedupe-song-title">
                             <strong>{song.title}</strong>
                             {preferred && <span className="badge preferred">Preferred</span>}

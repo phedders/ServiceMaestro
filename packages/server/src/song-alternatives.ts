@@ -141,7 +141,7 @@ export function findAlternativeGroups(): SongDuplicateGroup[] {
           (b.priority ?? 0) - (a.priority ?? 0) ||
           a.title.localeCompare(b.title),
       );
-      const candidates = sorted.map(duplicateCandidate);
+      const candidates = sorted.map((song) => duplicateCandidate(song));
       return {
         id: `alternative-${candidates[0].id}`,
         reasons: ["Known alternative versions"],

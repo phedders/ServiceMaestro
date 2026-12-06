@@ -8473,6 +8473,43 @@ body.resizing-live-queue {
   font-size: 0.72rem;
 }
 
+.dedupe-similarity-summary {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.dedupe-similarity-label {
+  color: var(--muted);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dedupe-similarity-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dedupe-similarity-chip {
+  padding: 2px 7px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.1);
+  color: #fcd34d;
+  font-size: 0.68rem;
+  line-height: 1.4;
+}
+
+.dedupe-song-match {
+  margin: 0 0 5px;
+  color: #fcd34d;
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
 .dedupe-songs {
   display: grid;
   gap: 8px;

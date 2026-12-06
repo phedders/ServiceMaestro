@@ -413,6 +413,8 @@ export interface SongDuplicateCandidate {
   priority: number;
   createdAt: string;
   updatedAt: string;
+  /** Why this version matched the reference version in its group. */
+  matchedReasons?: string[];
 }
 
 export interface SongDuplicateGroup {

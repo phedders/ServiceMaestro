@@ -232,7 +232,10 @@ export function matchAlternative(match: SongMatch): SongAlternative {
   };
 }
 
-export function duplicateCandidate(song: MatchingSongRow): SongDuplicateCandidate {
+export function duplicateCandidate(
+  song: MatchingSongRow,
+  matchedReasons: string[] = [],
+): SongDuplicateCandidate {
   return {
     id: song.id,
     title: song.title,
@@ -246,6 +249,7 @@ export function duplicateCandidate(song: MatchingSongRow): SongDuplicateCandidat
     priority: song.priority ?? 0,
     createdAt: song.created_at,
     updatedAt: song.updated_at,
+    ...(matchedReasons.length ? { matchedReasons } : {}),
   };
 }
 
@@ -370,14 +374,23 @@ export function findDuplicateGroups(
     return current;
   }
 
+  const songById = new Map(songs.map((song) => [song.id, song]));
+
   function union(a: string, b: string, reason: string): void {
     const rootA = root(a);
     const rootB = root(b);
     if (rootA !== rootB) parent.set(rootB, rootA);
+    const label = reason.includes("contained in")
+      ? "One title contains the other"
+      : reason;
+    const [left, right] = [
+      songById.get(a)?.title ?? a,
+      songById.get(b)?.title ?? b,
+    ].sort((first, second) => first.localeCompare(second));
     edges.push({
       a,
       b,
-      reason: reason.includes("contained in") ? "One title contains the other" : reason,
+      reason: `${label}: “${left}” ↔ “${right}”`,
     });
   }
 
@@ -400,7 +413,12 @@ export function findDuplicateGroups(
           !markedDifferent(ids[i], ids[j]) &&
           !markedAlternative(ids[i], ids[j])
         ) {
-          union(ids[i], ids[j], "Same CCLI number");
+          const ccli = songById.get(ids[i])?.ccli?.trim();
+          union(
+            ids[i],
+            ids[j],
+            ccli ? `Same CCLI number ${ccli}` : "Same CCLI number",
+          );
         }
       }
     }
@@ -453,7 +471,31 @@ export function findDuplicateGroups(
           (b.priority ?? 0) - (a.priority ?? 0) ||
           a.title.localeCompare(b.title),
       );
-      const candidates: SongDuplicateCandidate[] = sorted.map(duplicateCandidate);
+      const reference = sorted[0];
+      const referenceCcli = reference.ccli?.trim().toLowerCase() ?? "";
+      const referenceLyrics = lyricsKey(reference.lyrics);
+      const candidates: SongDuplicateCandidate[] = sorted.map((song, index) => {
+        if (index === 0) return duplicateCandidate(song);
+        const matchedReasons = new Set<string>();
+        const titleMatch = findSongMatches(
+          reference.title,
+          [song],
+          1,
+          titleFilter,
+        )[0];
+        for (const reason of titleMatch?.reasons ?? []) matchedReasons.add(reason);
+        const ccli = song.ccli?.trim().toLowerCase() ?? "";
+        if (referenceCcli && ccli && referenceCcli === ccli) {
+          matchedReasons.add(`Same CCLI number ${song.ccli?.trim()}`);
+        }
+        if (
+          referenceLyrics.length > 0 &&
+          referenceLyrics === lyricsKey(song.lyrics)
+        ) {
+          matchedReasons.add("Identical lyrics");
+        }
+        return duplicateCandidate(song, [...matchedReasons]);
+      });
       return {
         id: `duplicate-${candidates[0].id}`,
         reasons: [...(reasonMap.get(key) ?? new Set(["Possible duplicate"]))],

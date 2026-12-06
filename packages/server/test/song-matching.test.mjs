@@ -120,6 +120,14 @@ test("groups duplicate songs by similar titles, CCLI and identical lyrics", () =
   ];
   const groups = findDuplicateGroups(songs);
   const ids = groups.map((group) => group.songs.map((item) => item.id));
+  const titleGroup = groups.find(
+    (group) => group.songs.some((song) => song.id === "plain") && group.songs.some((song) => song.id === "extended"),
+  );
+  assert.ok(titleGroup);
+  assert.match(titleGroup.reasons.join(" "), /Amazing Grace/);
+  const extended = titleGroup.songs.find((song) => song.id === "extended");
+  assert.ok(extended?.matchedReasons?.includes("Identical lyrics"));
+  assert.ok(extended?.matchedReasons?.some((reason) => reason.includes("contained")));
   assert.ok(ids.some((group) => group.includes("plain") && group.includes("extended")));
   assert.ok(ids.some((group) => group.includes("ccli-a") && group.includes("ccli-b")));
   assert.ok(ids.some((group) => group.includes("lyrics-a") && group.includes("lyrics-b")));
