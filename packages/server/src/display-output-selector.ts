@@ -21,10 +21,12 @@ export function outputSelectorDocument(
   outputs: DisplayOutputEntry[],
   token?: string | null,
   navBackground?: string | null,
+  logoUrl?: string | null,
 ): string {
   const background = /^#[0-9a-f]{6}$/i.test(navBackground?.trim() ?? "")
     ? navBackground!.trim()
     : "#05080d";
+  const logo = logoUrl?.trim() || "/display/icon.svg";
   const enabled = outputs
     .filter(
       (output) => output.enabled && output.showIn.outputsMenu && displayName(output),
@@ -80,6 +82,18 @@ export function outputSelectorDocument(
         background: rgba(13, 20, 30, 0.92);
         box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
       }
+      .chooser-header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .chooser-logo {
+        flex: 0 0 auto;
+        width: 52px;
+        height: 52px;
+        object-fit: contain;
+        border-radius: 12px;
+      }
       h1 { margin: 0; font-size: clamp(1.3rem, 3vw, 1.8rem); }
       p { margin: 0; color: #93a4ba; line-height: 1.5; }
       .output-buttons {
@@ -113,10 +127,13 @@ export function outputSelectorDocument(
   </head>
   <body>
     <main>
-      <div>
-        <h1>Choose a display type</h1>
-        <p>Select what you want this screen to show.</p>
-      </div>
+      <header class="chooser-header">
+        <img class="chooser-logo" src="${escapeHtml(logo)}" alt="" />
+        <div>
+          <h1>Choose a display type</h1>
+          <p>Select what you want this screen to show.</p>
+        </div>
+      </header>
       ${
         enabled.length
           ? `<div class="output-buttons">${buttons}</div>`

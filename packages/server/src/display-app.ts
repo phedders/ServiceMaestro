@@ -208,6 +208,7 @@ export async function registerDisplayRoutes(
 
   app.get("/display/outputs", async (request, reply) => {
     const token = (request.query as { token?: string }).token ?? null;
+    const branding = getBranding();
     return reply
       .type("text/html; charset=utf-8")
       .header("cache-control", "no-store")
@@ -215,13 +216,15 @@ export async function registerDisplayRoutes(
         outputSelectorDocument(
           listDisplayOutputs(),
           token,
-          getBranding().navBackground,
+          branding.navBackground,
+          branding.logoUrl,
         ),
       );
   });
 
   app.get("/display/outputs/", async (request, reply) => {
     const token = (request.query as { token?: string }).token ?? null;
+    const branding = getBranding();
     return reply
       .type("text/html; charset=utf-8")
       .header("cache-control", "no-store")
@@ -229,7 +232,8 @@ export async function registerDisplayRoutes(
         outputSelectorDocument(
           listDisplayOutputs(),
           token,
-          getBranding().navBackground,
+          branding.navBackground,
+          branding.logoUrl,
         ),
       );
   });

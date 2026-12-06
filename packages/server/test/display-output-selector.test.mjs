@@ -50,7 +50,15 @@ test("shows an empty state when no outputs are enabled", () => {
   assert.doesNotMatch(html, /class="output-button"/);
 });
 
-test("uses the branding navigation background", () => {
-  const html = outputSelectorDocument(entries(), null, "#123456");
+test("uses the branding navigation background and logo", () => {
+  const html = outputSelectorDocument(
+    entries(),
+    null,
+    "#123456",
+    "/branding/logo?v=1",
+  );
   assert.match(html, /background: #123456/);
+  assert.match(html, /<img class="chooser-logo" src="\/branding\/logo\?v=1"/);
+  const fallback = outputSelectorDocument(entries());
+  assert.match(fallback, /<img class="chooser-logo" src="\/display\/icon.svg"/);
 });
