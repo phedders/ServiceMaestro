@@ -345,6 +345,7 @@ ensureColumn("users", "permissions_json", "TEXT");
 ensureColumn("users", "read_permissions_json", "TEXT");
 ensureColumn("users", "mixer_maestro_json", "TEXT");
 ensureColumn("users", "song_approval", "INTEGER NOT NULL DEFAULT 0");
+ensureColumn("users", "must_change_password", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("songs", "versions_json", "TEXT");
 ensureColumn("songs", "head_version_id", "TEXT");
 ensureColumn("setlist_items", "song_version_id", "TEXT");

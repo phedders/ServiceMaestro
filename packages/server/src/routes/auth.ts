@@ -102,10 +102,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ error: "Current password is incorrect" });
     }
     clearRateLimit(passwordKey);
-    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
-      hashPassword(parsed.data.newPassword),
-      user.id,
-    );
+    db.prepare(
+      "UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?",
+    ).run(hashPassword(parsed.data.newPassword), user.id);
     const currentToken = parseCookies(request.headers.cookie)[COOKIE_NAME];
     deleteUserSessions(user.id, currentToken);
     return { ok: true };

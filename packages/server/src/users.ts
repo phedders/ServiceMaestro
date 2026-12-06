@@ -23,6 +23,7 @@ export interface UserRow {
   read_permissions_json: string | null;
   mixer_maestro_json: string | null;
   song_approval: number | null;
+  must_change_password: number | null;
   created_at: string;
 }
 
@@ -124,6 +125,7 @@ export function mapUser(row: UserRow): PublicUser {
     permissions,
     readPermissions,
     songApproval: Boolean(row.song_approval),
+    mustChangePassword: Boolean(row.must_change_password),
     mixerMaestro:
       mixerMaestroOverride ?? mixerMaestroGrantsForUser({ role, permissions }),
   };
@@ -133,7 +135,7 @@ export function getUserById(id: string): UserRow | null {
   return (
     (db
       .prepare(
-        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, mixer_maestro_json, song_approval, created_at FROM users WHERE id = ?",
+        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, mixer_maestro_json, song_approval, must_change_password, created_at FROM users WHERE id = ?",
       )
       .get(id) as UserRow | undefined) ?? null
   );
@@ -143,7 +145,7 @@ export function getUserByUsername(username: string): UserRow | null {
   return (
     (db
       .prepare(
-        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, mixer_maestro_json, song_approval, created_at FROM users WHERE username = ?",
+        "SELECT id, username, password_hash, role, permissions_json, read_permissions_json, mixer_maestro_json, song_approval, must_change_password, created_at FROM users WHERE username = ?",
       )
       .get(username) as UserRow | undefined) ?? null
   );
@@ -153,7 +155,7 @@ export function listUserManagementEntries(): UserManagementEntry[] {
   const rows = db
     .prepare(
       `SELECT u.id, u.username, u.role, u.permissions_json, u.read_permissions_json,
-              u.mixer_maestro_json, u.song_approval, u.created_at,
+              u.mixer_maestro_json, u.song_approval, u.must_change_password, u.created_at,
               (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id) AS passkey_count
        FROM users u ORDER BY u.username COLLATE NOCASE`,
     )
@@ -167,6 +169,7 @@ export function listUserManagementEntries(): UserManagementEntry[] {
       permissions: user.permissions,
       readPermissions: user.readPermissions,
       songApproval: user.songApproval,
+      mustChangePassword: user.mustChangePassword,
       mixerMaestro: user.mixerMaestro,
       mixerMaestroOverride:
         user.role === "admin" ? null : parseStoredMixerMaestro(row.mixer_maestro_json),

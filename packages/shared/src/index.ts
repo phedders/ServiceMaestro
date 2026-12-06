@@ -126,6 +126,7 @@ export interface PublicUser {
   permissions: ModulePermissions;
   readPermissions: ModulePermissions;
   songApproval: boolean;
+  mustChangePassword: boolean;
   mixerMaestro: MixerMaestroGrants;
 }
 
@@ -136,6 +137,7 @@ export interface UserManagementEntry {
   permissions: ModulePermissions;
   readPermissions: ModulePermissions;
   songApproval: boolean;
+  mustChangePassword: boolean;
   mixerMaestro: MixerMaestroGrants;
   mixerMaestroOverride: MixerMaestroGrants | null;
   passkeyCount: number;
@@ -3427,6 +3429,7 @@ export const userCreateSchema = z.object({
   permissions: z.record(z.boolean()).optional(),
   readPermissions: z.record(z.boolean()).optional(),
   songApproval: z.boolean().optional(),
+  mustChangePassword: z.boolean().optional(),
   mixerMaestro: mixerMaestroGrantsSchema.nullable().optional(),
 });
 
@@ -3436,6 +3439,7 @@ export const userUpdateSchema = z.object({
   permissions: z.record(z.boolean()).optional(),
   readPermissions: z.record(z.boolean()).optional(),
   songApproval: z.boolean().optional(),
+  mustChangePassword: z.boolean().optional(),
   mixerMaestro: mixerMaestroGrantsSchema.nullable().optional(),
 });
 

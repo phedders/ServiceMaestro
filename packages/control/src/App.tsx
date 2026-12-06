@@ -33,6 +33,7 @@ import { PageAccessProvider } from "./page-access";
 import { MqttControls } from "./components/MqttControls";
 import { PageLayoutController } from "./components/PageLayoutController";
 import { AccountPanel } from "./components/AccountPanel";
+import { ForcedPasswordChange } from "./components/ForcedPasswordChange";
 import Login from "./components/Login";
 import LivePage from "./pages/LivePage";
 import AutomatePage from "./pages/AutomatePage";
@@ -1535,6 +1536,17 @@ export default function App() {
           setUser(nextUser);
           setPage("live");
         }}
+      />
+    );
+  }
+
+  if (user.mustChangePassword) {
+    return (
+      <ForcedPasswordChange
+        user={user}
+        onChanged={setUser}
+        onLogout={logout}
+        notify={notify}
       />
     );
   }

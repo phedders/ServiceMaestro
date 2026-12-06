@@ -49,7 +49,7 @@ from the display and cog icons at the far right of the menu bar.
 - **Settings → Song approval** controls adding or replacing songs in set lists:
   **Not required** allows them, **Warning** asks the operator to confirm, and **Required** blocks
   unapproved songs until an approver ticks them.
-- Administrators manage local users from a searchable user selector: choose a user to edit only that user's role, module permissions, Mixer Maestro grants and password. **New user** opens a blank template with username, initial password and role fields. Administrators can also rename and delete users.
+- Administrators manage local users from a searchable user selector: choose a user to edit only that user's role, module permissions, Mixer Maestro grants and password. **New user** opens a blank template with username, role and a visible four-word seed password that can be generated again or copied for the user. **Require password change on first use** forces the user to choose a new password before using the rest of the application. Administrators can also rename and delete users.
 - **My account** is always available from the sidebar footer or **Menu → My account**, even when
   Settings read access is hidden, so users can still change their password and manage passkeys.
 - A user should refresh or reconnect their control window after a permission change.

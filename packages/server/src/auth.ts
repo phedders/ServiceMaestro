@@ -68,6 +68,17 @@ export async function requireAuth(request: FastifyRequest, reply: FastifyReply):
     await reply.code(401).send({ error: "Unauthorized" });
     return;
   }
+  const allowedDuringPasswordChange =
+    request.url.startsWith("/api/auth/password") ||
+    request.url.startsWith("/api/auth/me") ||
+    request.url.startsWith("/api/auth/logout");
+  if (user.mustChangePassword && !allowedDuringPasswordChange) {
+    await reply.code(403).send({
+      error: "Password change required",
+      code: "password-change-required",
+    });
+    return;
+  }
   request.user = user;
 }
 

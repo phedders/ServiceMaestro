@@ -18,6 +18,7 @@ import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
 import { SaveButton } from "./SaveButton";
 import { changeList } from "../form-changes";
+import { generateWordSeed } from "../word-seed";
 
 interface UserDraft {
   username: string;
@@ -25,6 +26,7 @@ interface UserDraft {
   permissions: ModulePermissions;
   readPermissions: ModulePermissions;
   songApproval: boolean;
+  mustChangePassword: boolean;
   mixerMaestroOverride: MixerMaestroGrants | null;
 }
 
@@ -80,6 +82,7 @@ function draftFromUser(user: UserManagementEntry): UserDraft {
     permissions: { ...user.permissions },
     readPermissions: { ...user.readPermissions },
     songApproval: user.songApproval,
+    mustChangePassword: user.mustChangePassword,
     mixerMaestroOverride: user.mixerMaestroOverride
       ? { ...user.mixerMaestroOverride }
       : null,
@@ -93,6 +96,7 @@ function blankUserDraft(role: Role = "viewer"): UserDraft {
     permissions: defaultPermissionsForRole(role),
     readPermissions: defaultReadPermissionsForRole(role),
     songApproval: false,
+    mustChangePassword: true,
     mixerMaestroOverride: null,
   };
 }
@@ -218,7 +222,7 @@ export function UsersPanel({
     setCreating(true);
     setSelectedId(null);
     setNewUser(blankUserDraft());
-    setNewPassword("");
+    setNewPassword(generateWordSeed());
     setUserSearch("");
   }
 
@@ -245,6 +249,7 @@ export function UsersPanel({
         permissions: newUser.permissions,
         readPermissions: newUser.readPermissions,
         songApproval: newUser.songApproval,
+        mustChangePassword: newUser.mustChangePassword,
         mixerMaestro: newUser.mixerMaestroOverride,
       });
       setCreating(false);
@@ -269,6 +274,7 @@ export function UsersPanel({
         permissions: currentDraft.permissions,
         readPermissions: currentDraft.readPermissions,
         songApproval: currentDraft.songApproval,
+        mustChangePassword: currentDraft.mustChangePassword,
         mixerMaestro: currentDraft.mixerMaestroOverride,
       });
       await loadUsers(selectedUser.id);
@@ -353,6 +359,11 @@ export function UsersPanel({
                   after: currentDraft.songApproval,
                 },
               ]),
+          {
+            label: "Require password change",
+            before: baselineDraft!.mustChangePassword,
+            after: currentDraft.mustChangePassword,
+          },
         ])
       : [];
 
@@ -554,26 +565,60 @@ export function UsersPanel({
                 </>
               )}
 
-              <div className="user-password-row">
-                <label>
-                  {creating ? "Initial password" : "Reset password"}
-                  <input
-                    type="password"
-                    value={creating ? newPassword : passwords[selectedUser?.id ?? ""] ?? ""}
-                    onChange={(event) =>
-                      creating
-                        ? setNewPassword(event.target.value)
-                        : selectedUser &&
-                          setPasswords((current) => ({
-                            ...current,
-                            [selectedUser.id]: event.target.value,
-                          }))
-                    }
-                    autoComplete="new-password"
-                    placeholder="At least 8 characters"
-                  />
-                </label>
-                {!creating && (
+              {creating ? (
+                <div className="user-password-row user-seed-row">
+                  <label>
+                    Initial seed password
+                    <input
+                      type="text"
+                      value={newPassword}
+                      onChange={(event) => setNewPassword(event.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="user-seed-input"
+                    />
+                  </label>
+                  <div className="button-row">
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      onClick={() => setNewPassword(generateWordSeed())}
+                      title="Generate a new four-word seed"
+                    >
+                      Regenerate
+                    </button>
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(newPassword);
+                        notify("Seed password copied");
+                      }}
+                      disabled={!newPassword}
+                      title="Copy the seed password"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="user-password-row">
+                  <label>
+                    Reset password
+                    <input
+                      type="password"
+                      value={passwords[selectedUser?.id ?? ""] ?? ""}
+                      onChange={(event) =>
+                        selectedUser &&
+                        setPasswords((current) => ({
+                          ...current,
+                          [selectedUser.id]: event.target.value,
+                        }))
+                      }
+                      autoComplete="new-password"
+                      placeholder="At least 8 characters"
+                    />
+                  </label>
                   <button
                     type="button"
                     className="button ghost small"
@@ -583,8 +628,26 @@ export function UsersPanel({
                   >
                     Set password
                   </button>
-                )}
-              </div>
+                </div>
+              )}
+              {creating && (
+                <p className="hint">
+                  Give this seed to the user. It is visible on screen until the user is created.
+                </p>
+              )}
+              <label
+                className="checkbox permission-check"
+                title="The user must choose a new password before they can use the rest of Service Maestro"
+              >
+                <input
+                  type="checkbox"
+                  checked={currentDraft.mustChangePassword}
+                  onChange={(event) =>
+                    patchDraft({ mustChangePassword: event.target.checked })
+                  }
+                />
+                Require password change on first use
+              </label>
             </>
           )}
         </div>

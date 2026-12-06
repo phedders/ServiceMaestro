@@ -258,6 +258,7 @@ export const api = {
     permissions: ModulePermissions;
     readPermissions: ModulePermissions;
     songApproval?: boolean;
+    mustChangePassword?: boolean;
     mixerMaestro?: MixerMaestroGrants | null;
   }) =>
     request<{ user: UserManagementEntry }>("/api/users", {
@@ -272,6 +273,7 @@ export const api = {
       permissions?: ModulePermissions;
       readPermissions?: ModulePermissions;
       songApproval?: boolean;
+      mustChangePassword?: boolean;
       mixerMaestro?: MixerMaestroGrants | null;
     },
   ) =>

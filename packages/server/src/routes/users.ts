@@ -52,6 +52,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       const id = randomUUID();
       const role = data.role as Role;
       const songApproval = data.songApproval === true;
+      const mustChangePassword = data.mustChangePassword === true;
       const readPermissions = normalizeReadPermissions(data.readPermissions, role);
       const permissions = applyReadAccess(
         readPermissions,
@@ -60,8 +61,8 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       db.prepare(
         `INSERT INTO users
            (id, username, password_hash, role, permissions_json, read_permissions_json,
-            mixer_maestro_json, song_approval, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            mixer_maestro_json, song_approval, must_change_password, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         data.username,
@@ -71,6 +72,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         serializePermissions(readPermissions),
         serializeMixerMaestro(data.role === "admin" ? null : (data.mixerMaestro ?? null)),
         songApproval ? 1 : 0,
+        mustChangePassword ? 1 : 0,
         new Date().toISOString(),
       );
       return reply.code(201).send({ user: userEntry(id) });
@@ -120,6 +122,10 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         data.songApproval !== undefined
           ? data.songApproval
           : Boolean(existing.song_approval);
+      const mustChangePassword =
+        data.mustChangePassword !== undefined
+          ? data.mustChangePassword
+          : Boolean(existing.must_change_password);
       const mixerMaestro: MixerMaestroGrants | null =
         nextRole === "admin"
           ? null
@@ -129,7 +135,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       db.prepare(
         `UPDATE users
             SET username = ?, role = ?, permissions_json = ?, read_permissions_json = ?,
-                mixer_maestro_json = ?, song_approval = ?
+                mixer_maestro_json = ?, song_approval = ?, must_change_password = ?
           WHERE id = ?`,
       ).run(
         data.username ?? existing.username,
@@ -138,6 +144,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         serializePermissions(readPermissions),
         serializeMixerMaestro(mixerMaestro),
         songApproval ? 1 : 0,
+        mustChangePassword ? 1 : 0,
         id,
       );
       return { user: userEntry(id) };
