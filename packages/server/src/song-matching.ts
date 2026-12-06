@@ -3,6 +3,7 @@ import type {
   SongDuplicateCandidate,
   SongDuplicateGroup,
   SongMatchSummary,
+  SongTitleFilterMode,
 } from "@sm/shared";
 
 export interface MatchingSongRow {
@@ -26,6 +27,44 @@ export interface SongMatch {
   song: MatchingSongRow;
   score: number;
   reasons: string[];
+}
+
+export interface SongTitleFilter {
+  value: string;
+  mode: SongTitleFilterMode;
+}
+
+export function filterSongTitle(
+  value: string,
+  filter?: SongTitleFilter | null,
+): string {
+  const pattern = filter?.value?.trim();
+  if (!pattern) return value;
+  try {
+    if (filter?.mode === "regex") {
+      const delimited = pattern.match(/^\/(.*)\/([a-z]*)$/i);
+      const expression = delimited
+        ? new RegExp(delimited[1], delimited[2])
+        : new RegExp(pattern, "gi");
+      const replaced = value.replace(expression, " ").replace(/\s+/g, " ").trim();
+      return replaced || value;
+    }
+    const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Text mode is a suffix marker: "OH" removes a trailing OH, not an OH
+    // occurring inside the real title.
+    const replaced = value
+      .replace(
+        new RegExp(
+          `[\\s\\-–—_,;:()\\[\\]]*${escaped}[\\s\\-–—_,;:()\\[\\]]*$`,
+          "i",
+        ),
+        "",
+      )
+      .trim();
+    return replaced || value;
+  } catch {
+    return value;
+  }
 }
 
 function normalize(value: string): string {
@@ -65,14 +104,20 @@ function titleWords(value: string): string[] {
   );
 }
 
-function titleVariants(song: MatchingSongRow): Array<{ value: string; alternate: boolean }> {
+function titleVariants(
+  song: MatchingSongRow,
+  titleFilter?: SongTitleFilter | null,
+): Array<{ value: string; alternate: boolean }> {
   return [
-    { value: song.title, alternate: false },
+    { value: filterSongTitle(song.title, titleFilter), alternate: false },
     ...(song.alternate_titles ?? "")
       .split(/[\n,]/)
       .map((value) => value.trim())
       .filter(Boolean)
-      .map((value) => ({ value, alternate: true })),
+      .map((value) => ({
+        value: filterSongTitle(value, titleFilter),
+        alternate: true,
+      })),
   ];
 }
 
@@ -118,15 +163,17 @@ export function findSongMatches(
   query: string,
   songs: MatchingSongRow[],
   limit = 10,
+  titleFilter?: SongTitleFilter | null,
 ): SongMatch[] {
-  const target = normalize(query);
+  const filteredQuery = filterSongTitle(query, titleFilter);
+  const target = normalize(filteredQuery);
   if (!target) return [];
-  const targetWords = titleWords(query);
+  const targetWords = titleWords(filteredQuery);
   const matches: SongMatch[] = [];
   for (const song of songs) {
     let bestScore = 0;
     const reasons = new Set<string>();
-    for (const variant of titleVariants(song)) {
+    for (const variant of titleVariants(song, titleFilter)) {
       const scored = scoreTitle(target, targetWords, variant.value, variant.alternate);
       if (!scored) continue;
       bestScore = Math.max(bestScore, scored.score);
@@ -208,6 +255,7 @@ export function findSongAlternatives(
   itemTitle?: string | null,
   limit = 12,
   knownIds: string[] = [],
+  titleFilter?: SongTitleFilter | null,
 ): SongAlternative[] {
   const knownSet = new Set(knownIds.filter((id) => Boolean(id)));
   const currentDifferent = differentSongIds(current);
@@ -237,7 +285,7 @@ export function findSongAlternatives(
   ].filter((value): value is string => Boolean(value));
   const byId = new Map<string, SongMatch>();
   for (const query of queries) {
-    for (const match of findSongMatches(query, songs, limit)) {
+    for (const match of findSongMatches(query, songs, limit, titleFilter)) {
       if (match.song.id === current.id) continue;
       if (knownSet.has(match.song.id)) continue;
       if (currentDifferent.has(match.song.id)) continue;
@@ -287,6 +335,7 @@ function differentSongIds(song: MatchingSongRow | undefined): Set<string> {
 export function findDuplicateGroups(
   songs: MatchingSongRow[],
   alternativePairs: ReadonlyArray<readonly [string, string]> = [],
+  titleFilter?: SongTitleFilter | null,
 ): SongDuplicateGroup[] {
   const parent = new Map(songs.map((song) => [song.id, song.id]));
   const different = new Map(
@@ -370,7 +419,14 @@ export function findDuplicateGroups(
   }
 
   for (const song of songs) {
-    for (const candidate of findSongAlternatives(song, songs, null, songs.length)) {
+    for (const candidate of findSongAlternatives(
+      song,
+      songs,
+      null,
+      songs.length,
+      [],
+      titleFilter,
+    )) {
       if (candidate.score < 300) continue;
       if (markedDifferent(song.id, candidate.id)) continue;
       if (markedAlternative(song.id, candidate.id)) continue;

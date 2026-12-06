@@ -1548,6 +1548,8 @@ export type SongSheetFont = (typeof SONG_SHEET_FONTS)[number]["id"];
 export const SONG_APPROVAL_MODES = ["not-required", "warning", "required"] as const;
 export type SongApprovalMode = (typeof SONG_APPROVAL_MODES)[number];
 
+export type SongTitleFilterMode = "text" | "regex";
+
 export interface AppSettings {
   pageNavigation: "stop" | "next-item";
   autoShowOnPageChange: boolean;
@@ -1559,6 +1561,8 @@ export interface AppSettings {
   songSheetFontSize: number;
   songSheetColumns: number;
   songApproval: SongApprovalMode;
+  songTitleFilter: string;
+  songTitleFilterMode: SongTitleFilterMode;
   openLpRemoteUrl: string | null;
 }
 
@@ -4016,7 +4020,22 @@ export const appSettingsSchema = z.object({
   songSheetFontSize: z.number().int().min(8).max(28).default(15),
   songSheetColumns: z.number().int().min(1).max(3).default(1),
   songApproval: z.enum(SONG_APPROVAL_MODES).default("not-required"),
+  songTitleFilter: z.string().trim().max(300).default(""),
+  songTitleFilterMode: z.enum(["text", "regex"]).default("text"),
   openLpRemoteUrl: z.string().trim().url().max(2000).nullable().default(null),
+}).superRefine((value, ctx) => {
+  if (value.songTitleFilterMode !== "regex" || !value.songTitleFilter) return;
+  try {
+    const match = value.songTitleFilter.match(/^\/(.*)\/([a-z]*)$/i);
+    if (match) new RegExp(match[1], match[2]);
+    else new RegExp(value.songTitleFilter, "i");
+  } catch {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["songTitleFilter"],
+      message: "Song title filter is not a valid regular expression",
+    });
+  }
 });
 
 export const adapterModeSchema = z.enum(["off", "local", "shared"]);

@@ -276,6 +276,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
     const songs = db
       .prepare("SELECT * FROM songs WHERE archived_at IS NULL")
       .all() as SongRow[];
+    const settings = getAppSettings();
     return {
       alternatives: findSongAlternatives(
         current,
@@ -283,6 +284,10 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         query,
         12,
         listAlternativeIds(id),
+        {
+          value: settings.songTitleFilter,
+          mode: settings.songTitleFilterMode,
+        },
       ),
     };
   });
@@ -350,7 +355,13 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
     const rows = db
       .prepare("SELECT * FROM songs WHERE archived_at IS NULL")
       .all() as SongRow[];
-    return { groups: findDuplicateGroups(rows, listAlternativePairs()) };
+    const settings = getAppSettings();
+    return {
+      groups: findDuplicateGroups(rows, listAlternativePairs(), {
+        value: settings.songTitleFilter,
+        mode: settings.songTitleFilterMode,
+      }),
+    };
   });
 
   app.patch(

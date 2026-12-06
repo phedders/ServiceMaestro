@@ -21,6 +21,8 @@ const DEFAULTS: AppSettings = {
   songSheetFontSize: 15,
   songSheetColumns: 1,
   songApproval: "not-required",
+  songTitleFilter: "",
+  songTitleFilterMode: "text",
   openLpRemoteUrl: null,
 };
 
@@ -130,6 +132,10 @@ export function getAppSettings(): AppSettings {
     rawSongApproval === "warning" || rawSongApproval === "required"
       ? rawSongApproval
       : DEFAULTS.songApproval;
+  const songTitleFilter = values.get("song_title_filter")?.trim() ?? "";
+  const rawSongTitleFilterMode = values.get("song_title_filter_mode");
+  const songTitleFilterMode =
+    rawSongTitleFilterMode === "regex" ? "regex" : "text";
   const openLpRemoteUrl = sanitizeRemoteUrl(values.get("openlp_remote_url"));
   return {
     pageNavigation:
@@ -143,6 +149,8 @@ export function getAppSettings(): AppSettings {
     songSheetFontSize,
     songSheetColumns,
     songApproval,
+    songTitleFilter,
+    songTitleFilterMode,
     openLpRemoteUrl,
   };
 }
@@ -163,6 +171,8 @@ export function saveAppSettings(settings: AppSettings): AppSettings {
   write.run("song_sheet_font_size", String(settings.songSheetFontSize), now);
   write.run("song_sheet_columns", String(settings.songSheetColumns), now);
   write.run("song_approval", settings.songApproval, now);
+  write.run("song_title_filter", settings.songTitleFilter.trim(), now);
+  write.run("song_title_filter_mode", settings.songTitleFilterMode, now);
   write.run("openlp_remote_url", sanitizeRemoteUrl(settings.openLpRemoteUrl) ?? "", now);
   return getAppSettings();
 }

@@ -58,6 +58,7 @@ const SETTINGS_QUICK_LINKS = [
   { id: "settings-display", label: "Display & print" },
   { id: "settings-security", label: "Security" },
   { id: "settings-live", label: "Live controls" },
+  { id: "settings-song-matching", label: "Song matching" },
   { id: "settings-bible", label: "Bible" },
   { id: "settings-library", label: "Library tools" },
   { id: "settings-fonts", label: "Fonts" },
@@ -119,6 +120,8 @@ export default function SettingsPage({
     songSheetFontSize: 15,
     songSheetColumns: 1,
     songApproval: "not-required",
+    songTitleFilter: "",
+    songTitleFilterMode: "text",
     openLpRemoteUrl: null,
   });
   const [savedSettings, setSavedSettings] = useState<AppSettings>(settings);
@@ -664,6 +667,23 @@ export default function SettingsPage({
       notify(error instanceof ApiError ? error.message : "Could not sync OpenLP database", "error");
     } finally {
       setOpenLpSyncing(false);
+    }
+  }
+
+  async function saveSongTitleFilter() {
+    setSavingSettings(true);
+    try {
+      const result = await api.saveSettings(settings);
+      setSettings(result.settings);
+      setSavedSettings(result.settings);
+      notify("Song title filter saved");
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not save the song title filter",
+        "error",
+      );
+    } finally {
+      setSavingSettings(false);
     }
   }
 
@@ -1562,6 +1582,75 @@ export default function SettingsPage({
           When enabled, navigating to a different page or item while the output is blank reveals the
           new page automatically. “Continue” applies to the previous/next page keyboard shortcuts,
           quick controls and transport buttons. The setting is global for all operators.
+        </p>
+      </section>
+
+      <section className="panel" id="settings-song-matching">
+        <div className="panel-heading">
+          <div>
+            <h2>Song matching</h2>
+            <p className="muted">
+              Normalize song titles before duplicate and alternative matching. This does not change
+              the titles shown in the library.
+            </p>
+          </div>
+          <SaveButton
+            label="Save filter"
+            savingLabel="Saving…"
+            onClick={() => void saveSongTitleFilter()}
+            changes={changeList([
+              {
+                label: "Song title filter",
+                before: savedSettings.songTitleFilter,
+                after: settings.songTitleFilter,
+              },
+              {
+                label: "Song title filter mode",
+                before: savedSettings.songTitleFilterMode,
+                after: settings.songTitleFilterMode,
+              },
+            ])}
+            saving={savingSettings}
+            title="Save the shared song title filter used by duplicate and alternative matching"
+            className="button ghost"
+            small
+          />
+        </div>
+        <div className="output-form-grid">
+          <label>
+            Filter type
+            <select
+              value={settings.songTitleFilterMode}
+              onChange={(event) =>
+                setSettings({
+                  ...settings,
+                  songTitleFilterMode: event.target.value as AppSettings["songTitleFilterMode"],
+                })
+              }
+            >
+              <option value="text">Text — remove a title suffix</option>
+              <option value="regex">Regular expression</option>
+            </select>
+          </label>
+          <label>
+            Title filter
+            <input
+              value={settings.songTitleFilter}
+              onChange={(event) =>
+                setSettings({ ...settings, songTitleFilter: event.target.value })
+              }
+              placeholder={
+                settings.songTitleFilterMode === "regex" ? "\\s+OH$" : "OH"
+              }
+            />
+          </label>
+        </div>
+        <p className="hint">
+          Text mode removes the matching suffix from song titles before matching, so <code>OH</code>{" "}
+          turns “Amazing Grace OH” into “Amazing Grace”. Regular expressions are applied with the
+          global and case-insensitive flags; a delimited expression such as <code>/\s+OH$/i</code>{" "}
+          is also accepted. The filter applies to duplicate detection and the alternative-version
+          chooser.
         </p>
       </section>
 

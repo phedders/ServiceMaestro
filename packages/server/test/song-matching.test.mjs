@@ -163,3 +163,50 @@ test("preferred songs rank ahead of otherwise identical matches", () => {
   assert.equal(findSongMatches("Amazing Grace", songs)[0].song.id, "preferred");
   assert.equal(findSongAlternatives(songs[0], songs)[0].id, "preferred");
 });
+
+test("title filters remove local suffixes before matching", () => {
+  const filter = { value: "OH", mode: "text" };
+  const songs = [
+    song("morning-praise", "Morning Praise OH"),
+    song("morning-prayer", "Morning Prayer OH"),
+  ];
+
+  // Without the filter the shared "morning" + "oh" words are a false positive.
+  assert.ok(
+    findSongMatches("Morning Praise OH", songs).some(
+      (match) => match.song.id === "morning-prayer",
+    ),
+  );
+  assert.equal(
+    findSongMatches("Morning Praise OH", songs, 10, filter).some(
+      (match) => match.song.id === "morning-prayer",
+    ),
+    false,
+  );
+  assert.equal(
+    findSongMatches("Morning Praise", songs, 10, filter)[0].song.id,
+    "morning-praise",
+  );
+  assert.ok(
+    findSongAlternatives(songs[0], songs).some(
+      (alternative) => alternative.id === "morning-prayer",
+    ),
+  );
+  assert.equal(
+    findSongAlternatives(songs[0], songs, null, 12, [], filter).some(
+      (alternative) => alternative.id === "morning-prayer",
+    ),
+    false,
+  );
+
+  const regexFilter = { value: "\\s*\\(OH\\)$", mode: "regex" };
+  assert.equal(
+    findSongMatches(
+      "Morning Praise",
+      [song("regex-title", "Morning Praise (OH)")],
+      10,
+      regexFilter,
+    )[0].song.id,
+    "regex-title",
+  );
+});
