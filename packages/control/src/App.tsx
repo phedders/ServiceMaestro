@@ -2,6 +2,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -270,6 +271,11 @@ export default function App() {
     maxHeight: number;
   } | null>(null);
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+  type NavItemMode = "full" | "icon" | "hidden";
+  const [navItemMode, setNavItemMode] = useState<Record<string, NavItemMode>>({});
+  const navItemsRef = useRef<HTMLDivElement | null>(null);
+  const navButtonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const navWidthsRef = useRef<Record<string, { full: number; icon: number }>>({});
   const [openMenuSections, setOpenMenuSections] = useState<
     Record<MenuSection, boolean>
   >(() => {
@@ -960,6 +966,72 @@ export default function App() {
   const visibleNavItems = activeNavOrder
     .map((id) => NAV_ITEMS.find((item) => item.id === id))
     .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item && navVisibility[item.id]));
+  const navItemKey = visibleNavItems.map((item) => item.id).join("|");
+
+  useLayoutEffect(() => {
+    if (!topbarMode || layoutMode) return;
+    const container = navItemsRef.current;
+    if (!container) return;
+
+    const measure = () => {
+      const items = visibleNavItems;
+      if (!items.length) return;
+      const widths = navWidthsRef.current;
+      for (const item of items) {
+        const existing = widths[item.id];
+        if (existing?.full) continue;
+        const button = navButtonRefs.current.get(item.id);
+        if (!button) continue;
+        const full = button.getBoundingClientRect().width;
+        const label = button.querySelector<HTMLElement>(".nav-label");
+        const labelWidth = label?.getBoundingClientRect().width ?? 0;
+        widths[item.id] = {
+          full,
+          icon: Math.max(30, full - labelWidth - 4),
+        };
+      }
+      if (items.some((item) => !widths[item.id]?.full)) return;
+
+      const available = container.clientWidth;
+      if (!available) return;
+      const gap = 4;
+      let total =
+        items.reduce((sum, item) => sum + widths[item.id].full, 0) +
+        gap * Math.max(0, items.length - 1);
+      const next: Record<string, NavItemMode> = {};
+      for (const item of items) next[item.id] = "full";
+      if (total > available) {
+        for (let index = items.length - 1; index >= 0; index -= 1) {
+          const item = items[index];
+          const width = widths[item.id];
+          next[item.id] = "icon";
+          total -= Math.max(0, width.full - width.icon);
+          if (total <= available) break;
+          next[item.id] = "hidden";
+          total -= width.icon;
+          if (items.length > 1) total -= gap;
+          if (total <= available) break;
+        }
+      }
+      setNavItemMode((current) => {
+        const changed = items.some(
+          (item) => (current[item.id] ?? "full") !== next[item.id],
+        );
+        return changed ? next : current;
+      });
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    window.addEventListener("resize", measure);
+    const frame = window.requestAnimationFrame(measure);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [topbarMode, layoutMode, navItemKey]);
 
   function beginLayoutMode() {
     setLayoutDraft(
@@ -1324,128 +1396,53 @@ export default function App() {
     );
   }
 
-  function renderCompactNav(close: () => void, omitLive = false) {
-    const items: Array<{ page: Page; icon: string; label: string; title: string }> = [
-      {
-        page: "live",
-        icon: "▶",
-        label: "Live control",
-        title: "Open live control, transport and display settings",
-      },
-      {
-        page: "automate",
-        icon: "⚡",
-        label: "Automate",
-        title: "Open automation controls for connected systems",
-      },
-      {
-        page: "mqtt-controls",
-        icon: "⇄",
-        label: "MQTT",
-        title: "Open MQTT controls",
-      },
-      {
-        page: "obs-controls",
-        icon: "◉",
-        label: "OBS",
-        title: "Open OBS controls",
-      },
-      {
-        page: "x32-controls",
-        icon: "▤",
-        label: "X32",
-        title: "Open X32 audio controls",
-      },
-      {
-        page: "avbridge-controls",
-        icon: "⇋",
-        label: "AV Bridge",
-        title: "Open AV-WS-Bridge controls",
-      },
-      {
-        page: "midi-controls",
-        icon: "⌨",
-        label: "MIDI controller",
-        title: "Open MIDI controller status and recent events",
-      },
-      {
-        page: "setlists",
-        icon: "▤",
-        label: "Set lists",
-        title: "Open set lists to plan and publish services",
-      },
-      {
-        page: "songs",
-        icon: "♫",
-        label: "Songs",
-        title: "Open the song library and import tools",
-      },
-      {
-        page: "images",
-        icon: "▣",
-        label: "Images",
-        title: "Browse, upload and add images to set lists",
-      },
-      {
-        page: "bible",
-        icon: "✝",
-        label: "Bible",
-        title: "Look up a Bible passage to display or add to a set list",
-      },
-      {
-        page: "reports",
-        icon: "▦",
-        label: "Reports",
-        title: "Analyse song usage across set lists, including archived lists",
-      },
-      {
-        page: "help",
-        icon: "?",
-        label: "Help",
-        title: "Open the service-day guide and troubleshooting reference",
-      },
-    ];
-    if (churchSuiteAvailable) {
-      const helpIndex = items.findIndex((item) => item.page === "help");
-      items.splice(helpIndex >= 0 ? helpIndex : items.length, 0, {
-        page: "churchsuite",
-        icon: "⛪",
-        label: "ChurchSuite",
-        title: "Pull ChurchSuite plans and create draft set lists",
-      });
-    }
-    return items
-      .filter((item) => canOpenPage(item.page))
-      .filter((item) => !(omitLive && item.page === "live"))
-      .map((item) => (
-        <button
-          key={item.page}
-          type="button"
-          className={`nav-dropdown-link ${page === item.page ? "active" : ""}`}
-          role="menuitem"
-          onClick={() => {
-            setPage(item.page);
-            close();
-          }}
-          title={item.title}
-        >
-          <span>{item.label}</span>
-          <span className="nav-dropdown-external" aria-hidden="true">
+  function renderCompactNav(
+    close: () => void,
+    omitLive = false,
+    hiddenOnly = false,
+  ) {
+    const available = visibleNavItems.filter(
+      (item) => !(omitLive && item.id === "live"),
+    );
+    const hidden = available.filter(
+      (item) => (navItemMode[item.id] ?? "full") === "hidden",
+    );
+    const items = hiddenOnly ? (hidden.length ? hidden : available) : available;
+    return items.map((item) => (
+      <button
+        key={item.id}
+        type="button"
+        className={`nav-dropdown-link ${page === item.id ? "active" : ""}`}
+        role="menuitem"
+        onClick={() => {
+          setPage(item.id);
+          close();
+        }}
+        title={item.title}
+      >
+        <span>
+          <span className="nav-icon" aria-hidden="true">
             {item.icon}
-          </span>
-        </button>
-      ));
+          </span>{" "}
+          {item.label}
+        </span>
+        <span className="nav-dropdown-external" aria-hidden="true">
+          {item.icon}
+        </span>
+      </button>
+    ));
   }
 
   function renderBurgerMenu(
     close: () => void,
     includeShowSidebar: boolean,
     omitLive: boolean,
+    hiddenOnly = false,
   ) {
     return (
       <>
         <div className="nav-dropdown-label">Navigate</div>
-        {renderCompactNav(close, omitLive)}
+        {renderCompactNav(close, omitLive, hiddenOnly)}
         <div className="nav-dropdown-separator" />
         {renderMoreMenu(close)}
         <div className="nav-dropdown-separator" />
@@ -1619,69 +1616,59 @@ export default function App() {
             </button>
           </div>
           )}
-          {visibleNavItems.map((item) => (
-            <button
-              key={item.id}
-              className={`${item.id === "live" ? "nav-live" : `nav-primary nav-${item.id}`} ${
-                page === item.id ? "active" : ""
-              } ${layoutMode ? "nav-layout-item" : ""}`.trim()}
-              onClick={() => setPage(item.id)}
-              title={item.title}
-              draggable={layoutMode}
-              onDragStart={(event) => {
-                if (!layoutMode) return;
-                setDraggedNav(item.id);
-                event.dataTransfer.effectAllowed = "move";
-                event.dataTransfer.setData("text/plain", item.id);
-              }}
-              onDragEnd={() => setDraggedNav(null)}
-              onDragOver={(event) => {
-                if (layoutMode && draggedNav) event.preventDefault();
-              }}
-              onDrop={(event) => {
-                if (!layoutMode || !draggedNav) return;
-                event.preventDefault();
-                const rect = event.currentTarget.getBoundingClientRect();
-                const after = topbarMode
-                  ? event.clientX > rect.left + rect.width / 2
-                  : event.clientY > rect.top + rect.height / 2;
-                moveNav(draggedNav, item.id, after);
-                setDraggedNav(null);
-              }}
-            >
-              {layoutMode && (
-                <span className="nav-layout-grip" aria-hidden="true">
-                  ⠿
-                </span>
-              )}
-              <span className="nav-icon">{item.icon}</span> {item.label}
-            </button>
-          ))}
-          <div className="nav-mobile-menu" ref={mobileMenuRef}>
-            <button
-              type="button"
-              className={`nav-mobile-menu-toggle ${mobileMenuOpen ? "active" : ""}`}
-              onClick={toggleMobileMenu}
-              aria-haspopup="menu"
-              aria-expanded={mobileMenuOpen}
-              aria-label="Open navigation menu"
-              title="Open navigation menu"
-            >
-              ☰
-            </button>
-            {mobileMenuOpen && mobileMenuPosition && (
-              <div
-                className="nav-dropdown mobile-menu-dropdown"
-                role="menu"
-                style={{
-                  top: mobileMenuPosition.top,
-                  left: mobileMenuPosition.left,
-                  maxHeight: mobileMenuPosition.maxHeight,
-                }}
-              >
-                {renderBurgerMenu(() => setMobileMenuOpen(false), false, true)}
-              </div>
-            )}
+          <div className="nav-items" ref={navItemsRef}>
+            {visibleNavItems.map((item) => {
+              const mode =
+                topbarMode && !layoutMode
+                  ? navItemMode[item.id] ?? "full"
+                  : "full";
+              if (mode === "hidden") return null;
+              return (
+                <button
+                  key={item.id}
+                  ref={(element) => {
+                    if (element) navButtonRefs.current.set(item.id, element);
+                    else navButtonRefs.current.delete(item.id);
+                  }}
+                  className={`${item.id === "live" ? "nav-live" : `nav-primary nav-${item.id}`} ${
+                    page === item.id ? "active" : ""
+                  } ${layoutMode ? "nav-layout-item" : ""} ${
+                    mode === "icon" ? "nav-item-icon-only" : ""
+                  }`.trim()}
+                  onClick={() => setPage(item.id)}
+                  title={item.title}
+                  draggable={layoutMode}
+                  onDragStart={(event) => {
+                    if (!layoutMode) return;
+                    setDraggedNav(item.id);
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", item.id);
+                  }}
+                  onDragEnd={() => setDraggedNav(null)}
+                  onDragOver={(event) => {
+                    if (layoutMode && draggedNav) event.preventDefault();
+                  }}
+                  onDrop={(event) => {
+                    if (!layoutMode || !draggedNav) return;
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const after = topbarMode
+                      ? event.clientX > rect.left + rect.width / 2
+                      : event.clientY > rect.top + rect.height / 2;
+                    moveNav(draggedNav, item.id, after);
+                    setDraggedNav(null);
+                  }}
+                >
+                  {layoutMode && (
+                    <span className="nav-layout-grip" aria-hidden="true">
+                      ⠿
+                    </span>
+                  )}
+                  <span className="nav-icon">{item.icon}</span>{" "}
+                  <span className="nav-label">{item.label}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="nav-more" ref={menuRef}>
             <button
@@ -1803,6 +1790,32 @@ export default function App() {
                   <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                 </svg>
               </button>
+            )}
+          </div>
+          <div className="nav-mobile-menu" ref={mobileMenuRef}>
+            <button
+              type="button"
+              className={`nav-mobile-menu-toggle ${mobileMenuOpen ? "active" : ""}`}
+              onClick={toggleMobileMenu}
+              aria-haspopup="menu"
+              aria-expanded={mobileMenuOpen}
+              aria-label="Open navigation menu"
+              title="Open navigation menu"
+            >
+              ☰
+            </button>
+            {mobileMenuOpen && mobileMenuPosition && (
+              <div
+                className="nav-dropdown mobile-menu-dropdown"
+                role="menu"
+                style={{
+                  top: mobileMenuPosition.top,
+                  left: mobileMenuPosition.left,
+                  maxHeight: mobileMenuPosition.maxHeight,
+                }}
+              >
+                {renderBurgerMenu(() => setMobileMenuOpen(false), false, true, true)}
+              </div>
             )}
           </div>
         </nav>
