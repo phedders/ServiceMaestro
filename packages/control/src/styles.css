@@ -8751,6 +8751,18 @@ body.resizing-live-queue {
   padding-top: 14px;
 }
 
+.page-edit-delete {
+  margin-right: auto;
+}
+
+.page-edit-delete-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-right: auto;
+}
+
 .chordpro-update-modal {
   width: min(1200px, 96vw);
 }

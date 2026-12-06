@@ -8,17 +8,20 @@ export function PageEditDialog({
   page,
   canSaveToSetlist,
   onSave,
+  onDelete,
   onClose,
 }: {
   page: LivePage;
   canSaveToSetlist: boolean;
   onSave: (target: PageEditTarget, source: string) => void;
+  onDelete: (target: "queue" | "setlist") => void;
   onClose: () => void;
 }) {
   const [mode, setMode] = useState<"source" | "rendered">("source");
   const [source, setSource] = useState(page.source ?? "");
   const [preview, setPreview] = useState(page.html);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const itemIndex = page.itemIndex;
   const itemKind = page.itemKind;
   const pageNumber = (page.sourcePageIndex ?? page.index) + 1;
@@ -58,6 +61,11 @@ export function PageEditDialog({
 
   const save = (target: PageEditTarget) => {
     onSave(target, source);
+    onClose();
+  };
+
+  const remove = (target: "queue" | "setlist") => {
+    onDelete(target);
     onClose();
   };
 
@@ -135,44 +143,94 @@ export function PageEditDialog({
         )}
 
         <div className="page-edit-actions">
-          <button
-            type="button"
-            className="button ghost"
-            onClick={() => save("queue")}
-            title="Save in queue — save in the current page queue only."
-          >
-            Save in queue
-          </button>
-          <button
-            type="button"
-            className="button ghost"
-            onClick={() => save("setlist")}
-            disabled={!canSaveToSetlist}
-            title={
-              canSaveToSetlist
-                ? "Save this page override on the set-list item"
-                : "Start this session from a set list to save there"
-            }
-          >
-            Save to setlist
-          </button>
-          <button
-            type="button"
-            className="button"
-            onClick={() => save("source")}
-            disabled={!canSaveToSetlist}
-            title={
-              canSaveToSetlist
-                ? `Save this page override to the ${sourceLabel}`
-                : `Start this session from a set list to save to the ${sourceLabel}`
-            }
-          >
-            Save to {sourceLabel}
-          </button>
+          {confirmingDelete ? (
+            <div
+              className="page-edit-delete-confirm"
+              role="group"
+              aria-label="Delete page options"
+            >
+              <span className="hint">Delete page {pageNumber}?</span>
+              <button
+                type="button"
+                className="button danger small"
+                onClick={() => remove("queue")}
+                title="Remove this page from the live queue only"
+              >
+                Delete in queue
+              </button>
+              <button
+                type="button"
+                className="button danger small"
+                onClick={() => remove("setlist")}
+                disabled={!canSaveToSetlist}
+                title={
+                  canSaveToSetlist
+                    ? "Remove this page from the set-list item as well"
+                    : "Start this session from a set list to delete it there"
+                }
+              >
+                Delete in setlist
+              </button>
+              <button
+                type="button"
+                className="button ghost small"
+                onClick={() => setConfirmingDelete(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="button ghost danger-text page-edit-delete"
+                onClick={() => setConfirmingDelete(true)}
+                title="Delete this page from the queue or the set list"
+              >
+                Delete page
+              </button>
+              <button
+                type="button"
+                className="button ghost"
+                onClick={() => save("queue")}
+                title="Save in queue — save in the current page queue only."
+              >
+                Save in queue
+              </button>
+              <button
+                type="button"
+                className="button ghost"
+                onClick={() => save("setlist")}
+                disabled={!canSaveToSetlist}
+                title={
+                  canSaveToSetlist
+                    ? "Save this page override on the set-list item"
+                    : "Start this session from a set list to save there"
+                }
+              >
+                Save to setlist
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={() => save("source")}
+                disabled={!canSaveToSetlist}
+                title={
+                  canSaveToSetlist
+                    ? `Save this page override to the ${sourceLabel}`
+                    : `Start this session from a set list to save to the ${sourceLabel}`
+                }
+              >
+                Save to {sourceLabel}
+              </button>
+            </>
+          )}
         </div>
         <p className="hint page-edit-save-hint">
           <strong>Save in queue</strong> — save in the current page queue only. If the set-list
-          item is reloaded into the queue, the change is discarded.
+          item is reloaded into the queue, the change is discarded.{" "}
+          <strong>Delete in queue</strong> removes the page from this session;{" "}
+          <strong>Delete in setlist</strong> also removes it from the set-list item.
         </p>
       </div>
     </div>

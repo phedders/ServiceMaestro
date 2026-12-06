@@ -22,6 +22,7 @@ export function parsePageOverrides(
         html: record.html,
         section: typeof record.section === "string" ? record.section : null,
         updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : undefined,
+        ...(record.deleted === true ? { deleted: true } : {}),
       };
     }
     return overrides;

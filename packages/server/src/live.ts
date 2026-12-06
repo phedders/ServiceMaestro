@@ -1127,6 +1127,14 @@ class LiveService {
         );
         break;
       }
+      case "deletePage": {
+        this.deletePage(
+          Number(command.itemIndex),
+          Number(command.pageIndex),
+          command.target === "setlist" ? "setlist" : "queue",
+        );
+        break;
+      }
       case "footer":
         state.footer = String(command.text ?? "");
         break;
@@ -1777,8 +1785,18 @@ class LiveService {
     if (target !== "queue") this.persistSnapshotItems();
 
     if (isQueued) {
+      const queuedPages = (record.state.queuedPages ?? [])
+        .filter(
+          (page) =>
+            page.itemIndex === itemIndex &&
+            page.sourcePageIndex === pageIndex,
+        )
+        .map((page) => page.index);
       record.state.queuedOutOfDatePages = [
-        ...new Set([...(record.state.queuedOutOfDatePages ?? []), pageIndex]),
+        ...new Set([
+          ...(record.state.queuedOutOfDatePages ?? []),
+          ...queuedPages,
+        ]),
       ].sort((a, b) => a - b);
     } else {
       const livePages = record.state.pages
@@ -1791,6 +1809,54 @@ class LiveService {
         ...new Set([...(record.state.outOfDatePages ?? []), ...livePages]),
       ].sort((a, b) => a - b);
     }
+  }
+
+  /**
+   * Remove one page from an item's page queue. Queue deletions live only in
+   * the running session; set-list deletions are persisted on the item and
+   * survive reloads. Deleted pages are represented as override tombstones so
+   * later page edits keep their original page numbering.
+   */
+  private deletePage(
+    itemIndex: number,
+    pageIndex: number,
+    target: "queue" | "setlist",
+  ): void {
+    const record = this.active;
+    if (!record || !Number.isInteger(itemIndex) || itemIndex < 0) return;
+    if (!Number.isInteger(pageIndex) || pageIndex < 0) return;
+    const item = record.items[itemIndex];
+    if (!item) return;
+    if (item.kind !== "song" && item.kind !== "text") return;
+
+    const tombstone: PageOverride = {
+      source: "",
+      html: "",
+      section: null,
+      updatedAt: now(),
+      deleted: true,
+    };
+    const key = String(pageIndex);
+
+    if (target === "setlist") {
+      if (!item.itemId) return;
+      const queue = record.queuePageOverrides?.[String(itemIndex)];
+      if (queue) {
+        delete queue[key];
+        if (!Object.keys(queue).length) {
+          delete record.queuePageOverrides?.[String(itemIndex)];
+        }
+      }
+      item.pageOverrides = { ...(item.pageOverrides ?? {}), [key]: tombstone };
+      this.persistItemPageOverrides(item);
+      this.persistSnapshotItems();
+    } else {
+      record.queuePageOverrides ??= {};
+      record.queuePageOverrides[String(itemIndex)] ??= {};
+      record.queuePageOverrides[String(itemIndex)][key] = tombstone;
+    }
+
+    this.renderCurrent();
   }
 
   private persistItemPageOverrides(item: SnapshotItem): void {
@@ -1902,6 +1968,7 @@ class LiveService {
             smartWrapModules: config.smartWrapModules,
             textScale: config.textScale,
           });
+    const visible: LiveState["pages"] = [];
     for (const page of pages) {
       page.itemIndex = itemIndex;
       page.sourcePageIndex = page.index;
@@ -1911,6 +1978,9 @@ class LiveService {
         itemIndex == null
           ? undefined
           : this.pageOverrideFor(item, itemIndex, page.index);
+      // Deleted pages are filtered after sourcePageIndex is recorded so page
+      // overrides and tombstones keep referring to the item's original page.
+      if (override?.deleted) continue;
       if (override) {
         const rendered = renderPageSource(
           item,
@@ -1928,8 +1998,9 @@ class LiveService {
           ? null
           : stingerOverride ?? item.stingerId ?? null;
       page.stinger = stingerId ? getStinger(stingerId) : null;
+      visible.push(page);
     }
-    return pages;
+    return visible.map((page, index) => ({ ...page, index }));
   }
 
   private scheduleAutoplay(): void {

@@ -104,6 +104,14 @@ export function PageList({
               target,
             });
           }}
+          onDelete={(target) => {
+            onCommand({
+              type: "deletePage",
+              itemIndex: editing.itemIndex,
+              pageIndex: editing.sourcePageIndex ?? editing.index,
+              target,
+            });
+          }}
         />
       )}
     </>

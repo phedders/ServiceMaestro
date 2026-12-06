@@ -793,6 +793,8 @@ export interface PageOverride {
   html: string;
   section: string | null;
   updatedAt?: string;
+  /** Removed page tombstone; the page is omitted from the item's page list. */
+  deleted?: boolean;
 }
 
 export interface LivePage {
@@ -3639,6 +3641,12 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
     pageIndex: z.number().int().min(0),
     source: z.string().max(200_000),
     target: z.enum(["queue", "setlist", "source"]),
+  }),
+  z.object({
+    type: z.literal("deletePage"),
+    itemIndex: z.number().int().min(0),
+    pageIndex: z.number().int().min(0),
+    target: z.enum(["queue", "setlist"]),
   }),
   z.object({ type: z.literal("footer"), text: z.string().max(500) }),
   z.object({ type: z.literal("bibleVerseNumbers"), value: z.boolean().optional() }),
