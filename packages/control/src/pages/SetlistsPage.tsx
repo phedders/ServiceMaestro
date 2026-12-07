@@ -44,6 +44,7 @@ import { ChurchSuiteSyncDialog } from "../components/ChurchSuiteSyncDialog";
 import { IsoDateInput } from "../components/IsoDateInput";
 import { LowercaseChordFixDialog } from "../components/LowercaseChordFixDialog";
 import { PageContentEditor } from "../components/PageContentEditor";
+import { RevisionDialog } from "../components/RevisionDialog";
 import { SaveButton } from "../components/SaveButton";
 import { VerseOrderEditor } from "../components/VerseOrderEditor";
 import { changeList } from "../form-changes";
@@ -1602,6 +1603,9 @@ export default function SetlistsPage({
   const [backgrounds, setBackgrounds] = useState<BackgroundAsset[]>([]);
   const [stingers, setStingers] = useState<StingerAsset[]>([]);
   const [revisions, setRevisions] = useState<SetlistRevisionInfo[]>([]);
+  const [revisionOpen, setRevisionOpen] = useState<SetlistRevisionInfo | null>(
+    null,
+  );
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importPreview, setImportPreview] = useState<SetlistImportPreview | null>(null);
   const [importReport, setImportReport] = useState<SetlistImportReport | null>(null);
@@ -1698,6 +1702,7 @@ export default function SetlistsPage({
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   async function loadList(select?: string) {
+    setRevisionOpen(null);
     const result = await api.setlists();
     setSetlists(result.setlists);
     const next =
@@ -1996,9 +2001,10 @@ export default function SetlistsPage({
   }
 
   async function createSetlist() {
+    const name = newName.trim() || defaultSetlistName(newDate);
     try {
       const result = await api.createSetlist({
-        name: newName.trim() || defaultSetlistName(newDate),
+        name,
         serviceDate: newDate,
         serviceTime: newTime || undefined,
       });
@@ -2007,6 +2013,39 @@ export default function SetlistsPage({
       await loadList(result.setlist.id);
       notify("Set list created");
     } catch (error) {
+      if (error instanceof ApiError && error.code === "setlist-name-exists") {
+        const existing = (
+          error.details as { existing?: SetlistSummary } | undefined
+        )?.existing;
+        if (
+          existing &&
+          confirm(
+            `A set list named “${existing.name}” already exists. Update its date and time and open it instead?`,
+          )
+        ) {
+          try {
+            const result = await api.updateSetlist(existing.id, {
+              name,
+              serviceDate: newDate,
+              serviceTime: newTime || null,
+            });
+            setNewName(defaultSetlistName(newDate));
+            setNewNameEdited(false);
+            await loadList(result.setlist.id);
+            notify("Existing set list updated");
+            return;
+          } catch (updateError) {
+            notify(
+              updateError instanceof ApiError
+                ? updateError.message
+                : "Could not update the existing set list",
+              "error",
+            );
+            return;
+          }
+        }
+        return;
+      }
       notify(error instanceof ApiError ? error.message : "Could not create set list", "error");
     }
   }
@@ -2026,6 +2065,13 @@ export default function SetlistsPage({
       await loadList(detail.id);
       notify("Set list saved");
     } catch (error) {
+      if (error instanceof ApiError && error.code === "setlist-name-exists") {
+        notify(
+          "Another set list already uses that name. Choose a different name.",
+          "error",
+        );
+        return;
+      }
       notify(error instanceof ApiError ? error.message : "Could not save set list", "error");
     }
   }
@@ -3039,12 +3085,39 @@ export default function SetlistsPage({
               <ul>
                 {revisions.map((revision) => (
                   <li key={revision.id}>
-                    Revision {revision.revisionNo} · {revision.itemCount} items ·{" "}
-                    {compactDateTime(revision.createdAt)}
+                    <button
+                      type="button"
+                      className="revision-link"
+                      onClick={() => setRevisionOpen(revision)}
+                      title={`Show revision ${revision.revisionNo} stats and diff`}
+                    >
+                      Revision {revision.revisionNo} · {revision.itemCount} items ·{" "}
+                      {compactDateTime(revision.createdAt)}
+                    </button>
                   </li>
                 ))}
               </ul>
             </details>
+          )}
+
+          {revisionOpen && (
+            <RevisionDialog
+              setlistId={detail.id}
+              revision={revisionOpen}
+              canApplyLive={
+                live.status !== "idle" && live.setlistId === detail.id
+              }
+              onClose={() => setRevisionOpen(null)}
+              onReverted={(setlist) => {
+                setDetail(setlist);
+                void loadList(setlist.id);
+                void api
+                  .revisions(setlist.id)
+                  .then((result) => setRevisions(result.revisions))
+                  .catch(() => undefined);
+              }}
+              notify={notify}
+            />
           )}
 
           <div className="meta-grid">

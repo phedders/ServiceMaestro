@@ -68,7 +68,9 @@ import type {
   SetlistDetail,
   SetlistImportPreview,
   SetlistImportReport,
+  SetlistRevisionDetail,
   SetlistRevisionInfo,
+  SetlistRevisionRevertReport,
   SetlistSummary,
   SiteCredentialInput,
   SiteScraperImportResult,
@@ -1036,6 +1038,15 @@ export const api = {
     }),
   revisions: (id: string) =>
     request<{ revisions: SetlistRevisionInfo[] }>(`/api/setlists/${id}/revisions`),
+  revision: (id: string, revisionId: string) =>
+    request<SetlistRevisionDetail>(
+      `/api/setlists/${id}/revisions/${revisionId}`,
+    ),
+  revertRevision: (id: string, revisionId: string) =>
+    request<{ setlist: SetlistDetail; report: SetlistRevisionRevertReport }>(
+      `/api/setlists/${id}/revisions/${revisionId}/revert`,
+      { method: "POST" },
+    ),
   publish: (id: string) =>
     request<{ revision: SetlistRevisionInfo }>(`/api/setlists/${id}/publish`, { method: "POST" }),
   exportSetlistUrl: (id: string, format: "json" | "bundle") =>

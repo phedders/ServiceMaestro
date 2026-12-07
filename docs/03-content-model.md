@@ -83,6 +83,10 @@ Each revision stores a full ordered item list (not a diff). Diffs are computed f
 - text/theme version changes,
 - warnings (e.g. "song version is newer than the pinned one").
 
+Clicking a published revision opens an inspector with item/page stats and the same style of diff against the current draft. From there the draft can be reverted to that revision, or the revision can be loaded into the live session now or after the current item.
+
+Set-list names are unique among active set lists (case-insensitive). Creating a set list with an existing name does not duplicate it; the editor offers to update the original instead.
+
 ### Concurrency
 
 - Each revision has a `revision_no`; edits require `If-Match: <revision_no>`.

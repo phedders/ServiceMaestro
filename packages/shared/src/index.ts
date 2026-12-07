@@ -752,6 +752,45 @@ export interface SetlistRevisionInfo {
   createdBy: string | null;
 }
 
+export interface SetlistRevisionStats {
+  itemCount: number;
+  songCount: number;
+  textCount: number;
+  mediaCount: number;
+  uniqueSongCount: number;
+  pageCount: number;
+}
+
+export type SetlistRevisionChange =
+  | "added"
+  | "removed"
+  | "changed"
+  | "moved";
+
+export interface SetlistRevisionDiffEntry {
+  itemId: string | null;
+  kind: ItemKind;
+  title: string;
+  change: SetlistRevisionChange;
+  fields: string[];
+  revisionPosition: number | null;
+  currentPosition: number | null;
+}
+
+export interface SetlistRevisionDetail {
+  revision: SetlistRevisionInfo;
+  stats: SetlistRevisionStats;
+  currentStats: SetlistRevisionStats;
+  diff: SetlistRevisionDiffEntry[];
+}
+
+export interface SetlistRevisionRevertReport {
+  revisionNo: number;
+  restoredItems: number;
+  removedItems: number;
+  skippedItems: number;
+}
+
 export type LiveApplyMode = "after-current" | "now";
 
 export interface SetlistImportPreview {

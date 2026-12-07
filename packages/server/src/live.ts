@@ -20,7 +20,11 @@ import type {
   LiveAutoplayState,
   LiveState,
   PageOverride,
+  SetlistRevisionDiffEntry,
+  SetlistRevisionDetail,
   SetlistRevisionInfo,
+  SetlistRevisionRevertReport,
+  SetlistRevisionStats,
   Song,
   SongVerseOrder,
   TextFormat,
@@ -38,7 +42,7 @@ import { renderDisplayBackground } from "./display-background.js";
 import { getStinger } from "./stingers.js";
 import { renderTarpPages } from "./tarp-render.js";
 import { parsePageOverrides } from "./page-overrides.js";
-import { getSongVersion } from "./song-versions.js";
+import { getSongVersion, songVersionExists } from "./song-versions.js";
 import { listAssets } from "./assets.js";
 
 interface SnapshotItem extends RenderItem {
@@ -418,6 +422,325 @@ function mapRevision(row: {
     itemCount: count,
     createdAt: row.created_at,
     createdBy: row.created_by,
+  };
+}
+
+function revisionSnapshot(row: { snapshot_json: string }): SnapshotItem[] {
+  try {
+    const parsed = JSON.parse(row.snapshot_json) as unknown;
+    return Array.isArray(parsed) ? (parsed as SnapshotItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function revisionStats(items: SnapshotItem[]): SetlistRevisionStats {
+  const config = getDisplayConfig();
+  const options = {
+    maxWords: config.maxWords,
+    smartPageSplits: config.smartPageSplits,
+    smartWrapMinWords: config.smartWrapMinWords,
+    smartWrapModules: config.smartWrapModules,
+    textScale: config.textScale,
+  };
+  let pageCount = 0;
+  let songCount = 0;
+  let textCount = 0;
+  let mediaCount = 0;
+  const songs = new Set<string>();
+  for (const item of items) {
+    if (item.kind === "song") {
+      songCount += 1;
+      if (item.songId) songs.add(item.songId);
+    } else if (item.kind === "text") {
+      textCount += 1;
+    } else {
+      mediaCount += 1;
+    }
+    if (item.kind === "tarp") {
+      const content = parseTarpItemContent(item.content ?? "");
+      pageCount += content ? renderTarpPages(content.presentationId).length : 0;
+    } else {
+      pageCount += buildPages(item, 0, options).length;
+    }
+  }
+  return {
+    itemCount: items.length,
+    songCount,
+    textCount,
+    mediaCount,
+    uniqueSongCount: songs.size,
+    pageCount,
+  };
+}
+
+function revisionItemFields(
+  revision: SnapshotItem,
+  current: SnapshotItem,
+): string[] {
+  const fields: string[] = [];
+  if (revision.kind !== current.kind) fields.push("type");
+  if (revision.title !== current.title) fields.push("title");
+  if ((revision.songId ?? "") !== (current.songId ?? "")) fields.push("song");
+  if (
+    (revision.lyrics ?? "") !== (current.lyrics ?? "") ||
+    (revision.content ?? "") !== (current.content ?? "")
+  ) {
+    fields.push("content");
+  }
+  if (revision.transpose !== current.transpose) fields.push("transpose");
+  if ((revision.keyOverride ?? "") !== (current.keyOverride ?? "")) fields.push("key");
+  if (
+    (revision.maxLines ?? "") !== (current.maxLines ?? "") ||
+    (revision.maxLinesOverride ?? null) !== (current.maxLinesOverride ?? null)
+  ) {
+    fields.push("line limit");
+  }
+  if ((revision.verseOrder ?? "") !== (current.verseOrder ?? "")) {
+    fields.push("verse order");
+  }
+  if ((revision.backgroundId ?? "") !== (current.backgroundId ?? "")) {
+    fields.push("background");
+  }
+  if ((revision.stingerId ?? "") !== (current.stingerId ?? "")) {
+    fields.push("stinger");
+  }
+  if ((revision.notes ?? "") !== (current.notes ?? "")) fields.push("notes");
+  if (
+    JSON.stringify(revision.stingerPageOverrides ?? {}) !==
+    JSON.stringify(current.stingerPageOverrides ?? {})
+  ) {
+    fields.push("stinger page overrides");
+  }
+  if (
+    JSON.stringify(revision.pageOverrides ?? {}) !==
+    JSON.stringify(current.pageOverrides ?? {})
+  ) {
+    fields.push("page edits");
+  }
+  return fields;
+}
+
+/**
+ * Compare a published revision snapshot with the set list as it stands now.
+ * "added" means the item exists only in the current set list, "removed" means
+ * it exists only in the revision, so a revert restores it.
+ */
+function revisionDiff(
+  revisionItems: SnapshotItem[],
+  currentItems: SnapshotItem[],
+): SetlistRevisionDiffEntry[] {
+  const revisionById = new Map<string, { item: SnapshotItem; position: number }>();
+  revisionItems.forEach((item, position) => {
+    if (item.itemId) revisionById.set(item.itemId, { item, position });
+  });
+  const currentById = new Map<string, { item: SnapshotItem; position: number }>();
+  currentItems.forEach((item, position) => {
+    if (item.itemId) currentById.set(item.itemId, { item, position });
+  });
+
+  const entries: SetlistRevisionDiffEntry[] = [];
+  currentItems.forEach((item, position) => {
+    const previous = item.itemId ? revisionById.get(item.itemId) : undefined;
+    if (!previous) {
+      entries.push({
+        itemId: item.itemId,
+        kind: item.kind,
+        title: item.title,
+        change: "added",
+        fields: [],
+        revisionPosition: null,
+        currentPosition: position,
+      });
+      return;
+    }
+    const fields = revisionItemFields(previous.item, item);
+    if (fields.length) {
+      entries.push({
+        itemId: item.itemId,
+        kind: item.kind,
+        title: item.title,
+        change: "changed",
+        fields,
+        revisionPosition: previous.position,
+        currentPosition: position,
+      });
+    } else if (previous.position !== position) {
+      entries.push({
+        itemId: item.itemId,
+        kind: item.kind,
+        title: item.title,
+        change: "moved",
+        fields: [],
+        revisionPosition: previous.position,
+        currentPosition: position,
+      });
+    }
+  });
+  revisionItems.forEach((item, position) => {
+    if (!item.itemId || !currentById.has(item.itemId)) {
+      entries.push({
+        itemId: item.itemId,
+        kind: item.kind,
+        title: item.title,
+        change: "removed",
+        fields: [],
+        revisionPosition: position,
+        currentPosition: null,
+      });
+    }
+  });
+  return entries;
+}
+
+export function setlistRevisionDetail(
+  setlistId: string,
+  revisionId: string,
+): SetlistRevisionDetail | null {
+  const row = revisionRow(revisionId);
+  if (!row || row.setlist_id !== setlistId) return null;
+  const revisionItems = revisionSnapshot(row);
+  let currentItems: SnapshotItem[] = [];
+  try {
+    currentItems = resolveSetlistItems(setlistId).items;
+  } catch {
+    currentItems = [];
+  }
+  return {
+    revision: mapRevision(row),
+    stats: revisionStats(revisionItems),
+    currentStats: revisionStats(currentItems),
+    diff: revisionDiff(revisionItems, currentItems),
+  };
+}
+
+export function revertSetlistToRevision(
+  setlistId: string,
+  revisionId: string,
+): SetlistRevisionRevertReport | null {
+  const row = revisionRow(revisionId);
+  if (!row || row.setlist_id !== setlistId) return null;
+  const setlist = db
+    .prepare("SELECT id, background_id, stinger_id FROM setlists WHERE id = ?")
+    .get(setlistId) as
+    | { id: string; background_id: string | null; stinger_id: string | null }
+    | undefined;
+  if (!setlist) return null;
+  const snapshot = revisionSnapshot(row);
+  const currentIds = (
+    db
+      .prepare("SELECT id FROM setlist_items WHERE setlist_id = ?")
+      .all(setlistId) as Array<{ id: string }>
+  ).map((entry) => entry.id);
+  const revisionIds = new Set(
+    snapshot.map((item) => item.itemId).filter((id): id is string => Boolean(id)),
+  );
+  const removedItems = currentIds.filter((id) => !revisionIds.has(id)).length;
+
+  let restoredItems = 0;
+  let skippedItems = 0;
+  const insert = db.prepare(
+    `INSERT INTO setlist_items
+     (id, setlist_id, position, kind, song_id, title, content, content_source,
+      text_format, text_align, image_fit, background_id, stinger_id,
+      stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
+      verse_order, song_version_id, notes, page_overrides_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+
+  const restore = db.transaction(() => {
+    db.prepare("DELETE FROM setlist_items WHERE setlist_id = ?").run(setlistId);
+    snapshot.forEach((item, position) => {
+      if (item.kind === "song") {
+        const song = item.songId
+          ? (db
+              .prepare("SELECT id, lyrics FROM songs WHERE id = ?")
+              .get(item.songId) as { id: string; lyrics: string } | undefined)
+          : undefined;
+        if (!song) {
+          skippedItems += 1;
+          return;
+        }
+      }
+      const used = item.itemId
+        ? (db
+            .prepare("SELECT setlist_id FROM setlist_items WHERE id = ?")
+            .get(item.itemId) as { setlist_id: string } | undefined)
+        : undefined;
+      const itemId =
+        item.itemId && (!used || used.setlist_id === setlistId)
+          ? item.itemId
+          : randomUUID();
+
+      let content = item.content ?? null;
+      let songVersionId: string | null = null;
+      if (item.kind === "song" && item.songId) {
+        const version =
+          item.songVersionId && songVersionExists(item.songId, item.songVersionId)
+            ? getSongVersion(item.songId, item.songVersionId)
+            : null;
+        songVersionId = version?.id ?? null;
+        const song = db
+          .prepare("SELECT lyrics FROM songs WHERE id = ?")
+          .get(item.songId) as { lyrics: string } | undefined;
+        const sourceLyrics = version?.lyrics ?? song?.lyrics ?? "";
+        content =
+          (item.lyrics ?? "") === sourceLyrics ? null : (item.lyrics ?? null);
+      }
+
+      const backgroundId =
+        (item.backgroundId ?? null) === setlist.background_id
+          ? null
+          : item.backgroundId ??
+            (setlist.background_id ? NO_BACKGROUND_ID : null);
+      const stingerId =
+        (item.stingerId ?? null) === setlist.stinger_id
+          ? null
+          : item.stingerId ?? (setlist.stinger_id ? NO_STINGER_ID : null);
+      const stingerOverrides = item.stingerPageOverrides ?? {};
+      const pageOverrides = item.pageOverrides ?? {};
+
+      insert.run(
+        itemId,
+        setlistId,
+        position,
+        item.kind,
+        item.kind === "song" ? item.songId ?? null : null,
+        item.title,
+        content,
+        item.contentSource ?? "text",
+        item.format ?? null,
+        item.kind === "text" ? item.textAlign ?? "left" : null,
+        item.kind === "image" || item.kind === "image_list"
+          ? item.imageFit ?? "scale"
+          : "scale",
+        backgroundId,
+        stingerId,
+        Object.keys(stingerOverrides).length
+          ? JSON.stringify(stingerOverrides)
+          : null,
+        item.keyOverride ?? null,
+        item.transpose ?? 0,
+        Math.max(1, Math.min(30, Number(item.maxLines) || 4)),
+        item.maxLinesOverride ?? null,
+        item.verseOrder ?? null,
+        songVersionId,
+        item.notes ?? null,
+        Object.keys(pageOverrides).length ? JSON.stringify(pageOverrides) : null,
+      );
+      restoredItems += 1;
+    });
+    db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(
+      now(),
+      setlistId,
+    );
+  });
+  restore();
+  return {
+    revisionNo: row.revision_no,
+    restoredItems,
+    removedItems,
+    skippedItems,
   };
 }
 

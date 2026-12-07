@@ -16,7 +16,11 @@ import {
 import { db } from "../db.js";
 import { ensureSongVersion, songVersionExists } from "../song-versions.js";
 import { requireAuth, requirePermission } from "../auth.js";
-import { live } from "../live.js";
+import {
+  live,
+  revertSetlistToRevision,
+  setlistRevisionDetail,
+} from "../live.js";
 import { saveSetlistToGit, deleteSetlistFromGit, saveSongToGit } from "../git-store.js";
 import { buildPages, extractTextFormat } from "../render.js";
 import { getDisplayConfig } from "../display-config.js";
@@ -142,6 +146,30 @@ async function persistGit(id: string, request: FastifyRequest): Promise<void> {
   await saveSetlistToGit(id).catch((error) => request.log.warn({ err: error }, "git set list save failed"));
 }
 
+function activeSetlistNamed(
+  name: string,
+  excludeId?: string,
+): SetlistRow | undefined {
+  const row = db
+    .prepare(
+      `SELECT * FROM setlists
+       WHERE archived_at IS NULL
+         AND lower(trim(name)) = lower(trim(?))
+         ${excludeId ? "AND id <> ?" : ""}
+       LIMIT 1`,
+    )
+    .get(...(excludeId ? [name, excludeId] : [name])) as SetlistRow | undefined;
+  return row;
+}
+
+function duplicateNameResponse(row: SetlistRow) {
+  return {
+    error: `A set list named “${row.name}” already exists`,
+    code: "setlist-name-exists",
+    existing: mapSetlist(row),
+  };
+}
+
 function detail(id: string): SetlistDetail | null {  const row = db
     .prepare(
       `SELECT s.*, (SELECT COUNT(*) FROM setlist_items i WHERE i.setlist_id = s.id) AS item_count
@@ -226,6 +254,8 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const parsed = setlistInputSchema.safeParse(request.body);
       if (!parsed.success) return reply.code(400).send({ error: "Invalid set list", issues: parsed.error.issues });
+      const duplicate = activeSetlistNamed(parsed.data.name);
+      if (duplicate) return reply.code(409).send(duplicateNameResponse(duplicate));
       const id = randomUUID();
       const now = new Date().toISOString();
       db.prepare(
@@ -259,6 +289,10 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       const existing = db.prepare("SELECT * FROM setlists WHERE id = ?").get(id) as SetlistRow | undefined;
       if (!existing) return reply.code(404).send({ error: "Set list not found" });
       const data = parsed.data;
+      if (data.name !== undefined) {
+        const duplicate = activeSetlistNamed(data.name, id);
+        if (duplicate) return reply.code(409).send(duplicateNameResponse(duplicate));
+      }
       db.prepare(
         `UPDATE setlists SET name = ?, service_date = ?, service_time = ?, notes = ?,
          background_id = ?, stinger_id = ?, updated_at = ? WHERE id = ?`,
@@ -713,6 +747,35 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
     }
     return { revisions: live.listRevisions(id) };
   });
+
+  app.get(
+    "/api/setlists/:id/revisions/:revisionId",
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const { id, revisionId } = request.params as {
+        id: string;
+        revisionId: string;
+      };
+      const result = setlistRevisionDetail(id, revisionId);
+      if (!result) return reply.code(404).send({ error: "Revision not found" });
+      return result;
+    },
+  );
+
+  app.post(
+    "/api/setlists/:id/revisions/:revisionId/revert",
+    { preHandler: [requireAuth, requirePermission("setlists")] },
+    async (request, reply) => {
+      const { id, revisionId } = request.params as {
+        id: string;
+        revisionId: string;
+      };
+      const report = revertSetlistToRevision(id, revisionId);
+      if (!report) return reply.code(404).send({ error: "Revision not found" });
+      await persistGit(id, request);
+      return { setlist: detail(id), report };
+    },
+  );
 
   app.post(
     "/api/setlists/:id/publish",
