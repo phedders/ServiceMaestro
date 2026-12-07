@@ -1366,6 +1366,8 @@ export default function OutputsPage({
                 >
                   <option value="top-left">Top left</option>
                   <option value="top-right">Top right</option>
+                  <option value="center-left">Centre left</option>
+                  <option value="center-right">Centre right</option>
                   <option value="bottom-left">Bottom left</option>
                   <option value="bottom-right">Bottom right</option>
                 </select>

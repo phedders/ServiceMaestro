@@ -247,6 +247,8 @@ body.sm-output-configured.mode-image .sm-footer {
 }
 #sm-watermark-layer[data-position="top-left"] .sm-watermark { top: 3vh; left: 3vw; }
 #sm-watermark-layer[data-position="top-right"] .sm-watermark { top: 3vh; right: 3vw; }
+#sm-watermark-layer[data-position="center-left"] .sm-watermark { top: 50%; left: 3vw; transform: translateY(-50%); }
+#sm-watermark-layer[data-position="center-right"] .sm-watermark { top: 50%; right: 3vw; transform: translateY(-50%); }
 #sm-watermark-layer[data-position="bottom-left"] .sm-watermark { bottom: 3vh; left: 3vw; }
 #sm-watermark-layer[data-position="bottom-right"] .sm-watermark { bottom: 3vh; right: 3vw; }
 `;

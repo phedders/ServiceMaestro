@@ -22,11 +22,18 @@ test("display outputs default to no watermark and fill legacy configs", () => {
       label: "Legacy",
       template: "main",
     });
+    const sideCentre = shared.displayOutputSchema.parse({
+      id: "side-centre",
+      label: "Side centre",
+      template: "main",
+      watermark: { enabled: true, position: "center-left" },
+    });
     console.log(JSON.stringify({
       defaultWatermarks: Object.fromEntries(
         shared.DEFAULT_DISPLAY_OUTPUTS.map((output) => [output.id, output.watermark]),
       ),
       legacyWatermark: legacy.watermark,
+      sideCentrePosition: sideCentre.watermark.position,
     }));
   `;
 
@@ -53,6 +60,7 @@ test("display outputs default to no watermark and fill legacy configs", () => {
   };
 
   assert.deepEqual(data.legacyWatermark, expected);
+  assert.equal(data.sideCentrePosition, "center-left");
   assert.equal(Object.keys(data.defaultWatermarks).length, 5);
   for (const watermark of Object.values(data.defaultWatermarks)) {
     assert.deepEqual(watermark, expected);
