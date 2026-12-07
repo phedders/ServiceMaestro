@@ -13,6 +13,9 @@
   const clockLayer = document.createElement("div");
   clockLayer.id = "sm-clock-layer";
   document.body.appendChild(clockLayer);
+  const watermarkLayer = document.createElement("div");
+  watermarkLayer.id = "sm-watermark-layer";
+  document.body.appendChild(watermarkLayer);
   const fileLayer = document.createElement("div");
   fileLayer.id = "sm-file-layer";
   document.body.appendChild(fileLayer);
@@ -42,6 +45,7 @@
   let clockSettings = null;
   let clockMode = "";
   let clockTimer = null;
+  let watermarkKey = "";
 
   const OUTPUT_CSS = `
 body[data-target="main"] { --sm-output-base-font-size: clamp(2.2rem, 4.4vw, 5.5rem); }
@@ -217,6 +221,34 @@ body.sm-output-configured.mode-image .sm-footer {
   border-radius: 50%;
   background: currentColor;
 }
+
+#sm-watermark-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: none;
+  pointer-events: none;
+}
+#sm-watermark-layer.visible {
+  display: block;
+}
+.sm-watermark {
+  position: absolute;
+  width: var(--sm-watermark-size, 10vw);
+  opacity: var(--sm-watermark-opacity, 0.7);
+}
+.sm-watermark img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sm-watermark.halo img {
+  filter: var(--sm-watermark-halo, none);
+}
+#sm-watermark-layer[data-position="top-left"] .sm-watermark { top: 3vh; left: 3vw; }
+#sm-watermark-layer[data-position="top-right"] .sm-watermark { top: 3vh; right: 3vw; }
+#sm-watermark-layer[data-position="bottom-left"] .sm-watermark { bottom: 3vh; left: 3vw; }
+#sm-watermark-layer[data-position="bottom-right"] .sm-watermark { bottom: 3vh; right: 3vw; }
 `;
 
   function hexRgb(value, fallback) {
@@ -501,6 +533,49 @@ body.sm-output-configured.mode-image .sm-footer {
     }
     renderClock();
     if (!clockTimer) clockTimer = setInterval(renderClock, 500);
+  }
+
+  function applyWatermark(state) {
+    const output = state.outputs && state.outputs[outputId];
+    const watermark = output?.watermark ?? null;
+    if (!watermark?.enabled) {
+      watermarkLayer.classList.remove("visible");
+      if (watermarkKey) {
+        watermarkLayer.replaceChildren();
+        watermarkKey = "";
+      }
+      return;
+    }
+    const key = JSON.stringify([
+      watermark.imagePath,
+      watermark.position,
+      watermark.size,
+      watermark.opacity,
+      watermark.halo,
+    ]);
+    if (key !== watermarkKey) {
+      watermarkKey = key;
+      watermarkLayer.dataset.position = watermark.position;
+      watermarkLayer.style.setProperty("--sm-watermark-size", `${watermark.size}vw`);
+      watermarkLayer.style.setProperty("--sm-watermark-opacity", String(watermark.opacity));
+      watermarkLayer.style.setProperty(
+        "--sm-watermark-halo",
+        watermark.halo
+          ? "drop-shadow(0 0 0.25vw rgba(0, 0, 0, 0.9)) drop-shadow(0 0 0.65vw rgba(0, 0, 0, 0.55))"
+          : "none",
+      );
+      const wrap = document.createElement("div");
+      wrap.className = watermark.halo ? "sm-watermark halo" : "sm-watermark";
+      const image = document.createElement("img");
+      image.alt = "";
+      image.addEventListener("error", () => wrap.remove());
+      image.src = watermark.imagePath
+        ? `/display/images/file?path=${encodeURIComponent(watermark.imagePath)}&token=${encodeURIComponent(token)}`
+        : `/display/branding/logo?token=${encodeURIComponent(token)}`;
+      wrap.appendChild(image);
+      watermarkLayer.replaceChildren(wrap);
+    }
+    watermarkLayer.classList.add("visible");
   }
 
   let stingerCommitTimer = null;
@@ -1384,6 +1459,7 @@ body.sm-output-configured.mode-image .sm-footer {
 
     applyOutputConfig(state);
     applyClock(state);
+    applyWatermark(state);
 
     const template = templateFor(state);
     const contentElement = root.querySelector(".sm-content");

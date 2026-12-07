@@ -967,6 +967,32 @@ export const DEFAULT_CLOCK_SETTINGS: DisplayClockSettings = {
   hour12: false,
 };
 
+export type DisplayWatermarkPosition =
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right";
+
+export interface DisplayWatermarkSettings {
+  enabled: boolean;
+  /** Image-library path; null uses the branding logo. */
+  imagePath: string | null;
+  position: DisplayWatermarkPosition;
+  /** Width in viewport-width units. */
+  size: number;
+  opacity: number;
+  halo: boolean;
+}
+
+export const DEFAULT_WATERMARK_SETTINGS: DisplayWatermarkSettings = {
+  enabled: false,
+  imagePath: null,
+  position: "bottom-right",
+  size: 10,
+  opacity: 0.7,
+  halo: true,
+};
+
 export interface DisplayOutput {
   id: string;
   label: string;
@@ -1028,6 +1054,7 @@ export interface DisplayOutput {
     padding: number | null;
   };
   clock: DisplayClockSettings;
+  watermark: DisplayWatermarkSettings;
 }
 
 export interface DisplayOutputEntry extends DisplayOutput {
@@ -1093,6 +1120,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     },
     image: { maxHeightPercent: null, padding: null },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
+    watermark: { ...DEFAULT_WATERMARK_SETTINGS },
   },
   {
     id: "two-thirds",
@@ -1152,6 +1180,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     },
     image: { maxHeightPercent: 78, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
+    watermark: { ...DEFAULT_WATERMARK_SETTINGS },
   },
   {
     id: "full",
@@ -1211,6 +1240,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     },
     image: { maxHeightPercent: 100, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
+    watermark: { ...DEFAULT_WATERMARK_SETTINGS },
   },
   {
     id: "stage",
@@ -1270,6 +1300,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     },
     image: { maxHeightPercent: 78, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
+    watermark: { ...DEFAULT_WATERMARK_SETTINGS },
   },
   {
     id: "chords",
@@ -1329,6 +1360,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     },
     image: { maxHeightPercent: 78, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
+    watermark: { ...DEFAULT_WATERMARK_SETTINGS },
   },
 ];
 
@@ -3805,6 +3837,17 @@ const displayOutputImageSchema = z.object({
   padding: z.number().int().min(0).max(200).nullable().default(null),
 });
 
+const displayWatermarkSchema = z.object({
+  enabled: z.boolean().default(false),
+  imagePath: z.string().trim().max(2000).nullable().default(null),
+  position: z
+    .enum(["top-left", "top-right", "bottom-left", "bottom-right"])
+    .default("bottom-right"),
+  size: z.number().min(0.5).max(60).default(10),
+  opacity: z.number().min(0).max(1).default(0.7),
+  halo: z.boolean().default(true),
+});
+
 const displayClockSchema = z.object({
   enabled: z.boolean().default(false),
   mode: z.enum(["digital", "analog"]).default("digital"),
@@ -3864,6 +3907,7 @@ export const displayOutputSchema = z.object({
   content: displayOutputContentSchema.default({}),
   image: displayOutputImageSchema.default({}),
   clock: displayClockSchema.default({}),
+  watermark: displayWatermarkSchema.default({}),
 });
 
 export const displayOutputInputSchema = displayOutputSchema;

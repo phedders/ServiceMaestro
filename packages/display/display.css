@@ -832,6 +832,7 @@ body.sm-file-mode { background: #000; }
 body.sm-file-mode #sm-root,
 body.sm-file-mode #sm-background-layer,
 body.sm-file-mode #sm-clock-layer,
+body.sm-file-mode #sm-watermark-layer,
 body.sm-file-mode #sm-stinger-layer {
   display: none !important;
 }

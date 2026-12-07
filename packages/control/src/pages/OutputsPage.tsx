@@ -10,6 +10,8 @@ import {
   type DisplayOutputTemplate,
   type DisplayTheme,
   type DisplayViewLink,
+  type DisplayWatermarkPosition,
+  type ImageAsset,
   type SongFileFallback,
   type SongFileKind,
 } from "@sm/shared";
@@ -116,6 +118,7 @@ export default function OutputsPage({
   const [outputs, setOutputs] = useState<DisplayOutputEntry[]>([]);
   const [views, setViews] = useState<DisplayViewLink[]>([]);
   const [themes, setThemes] = useState<DisplayTheme[]>([]);
+  const [images, setImages] = useState<ImageAsset[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DisplayOutput | null>(null);
   const [creatingScope, setCreatingScope] = useState<DisplayOutputScope | null>(null);
@@ -131,14 +134,16 @@ export default function OutputsPage({
   async function load() {
     setLoading(true);
     try {
-      const [result, viewResult, configResult] = await Promise.all([
+      const [result, viewResult, configResult, imageResult] = await Promise.all([
         api.outputs(),
         api.displayViews(),
         api.displayConfig(),
+        api.images().catch(() => ({ root: "", images: [] as ImageAsset[] })),
       ]);
       setOutputs(result.outputs);
       setViews(viewResult.views);
       setThemes(configResult.config.themes ?? []);
+      setImages(imageResult.images);
       if (selectedId) {
         const current = result.outputs.find((entry) => entry.id === selectedId);
         if (current) setDraft(clone(current));
@@ -318,6 +323,15 @@ export default function OutputsPage({
     );
   }
 
+  function setWatermark<K extends keyof DisplayOutput["watermark"]>(
+    key: K,
+    value: DisplayOutput["watermark"][K],
+  ) {
+    setDraft((current) =>
+      current ? { ...current, watermark: { ...current.watermark, [key]: value } } : current,
+    );
+  }
+
   function clockStyleValue(clock: DisplayOutput["clock"]): "analog" | "digital24" | "digital12" {
     if (clock.mode === "analog") return "analog";
     return clock.hour12 ? "digital12" : "digital24";
@@ -458,6 +472,11 @@ export default function OutputsPage({
               : []),
             { label: "Image", before: baselineOutput.image, after: draft.image },
             { label: "Clock", before: baselineOutput.clock, after: draft.clock },
+            {
+              label: "Watermark",
+              before: baselineOutput.watermark,
+              after: draft.watermark,
+            },
           ])
         : [];
 
@@ -1304,6 +1323,91 @@ export default function OutputsPage({
               The clock is an overlay on this output, independent of the live content. It is useful
               on a stage/confidence monitor where the speaker needs the time while lyrics are blank
               or changing.
+            </p>
+          </section>
+
+          <section className="output-form-section">
+            <h3>Logo / watermark</h3>
+            <div className="output-form-grid">
+              <label className="checkbox output-checkbox">
+                <input
+                  type="checkbox"
+                  checked={draft.watermark.enabled}
+                  onChange={(event) => setWatermark("enabled", event.target.checked)}
+                />
+                Show fixed logo / watermark
+              </label>
+              <label>
+                Image
+                <select
+                  value={draft.watermark.imagePath ?? ""}
+                  onChange={(event) =>
+                    setWatermark("imagePath", event.target.value || null)
+                  }
+                >
+                  <option value="">Branding logo</option>
+                  {images.map((image) => (
+                    <option key={image.path} value={image.path}>
+                      {image.path}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Corner
+                <select
+                  value={draft.watermark.position}
+                  onChange={(event) =>
+                    setWatermark(
+                      "position",
+                      event.target.value as DisplayWatermarkPosition,
+                    )
+                  }
+                >
+                  <option value="top-left">Top left</option>
+                  <option value="top-right">Top right</option>
+                  <option value="bottom-left">Bottom left</option>
+                  <option value="bottom-right">Bottom right</option>
+                </select>
+              </label>
+              <label>
+                Size (vw)
+                <input
+                  type="number"
+                  min={0.5}
+                  max={60}
+                  step={0.5}
+                  value={draft.watermark.size}
+                  onChange={(event) =>
+                    setWatermark("size", numberValue(event.target.value, 10))
+                  }
+                />
+              </label>
+              <label>
+                Opacity · {Math.round(draft.watermark.opacity * 100)}%
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(draft.watermark.opacity * 100)}
+                  onChange={(event) =>
+                    setWatermark("opacity", Number(event.target.value) / 100)
+                  }
+                />
+              </label>
+              <label className="checkbox output-checkbox">
+                <input
+                  type="checkbox"
+                  checked={draft.watermark.halo}
+                  onChange={(event) => setWatermark("halo", event.target.checked)}
+                />
+                Halo / shadow
+              </label>
+            </div>
+            <p className="hint">
+              A fixed overlay on this output. Choose the branding logo or an image from the image
+              library (upload logos under Images), pin it to a corner, then set its size, opacity
+              and halo. The watermark stays visible while pages are blank or changing.
             </p>
           </section>
 

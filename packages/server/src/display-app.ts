@@ -21,7 +21,7 @@ import { readPreview } from "./preview-store.js";
 import { listDisplayOutputs, resolveDisplayOutput } from "./display-outputs.js";
 import { getAsset } from "./assets.js";
 import { outputSelectorDocument } from "./display-output-selector.js";
-import { getBranding } from "./branding.js";
+import { brandingLogo, getBranding } from "./branding.js";
 import { installSecurityHeaders } from "./security.js";
 import type { DisplayOutputEntry, DisplayOutputTemplate, LiveState } from "@sm/shared";
 
@@ -153,6 +153,21 @@ export async function registerDisplayRoutes(
       .header("content-disposition", 'attachment; filename="service-maestro-ca.crt"')
       .header("cache-control", "public, max-age=86400")
       .send(fs.readFileSync(file));
+  });
+
+  app.get("/display/branding/logo", async (request, reply) => {
+    const query = request.query as { token?: string };
+    const cookies = parseCookies(request.headers.cookie);
+    const user = options.allowSessionImages ? userForToken(cookies[COOKIE_NAME]) : null;
+    if (!user && requireToken && query.token !== OUTPUT_TOKEN) {
+      return reply.code(401).send({ error: "Unauthorized" });
+    }
+    const logo = brandingLogo();
+    if (!logo) return reply.code(404).send({ error: "Logo not found" });
+    return reply
+      .type(logo.mime)
+      .header("cache-control", "no-cache")
+      .send(fs.readFileSync(logo.path));
   });
 
   app.get("/display/images/file", async (request, reply) => {

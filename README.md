@@ -56,7 +56,7 @@ grant model, iframe setup and nginx reverse-proxy recipe. Mixer Maestro packages
 
 - Lower-third, full-screen, centered two-thirds, stage and chords outputs.
 - Plain-HTML display pages for OBS Browser Sources and ordinary browsers.
-- Configurable templates, fonts, colours, backgrounds, fades, clocks and page limits.
+- Configurable templates, fonts, colours, backgrounds, fades, clocks, corner logos/watermarks and page limits.
 - Global and per-item backgrounds, transition stingers, images and image-sequence playback.
 - Tarp presentations with independent normal and lower-third layouts.
 - External Canva/PowerPoint/Google Slides presentation embedding or window launching.
