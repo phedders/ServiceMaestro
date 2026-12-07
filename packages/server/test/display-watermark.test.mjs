@@ -28,12 +28,26 @@ test("display outputs default to no watermark and fill legacy configs", () => {
       template: "main",
       watermark: { enabled: true, position: "center-left" },
     });
+    const topCentre = shared.displayOutputSchema.parse({
+      id: "top-centre",
+      label: "Top centre",
+      template: "main",
+      watermark: { enabled: true, position: "top-center" },
+    });
+    const bottomCentre = shared.displayOutputSchema.parse({
+      id: "bottom-centre",
+      label: "Bottom centre",
+      template: "main",
+      watermark: { enabled: true, position: "bottom-center" },
+    });
     console.log(JSON.stringify({
       defaultWatermarks: Object.fromEntries(
         shared.DEFAULT_DISPLAY_OUTPUTS.map((output) => [output.id, output.watermark]),
       ),
       legacyWatermark: legacy.watermark,
       sideCentrePosition: sideCentre.watermark.position,
+      topCentrePosition: topCentre.watermark.position,
+      bottomCentrePosition: bottomCentre.watermark.position,
     }));
   `;
 
@@ -61,6 +75,8 @@ test("display outputs default to no watermark and fill legacy configs", () => {
 
   assert.deepEqual(data.legacyWatermark, expected);
   assert.equal(data.sideCentrePosition, "center-left");
+  assert.equal(data.topCentrePosition, "top-center");
+  assert.equal(data.bottomCentrePosition, "bottom-center");
   assert.equal(Object.keys(data.defaultWatermarks).length, 5);
   for (const watermark of Object.values(data.defaultWatermarks)) {
     assert.deepEqual(watermark, expected);

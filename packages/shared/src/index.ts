@@ -969,10 +969,12 @@ export const DEFAULT_CLOCK_SETTINGS: DisplayClockSettings = {
 
 export type DisplayWatermarkPosition =
   | "top-left"
+  | "top-center"
   | "top-right"
   | "center-left"
   | "center-right"
   | "bottom-left"
+  | "bottom-center"
   | "bottom-right";
 
 export interface DisplayWatermarkSettings {
@@ -3845,10 +3847,12 @@ const displayWatermarkSchema = z.object({
   position: z
     .enum([
       "top-left",
+      "top-center",
       "top-right",
       "center-left",
       "center-right",
       "bottom-left",
+      "bottom-center",
       "bottom-right",
     ])
     .default("bottom-right"),
