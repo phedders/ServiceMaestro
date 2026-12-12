@@ -13,6 +13,7 @@ This GHCR image contains the installable Service Maestro packages:
 - `AV-WS-Bridge-<version>-macos-arm64.zip`
 - `AV-WS-Bridge-<version>-macos-amd64.zip`
 - Windows and macOS desktop ZIPs
+- Linux AppImages for the desktop, server, CLI, AV-WS-Bridge and streamer
 - `SHA256SUMS`
 
 Pull and extract the bundle:

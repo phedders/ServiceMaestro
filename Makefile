@@ -16,7 +16,7 @@ PACKAGE_BUNDLE_DIR ?= dist/package-bundle
 IMAGE_TAGS = --tag "$(IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest")
 PACKAGES_IMAGE_TAGS = --tag "$(PACKAGES_IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(PACKAGES_IMAGE):latest")
 
-.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages streamer streamer-ndi streamer-image deb desktop desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages package-bundle package-bundle-image login publish publish-all
+.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages streamer streamer-ndi streamer-image deb desktop desktop-linux desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages appimages package-bundle package-bundle-image login publish publish-all
 
 help:
 	@printf '%s\n' \
@@ -35,6 +35,8 @@ help:
 		'  make server-rpm       Build the server RPM and SRPM' \
 		'  make packages         Build CLI and server packages' \
 		'  make desktop          Build Windows and macOS desktop ZIPs' \
+		'  make desktop-linux    Build the Linux desktop tarball used by AppImages' \
+		'  make appimages        Build AppImages for every component' \
 		'  make desktop-windows  Build the Windows desktop ZIP' \
 		'  make desktop-macos    Build both macOS desktop ZIPs' \
 		'  make all-packages     Build all CLI, server and desktop packages' \
@@ -128,13 +130,20 @@ packages: deb server-packages
 desktop:
 	VERSION="$(VERSION)" python3 packaging/desktop/build.py
 
+desktop-linux:
+	VERSION="$(VERSION)" python3 packaging/desktop/build.py --target linux-x64
+
+appimages: desktop-linux packages av-ws-bridge-packages streamer
+	VERSION="$(VERSION)" python3 packaging/appimage/build.py --version "$(VERSION)"
+	file dist/appimage/*.AppImage
+
 desktop-windows:
 	VERSION="$(VERSION)" python3 packaging/desktop/build.py --target windows-x64
 
 desktop-macos:
 	VERSION="$(VERSION)" python3 packaging/desktop/build.py --target macos-arm64 --target macos-x64
 
-all-packages: packages desktop av-ws-bridge-packages
+all-packages: packages desktop av-ws-bridge-packages streamer appimages
 
 package-bundle: all-packages
 	rm -rf "$(PACKAGE_BUNDLE_DIR)"
@@ -147,6 +156,7 @@ package-bundle: all-packages
 	cp dist/av-ws-bridge/*.deb "$(PACKAGE_BUNDLE_DIR)/"
 	cp dist/av-ws-bridge/*.rpm "$(PACKAGE_BUNDLE_DIR)/"
 	cp dist/av-ws-bridge/*.zip "$(PACKAGE_BUNDLE_DIR)/"
+	cp dist/appimage/*.AppImage "$(PACKAGE_BUNDLE_DIR)/"
 	cp packaging/packages/README.md "$(PACKAGE_BUNDLE_DIR)/README.md"
 	cd "$(PACKAGE_BUNDLE_DIR)" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS
 	@echo "Package bundle: $(PACKAGE_BUNDLE_DIR)"

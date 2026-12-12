@@ -308,6 +308,7 @@ make deb                # CLI Debian package
 make server-packages    # server .deb, .rpm and .src.rpm
 make av-ws-bridge-packages  # bridge .deb, .rpm, ZIPs and raw binaries
 make desktop            # Windows and macOS desktop ZIPs
+make appimages           # AppImages for desktop, server, CLI, AV-WS-Bridge and streamer
 make package-bundle     # all packages plus SHA256SUMS
 make publish-all        # build everything and push the image and package bundle to GHCR
 ```

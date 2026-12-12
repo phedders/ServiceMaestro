@@ -232,6 +232,7 @@ gh workflow run packages-pages.yml --repo phedders/ServiceMaestro
 `.src.rpm`, AV-WS-Bridge `.deb`/`.rpm`/ZIP packages and desktop ZIPs. It then pushes:
 
 - the container image to `ghcr.io/phedders/servicemaestro:<version>` and `:latest`
+- AppImages for the desktop, server, CLI, AV-WS-Bridge and streamer components
 - a package bundle image to `ghcr.io/phedders/servicemaestro-packages:<version>`
   and `:latest`
 

@@ -44,6 +44,9 @@ jobs:
       - name: Build AV-WS-Bridge packages
         run: make av-ws-bridge-packages
 
+      - name: Build AppImages
+        run: make appimages
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -63,6 +66,7 @@ jobs:
             dist/av-ws-bridge/av-ws-bridge-windows-*
             dist/av-ws-bridge/av-ws-bridge-darwin-*
             dist/av-ws-bridge/*SHA256SUMS
+            dist/appimage/*.AppImage
           if-no-files-found: error
 
       - name: Attach packages to release
@@ -84,3 +88,4 @@ jobs:
             dist/av-ws-bridge/av-ws-bridge-windows-*
             dist/av-ws-bridge/av-ws-bridge-darwin-*
             dist/av-ws-bridge/*SHA256SUMS
+            dist/appimage/*.AppImage
