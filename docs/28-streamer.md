@@ -109,3 +109,37 @@ the installed NDI runtime's effective path.
 3. Enter `streamer-host:port` in **Manual IP**.
 
 Teleport carries JPEG video packets over TCP. Audio is not sent.
+
+## Docker Compose
+
+`compose.yaml` includes an optional `sm-streamer` service using
+`Dockerfile.streamer`.
+
+It runs with **host networking**:
+
+- NDI discovery and multicast need the host network; Docker bridge networking
+  breaks mDNS discovery.
+- OBS Teleport TCP ports chosen per output are exposed directly on the host, so
+  no fixed port range is mapped.
+- The streamer API listens on host port `47990`. Keep `SM_STREAMER_TOKEN` set
+  because the API is reachable from the host/LAN; the main container reaches it
+  through `host.docker.internal`.
+
+The main server needs these settings (already in `compose.yaml`):
+
+```yaml
+SM_STREAMER_URL: http://host.docker.internal:47990
+SM_STREAMER_TOKEN: ${SM_STREAMER_TOKEN:-change-me-streamer}
+SM_STREAMER_DISPLAY_URL: http://127.0.0.1:6112
+```
+
+`SM_STREAMER_DISPLAY_URL` is the host-published display port. Change it if the
+display port is mapped somewhere other than `6112`.
+
+If host networking is unavailable, run the streamer on the bridge instead and
+publish `47990` plus every Teleport port configured in Outputs. NDI discovery
+will then generally require manual source configuration and may not work across
+the bridge.
+
+NDI is only available when the streamer image is built with the NDI SDK; the
+default `Dockerfile.streamer` build provides Teleport.

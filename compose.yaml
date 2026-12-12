@@ -4,6 +4,8 @@ services:
     image: service-maestro:dev
     container_name: service-maestro
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "6111:${SM_PORT:-8080}"
       - "6112:${SM_DISPLAY_PORT:-8081}"
@@ -45,6 +47,9 @@ services:
       SM_MIXER_MAESTRO_URL: ${SM_MIXER_MAESTRO_URL:-}
       SM_MIXER_MAESTRO_SECRET: ${SM_MIXER_MAESTRO_SECRET:-}
       SM_MIXER_MAESTRO_TTL_SECONDS: ${SM_MIXER_MAESTRO_TTL_SECONDS:-60}
+      SM_STREAMER_URL: ${SM_STREAMER_URL:-http://host.docker.internal:47990}
+      SM_STREAMER_TOKEN: ${SM_STREAMER_TOKEN:-change-me-streamer}
+      SM_STREAMER_DISPLAY_URL: ${SM_STREAMER_DISPLAY_URL:-http://127.0.0.1:6112}
       SM_GIT_ENABLED: ${SM_GIT_ENABLED:-true}
       SM_GIT_AUTO_SAVE: ${SM_GIT_AUTO_SAVE:-true}
       SM_GIT_AUTO_PUSH: ${SM_GIT_AUTO_PUSH:-true}
@@ -76,3 +81,34 @@ services:
       - ALL
     mem_limit: 512m
     cpus: 1.0
+
+  # Optional NDI / OBS Teleport output companion.
+  #
+  # Host networking is deliberate: NDI discovery and multicast need the host
+  # network, and the Teleport TCP ports configured in Outputs are exposed
+  # directly without a fixed port range. Keep SM_STREAMER_TOKEN set because the
+  # API listens on the host network.
+  sm-streamer:
+    build:
+      context: .
+      dockerfile: Dockerfile.streamer
+    image: service-maestro-streamer:dev
+    container_name: service-maestro-streamer
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - service-maestro
+    environment:
+      SM_STREAMER_ADDR: 0.0.0.0:47990
+      SM_STREAMER_TOKEN: ${SM_STREAMER_TOKEN:-change-me-streamer}
+      SM_CHROMIUM: /usr/bin/chromium
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    shm_size: 256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 2g
+    cpus: 2.0
