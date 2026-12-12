@@ -855,7 +855,7 @@ export function buildPages(
       {
         index: 0,
         section: null,
-        html: `<div class="slide-video fit-${item.imageFit ?? "scale"}"><video src="${escapeHtml(url)}" autoplay muted playsinline preload="auto"></video><div class="video-title">${escapeHtml(item.title)}</div></div>`,
+        html: `<div class="slide-video fit-${item.imageFit ?? "scale"}"><video src="${escapeHtml(url)}" playsinline preload="auto"></video><div class="video-title">${escapeHtml(item.title)}</div></div>`,
         source: relative,
       },
     ];

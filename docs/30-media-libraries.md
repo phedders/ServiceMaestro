@@ -88,9 +88,12 @@ Each output has its own **Videos** section:
 - **Play video audio** — unmute video-item audio. Off by default, except for the
   lower-third/main output.
 
-If a browser blocks unmuted autoplay, the display falls back to muted playback
-rather than freezing. Video backgrounds remain muted and loop independently of
-these switches.
+Video items are started by the display script so audio can be enabled before
+playback begins. If a browser blocks unmuted autoplay, the display falls back to
+muted playback rather than freezing. Blanking, hiding videos or switching to an
+alternate song file pauses video playback and stops its audio; unblanking
+resumes it. Video backgrounds remain muted and loop independently of these
+switches.
 
 ## Transport video position
 

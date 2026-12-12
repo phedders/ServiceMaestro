@@ -551,22 +551,26 @@ body.sm-output-configured.mode-video .sm-footer {
     if (!clockTimer) clockTimer = setInterval(renderClock, 500);
   }
 
-  function applyVideoPlayback(state) {
+  function applyVideoPlayback(state, blank) {
     const output = state.outputs && state.outputs[outputId];
+    const show = output?.video?.show !== false;
     const audio = output?.video?.audio === true;
     document.querySelectorAll(".slide-video video").forEach((video) => {
+      if (blank || !show) {
+        video.pause();
+        video.muted = true;
+        return;
+      }
       video.muted = !audio;
-      if (audio) {
-        const playing = video.play();
-        if (playing && typeof playing.catch === "function") {
-          playing.catch(() => {
-            // Browsers can block unmuted autoplay until the display is
-            // interacted with. Fall back to muted playback rather than
-            // leaving a frozen frame.
-            video.muted = true;
-            video.play().catch(() => {});
-          });
-        }
+      const playing = video.play();
+      if (playing && typeof playing.catch === "function") {
+        playing.catch(() => {
+          // Browsers can block unmuted autoplay until the display is
+          // interacted with. Fall back to muted playback rather than
+          // leaving a frozen frame.
+          video.muted = true;
+          video.play().catch(() => {});
+        });
       }
     });
   }
@@ -1398,6 +1402,10 @@ body.sm-output-configured.mode-video .sm-footer {
   }
 
   function applyAlternateFile(asset) {
+    document.querySelectorAll(".slide-video video").forEach((video) => {
+      video.pause();
+      video.muted = true;
+    });
     fileModeActive = true;
     document.body.classList.add("sm-file-mode");
     document.body.classList.remove("blank", "idle", "sm-fading", "sm-text-fading");
@@ -1517,7 +1525,7 @@ body.sm-output-configured.mode-video .sm-footer {
 
     applyOutputConfig(state);
     applyClock(state);
-    applyVideoPlayback(state);
+    applyVideoPlayback(state, blank);
     if (!pageChanged) applyVideoSeek(state);
     applyWatermark(state);
 
@@ -1575,7 +1583,7 @@ body.sm-output-configured.mode-video .sm-footer {
       // audio setting immediately rather than waiting for the next live
       // snapshot, otherwise the video starts muted and audio can lag by
       // seconds.
-      applyVideoPlayback(state);
+      applyVideoPlayback(state, blank);
       applyVideoSeek(state);
       markWrappedLines();
       startHalfScroll();
