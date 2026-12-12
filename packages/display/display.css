@@ -205,7 +205,7 @@ body.sm-not-live #sm-file-layer {
 }
 
 body.sm-not-live #sm-background-layer {
-  opacity: 0.55;
+  opacity: calc(var(--sm-background-opacity, 1) * 0.55);
 }
 
 /* While not live, keep the page readable but remove emphasis so it cannot be
@@ -331,7 +331,7 @@ body.sm-clock-visible .tarp-object-text {
   overflow: hidden;
   pointer-events: none;
   background: #000;
-  opacity: 1;
+  opacity: var(--sm-background-opacity, 1);
   transition: opacity 320ms ease;
 }
 
@@ -361,7 +361,7 @@ body.idle #sm-background-layer {
 
 body.sm-keep-background.blank #sm-background-layer,
 body.sm-keep-background.idle #sm-background-layer {
-  opacity: 1;
+  opacity: var(--sm-background-opacity, 1);
 }
 
 #sm-stinger-layer {

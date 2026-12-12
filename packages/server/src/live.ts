@@ -886,7 +886,9 @@ class LiveService {
         : [],
       songAssets: item?.songId ? listAssets(item.songId) : [],
       queuedSongAssets: queuedItem?.songId ? listAssets(queuedItem.songId) : [],
-      background: itemBackground ?? (configuredBackground ? { render: configuredBackground } : null),
+      background:
+        itemBackground ??
+        (configuredBackground ? { render: configuredBackground, global: true } : null),
       templates: resolveTemplates(this.active.setlistId),
       outputs: displayOutputsMap(),
       displayConfig: config,

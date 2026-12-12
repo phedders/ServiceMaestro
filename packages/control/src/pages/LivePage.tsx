@@ -159,6 +159,7 @@ export default function LivePage({
       textScale: 1,
       fontSizeUnit: "responsive",
       background: { type: "none" },
+      backgroundOpacity: 1,
       keepBackgroundOnBlank: false,
       maxLines: 4,
       maxWords: 90,
@@ -551,6 +552,11 @@ export default function LivePage({
       label: "Background",
       before: savedDisplayConfig.background,
       after: displayConfig.background,
+    },
+    {
+      label: "Background opacity",
+      before: savedDisplayConfig.backgroundOpacity,
+      after: displayConfig.backgroundOpacity,
     },
     {
       label: "Keep background when blank",
@@ -1001,6 +1007,22 @@ export default function LivePage({
                   </select>
                 </label>
               )}
+              <label className="display-background-wide">
+                Background opacity · {Math.round(displayConfig.backgroundOpacity * 100)}%
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={Math.round(displayConfig.backgroundOpacity * 100)}
+                  onChange={(event) =>
+                    setDisplayConfig((current) => ({
+                      ...current,
+                      backgroundOpacity: Number(event.target.value) / 100,
+                    }))
+                  }
+                />
+              </label>
               <label className="checkbox display-background-wide">
                 <input
                   type="checkbox"

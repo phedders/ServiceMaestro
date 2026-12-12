@@ -942,6 +942,8 @@ export interface DisplayConfig {
   textScale: number;
   fontSizeUnit: DisplayFontSizeUnit;
   background: DisplayBackground;
+  /** Opacity of the global background layer, from 0 to 1. */
+  backgroundOpacity: number;
   /** Keep the global background visible while pages are blank or idle. */
   keepBackgroundOnBlank: boolean;
   maxLines: number;
@@ -2512,7 +2514,7 @@ export interface LiveState {
   items: LiveItemSummary[];
   songAssets?: SongAsset[];
   queuedSongAssets?: SongAsset[];
-  background?: { render: string } | null;
+  background?: { render: string; global?: boolean } | null;
   templates?: Record<string, DisplayTemplate>;
   outputs?: Record<string, DisplayOutput>;
   displayConfig?: DisplayConfig;
@@ -3939,6 +3941,7 @@ export const displayConfigSchema = z.object({
   textScale: z.number().min(0.5).max(2.5),
   fontSizeUnit: z.enum(["responsive", "vmin"]).default("responsive"),
   background: displayBackgroundSchema.default({ type: "none" }),
+  backgroundOpacity: z.number().min(0).max(1).default(1),
   keepBackgroundOnBlank: z.boolean().default(false),
   maxLines: z.number().int().min(1).max(30),
   maxWords: z.number().int().min(1).max(500).default(90),

@@ -185,6 +185,7 @@ db.exec(`
     text_scale REAL NOT NULL,
     font_size_unit TEXT NOT NULL DEFAULT 'responsive',
     background_json TEXT NOT NULL DEFAULT '{"type":"none"}',
+    background_opacity REAL NOT NULL DEFAULT 1,
     keep_background_on_blank INTEGER NOT NULL DEFAULT 0,
     max_lines INTEGER NOT NULL,
     max_words INTEGER NOT NULL DEFAULT 90,
@@ -389,6 +390,7 @@ ensureColumn("service_sessions", "revision_id", "TEXT");
 ensureColumn("service_sessions", "pending_json", "TEXT");
 ensureColumn("display_config", "font_size_unit", "TEXT NOT NULL DEFAULT 'responsive'");
 ensureColumn("display_config", "background_json", "TEXT NOT NULL DEFAULT '{\"type\":\"none\"}'");
+ensureColumn("display_config", "background_opacity", "REAL NOT NULL DEFAULT 1");
 ensureColumn("display_config", "keep_background_on_blank", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("display_config", "max_words", "INTEGER NOT NULL DEFAULT 90");
 

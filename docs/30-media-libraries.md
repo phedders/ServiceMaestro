@@ -80,6 +80,9 @@ Video backgrounds:
 - loop continuously
 - play muted
 - cover the output without changing aspect ratio
+- use the global **Background opacity** setting from Live → Background; lower
+  values dim the background behind the page without affecting item or set-list
+  backgrounds
 - use the normal output blanking/offline behaviour, unless
   **Keep this background when pages are blank** is enabled in Live → Background,
   in which case the background stays visible while the set-list pages are blanked

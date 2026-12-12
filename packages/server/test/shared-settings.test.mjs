@@ -69,6 +69,7 @@ test("reads, applies and merges the shared settings file", () => {
       ...getDisplayConfig(),
       fontFamily: '"Lora", Georgia, serif',
       textColor: "#112233",
+      backgroundOpacity: 0.45,
       keepBackgroundOnBlank: true,
       maxLines: 6,
       maxWords: 70,
@@ -180,10 +181,12 @@ test("reads, applies and merges the shared settings file", () => {
   assert.equal(data.read.appSettings.pageIdShortcuts["Verse 1"], "v1");
   assert.equal(data.read.displayConfig.fontFamily, '"Lora", Georgia, serif');
   assert.equal(data.read.displayConfig.maxLines, 6);
+  assert.equal(data.read.displayConfig.backgroundOpacity, 0.45);
   assert.equal(data.read.displayConfig.keepBackgroundOnBlank, true);
   assert.equal(data.read.backgroundColors.primary, "#040506");
   assert.equal(data.applied.appSettings.pageNavigation, "next-item");
   assert.equal(data.applied.displayConfig.maxWords, 70);
+  assert.equal(data.applied.displayConfig.backgroundOpacity, 0.45);
   assert.equal(data.applied.displayConfig.keepBackgroundOnBlank, true);
   assert.equal(data.applied.backgroundColors.accent, "#0a0b0c");
   assert.equal(data.applied.mqttBroker, "mqtt://shared.example:1883");

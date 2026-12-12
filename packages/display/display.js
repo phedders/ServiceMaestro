@@ -310,6 +310,17 @@ body.sm-output-configured.mode-video .sm-footer {
       : config.textScale ?? 1;
     const vars = document.documentElement.style;
     vars.setProperty("--sm-text-scale", String(baseScale));
+    const configuredBackgroundOpacity = Number(
+      state.background?.global ? config.backgroundOpacity : 1,
+    );
+    vars.setProperty(
+      "--sm-background-opacity",
+      String(
+        Number.isFinite(configuredBackgroundOpacity)
+          ? Math.min(1, Math.max(0, configuredBackgroundOpacity))
+          : 1,
+      ),
+    );
     vars.setProperty("--sm-text-color", config.textColor || "#ffffff");
     vars.setProperty(
       "--sm-font-family",
