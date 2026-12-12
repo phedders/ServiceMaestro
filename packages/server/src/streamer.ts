@@ -44,6 +44,8 @@ function headers(): Record<string, string> {
   return value;
 }
 
+let lastPushOk: boolean | null = null;
+
 export async function pushStreamerConfig(): Promise<boolean> {
   try {
     const response = await fetch(`${STREAMER_URL}/v1/config`, {
@@ -52,8 +54,21 @@ export async function pushStreamerConfig(): Promise<boolean> {
       body: JSON.stringify(streamerConfigPayload()),
       signal: AbortSignal.timeout(3000),
     });
-    return response.ok;
-  } catch {
+    if (!response.ok) throw new Error(`streamer responded ${response.status}`);
+    if (lastPushOk === false) {
+      console.info(`[streamer] connected to ${STREAMER_URL}`);
+    }
+    lastPushOk = true;
+    return true;
+  } catch (error) {
+    if (lastPushOk !== false) {
+      console.warn(
+        `[streamer] cannot reach ${STREAMER_URL}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+    lastPushOk = false;
     return false;
   }
 }

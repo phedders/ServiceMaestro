@@ -1,8 +1,13 @@
 FROM golang:1.25-trixie AS build
 WORKDIR /src
-ARG SM_VERSION=dev
+ARG SM_VERSION=
+COPY package.json ./package.json
 COPY streamer/ ./
-RUN go build -trimpath -ldflags "-s -w -X main.version=${SM_VERSION}" -o /out/service-maestro-streamer .
+RUN VERSION="${SM_VERSION}"; \
+    if [ -z "$VERSION" ]; then \
+      VERSION="$(sed -n 's/^[[:space:]]*"version": "\([^"]*\)".*/\1/p' package.json | head -n1)"; \
+    fi; \
+    go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/service-maestro-streamer .
 
 FROM debian:trixie-slim
 RUN apt-get update \

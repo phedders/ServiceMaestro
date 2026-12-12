@@ -30,11 +30,15 @@ type TeleportSettings struct {
 	Resolution string  `json:"resolution"`
 }
 
-type OutputStream struct {
-	ID       string           `json:"id"`
-	Label    string           `json:"label"`
+type StreamSettings struct {
 	NDI      NDISettings      `json:"ndi"`
 	Teleport TeleportSettings `json:"teleport"`
+}
+
+type OutputStream struct {
+	ID     string         `json:"id"`
+	Label  string         `json:"label"`
+	Stream StreamSettings `json:"stream"`
 }
 
 type Config struct {
@@ -91,6 +95,7 @@ func main() {
 		srv.mu.Lock()
 		srv.lastSeen = time.Now()
 		srv.mu.Unlock()
+		log.Printf("config received: %d output(s)", len(cfg.Outputs))
 		manager.Apply(cfg)
 		writeJSON(w, map[string]any{"ok": true})
 	}))

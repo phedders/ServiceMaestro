@@ -114,7 +114,7 @@ func (r *outputRuntime) Reconcile() {
 		r.mu.Unlock()
 		return
 	}
-	settings := r.settings
+	settings := r.settings.Stream
 	label := r.label
 	r.mu.Unlock()
 
@@ -122,7 +122,7 @@ func (r *outputRuntime) Reconcile() {
 	if sourceName == nil || strings.TrimSpace(*sourceName) == "" {
 		value := strings.TrimSpace(label)
 		if value == "" {
-			value = settings.ID
+			value = r.id
 		}
 		sourceName = &value
 	}
@@ -134,6 +134,7 @@ func (r *outputRuntime) Reconcile() {
 	if r.teleport != nil {
 		currentPort := r.teleport.Port()
 		if !wantTeleport || currentPort != settings.Teleport.Port {
+			log.Printf("output %s: closing teleport listener on TCP %d", r.id, currentPort)
 			r.teleport.Close()
 			r.teleport = nil
 		}
@@ -200,6 +201,7 @@ func (r *outputRuntime) Reconcile() {
 	for resolution, worker := range r.workers {
 		next, keep := desired[resolution]
 		if !keep || worker.Signature() != signature(next) {
+			log.Printf("output %s: stopping capture %s", r.id, resolution)
 			worker.Stop()
 			delete(r.workers, resolution)
 		}
@@ -231,6 +233,7 @@ func (r *outputRuntime) Reconcile() {
 			hub:              entry.teleportHub,
 			quality:          entry.quality,
 		})
+		log.Printf("output %s: starting capture %s", r.id, resolution)
 		r.workers[resolution] = worker
 		go worker.Run()
 	}

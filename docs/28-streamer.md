@@ -143,3 +143,42 @@ the bridge.
 
 NDI is only available when the streamer image is built with the NDI SDK; the
 default `Dockerfile.streamer` build provides Teleport.
+
+## Logs and connection direction
+
+The streamer logs to **stdout/stderr**; it does not write a log file.
+
+```sh
+docker compose logs -f sm-streamer
+# or, for a binary:
+./service-maestro-streamer
+```
+
+The main container keeps a lightweight connection state in its own logs:
+
+```sh
+docker compose logs -f service-maestro | grep streamer
+```
+
+Connection direction:
+
+1. **Service Maestro → streamer** — the server pushes output settings with
+   `PUT /v1/config`, and polls `GET /v1/status`. If this fails, the streamer logs
+   no config and the Outputs page shows “Streamer not connected”.
+2. **Streamer → Service Maestro display** — Chromium loads
+   `/display/<output>` from `SM_STREAMER_DISPLAY_URL`.
+3. **OBS Teleport → streamer** — OBS connects to the Teleport TCP port configured
+   on the output.
+4. **NDI receiver → streamer** — NDI discovery and media connections are handled
+   by the NDI runtime.
+
+Useful checks:
+
+```sh
+curl -H "x-streamer-token: $SM_STREAMER_TOKEN" http://127.0.0.1:47990/v1/status
+```
+
+- `ndi:false` means the binary was built without `-tags ndi`/the NDI SDK.
+- Teleport capture workers start only after an OBS Teleport receiver connects.
+- A worker with `state:error` and an NDI message means NDI was enabled in the
+  output but the running streamer has no NDI support.
