@@ -359,6 +359,11 @@ body.idle #sm-background-layer {
   opacity: 0;
 }
 
+body.sm-keep-background.blank #sm-background-layer,
+body.sm-keep-background.idle #sm-background-layer {
+  opacity: 1;
+}
+
 #sm-stinger-layer {
   position: fixed;
   inset: 0;
@@ -913,4 +918,8 @@ body.sm-file-mode #sm-stinger-layer {
   display: block;
   max-width: none;
   max-height: none;
+}
+
+[data-rotation] {
+  transform-origin: center center;
 }

@@ -688,6 +688,8 @@ export interface SetlistItem {
   format: TextFormat | null;
   textAlign: "left" | "center";
   imageFit: ImageFit;
+  /** Clockwise rotation in degrees for image/video items. */
+  rotation: number;
   contentSource: "text" | "bible";
   backgroundId: string | null;
   stingerId: string | null;
@@ -940,6 +942,8 @@ export interface DisplayConfig {
   textScale: number;
   fontSizeUnit: DisplayFontSizeUnit;
   background: DisplayBackground;
+  /** Keep the global background visible while pages are blank or idle. */
+  keepBackgroundOnBlank: boolean;
   maxLines: number;
   maxWords: number;
   smartPageSplits: boolean;
@@ -3764,6 +3768,7 @@ export const setlistItemInputSchema = z.object({
   format: z.enum(["text", "markdown", "html", "rst"]).optional().nullable(),
   textAlign: z.enum(["left", "center"]).optional(),
   imageFit: z.enum(["scale", "actual", "crop", "stretch"]).optional(),
+  rotation: z.number().min(-3600).max(3600).default(0),
   contentSource: z.enum(["text", "bible"]).optional(),
   backgroundId: z.string().trim().max(100).optional().nullable(),
   stingerId: z.string().trim().max(100).optional().nullable(),
@@ -3934,6 +3939,7 @@ export const displayConfigSchema = z.object({
   textScale: z.number().min(0.5).max(2.5),
   fontSizeUnit: z.enum(["responsive", "vmin"]).default("responsive"),
   background: displayBackgroundSchema.default({ type: "none" }),
+  keepBackgroundOnBlank: z.boolean().default(false),
   maxLines: z.number().int().min(1).max(30),
   maxWords: z.number().int().min(1).max(500).default(90),
   smartPageSplits: z.boolean().default(true),

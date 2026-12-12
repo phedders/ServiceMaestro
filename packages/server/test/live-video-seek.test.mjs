@@ -23,8 +23,8 @@ test("video pages expose a seek command for the transport slider", () => {
       "INSERT INTO setlists (id, name, service_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
     ).run("video-set", "Video Service", "2026-12-14", now, now);
     db.prepare(
-      "INSERT INTO setlist_items (id, setlist_id, position, kind, title, content, image_fit, max_lines) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    ).run("video-item", "video-set", 0, "video", "Welcome video", "video.mp4", "scale", 4);
+      "INSERT INTO setlist_items (id, setlist_id, position, kind, title, content, image_fit, rotation, max_lines) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("video-item", "video-set", 0, "video", "Welcome video", "video.mp4", "scale", 90, 4);
 
     const started = live.start("video-set", "live");
     const first = live.command({ type: "videoSeek", seconds: 12.5 });
@@ -69,6 +69,8 @@ test("video pages expose a seek command for the transport slider", () => {
   assert.equal(data.page.kind, "video");
   assert.equal(data.page.source, "video.mp4");
   assert.match(data.page.html, /<video /);
+  assert.match(data.page.html, /data-rotation="90"/);
+  assert.match(data.page.html, /rotate\(90deg\)/);
   assert.equal(data.first.seconds, 12.5);
   assert.equal(data.second.seconds, 42);
   assert.ok(data.second.token > data.first.token);

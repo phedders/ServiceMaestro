@@ -159,6 +159,7 @@ export default function LivePage({
       textScale: 1,
       fontSizeUnit: "responsive",
       background: { type: "none" },
+      keepBackgroundOnBlank: false,
       maxLines: 4,
       maxWords: 90,
       smartPageSplits: true,
@@ -550,6 +551,11 @@ export default function LivePage({
       label: "Background",
       before: savedDisplayConfig.background,
       after: displayConfig.background,
+    },
+    {
+      label: "Keep background when blank",
+      before: savedDisplayConfig.keepBackgroundOnBlank,
+      after: displayConfig.keepBackgroundOnBlank,
     },
     {
       label: "Default lines / page",
@@ -995,6 +1001,19 @@ export default function LivePage({
                   </select>
                 </label>
               )}
+              <label className="checkbox display-background-wide">
+                <input
+                  type="checkbox"
+                  checked={displayConfig.keepBackgroundOnBlank}
+                  onChange={(event) =>
+                    setDisplayConfig((current) => ({
+                      ...current,
+                      keepBackgroundOnBlank: event.target.checked,
+                    }))
+                  }
+                />
+                Keep this background when pages are blank
+              </label>
             </div>
             <p className="hint">
               Set-list and item backgrounds take precedence. Images and videos cover the

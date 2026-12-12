@@ -50,6 +50,10 @@
   let lastVideoSeekToken = 0;
   let lastReportedVideoPath = "";
 
+  document.addEventListener("load", applyRotations, true);
+  document.addEventListener("loadedmetadata", applyRotations, true);
+  window.addEventListener("resize", applyRotations);
+
   window.setInterval(() => {
     const video = document.querySelector(".slide-video video");
     if (!video) {
@@ -600,6 +604,30 @@ body.sm-output-configured.mode-video .sm-footer {
           video.play().catch(() => {});
         });
       }
+    });
+  }
+
+  function applyRotations() {
+    document.querySelectorAll("[data-rotation]").forEach((element) => {
+      const angle = Number(element.dataset.rotation) || 0;
+      const width = element.clientWidth;
+      const height = element.clientHeight;
+      if (!angle) {
+        element.style.transform = "";
+        return;
+      }
+      if (!width || !height) {
+        element.style.transform = `rotate(${angle}deg)`;
+        return;
+      }
+      const radians = Math.abs((angle * Math.PI) / 180);
+      const cos = Math.abs(Math.cos(radians));
+      const sin = Math.abs(Math.sin(radians));
+      const scale = Math.min(
+        width / (width * cos + height * sin),
+        height / (width * sin + height * cos),
+      );
+      element.style.transform = `rotate(${angle}deg) scale(${scale})`;
     });
   }
 
@@ -1520,6 +1548,10 @@ body.sm-output-configured.mode-video .sm-footer {
     document.body.classList.toggle("blank", blank);
     document.body.classList.toggle("idle", idle);
     document.body.classList.toggle(
+      "sm-keep-background",
+      state.displayConfig?.keepBackgroundOnBlank === true,
+    );
+    document.body.classList.toggle(
       "mode-image",
       state.mode === "image" || state.mode === "image_list",
     );
@@ -1613,6 +1645,7 @@ body.sm-output-configured.mode-video .sm-footer {
       // seconds.
       applyVideoPlayback(state, blank);
       applyVideoSeek(state);
+      applyRotations();
       markWrappedLines();
       startHalfScroll();
       startPageScroll();

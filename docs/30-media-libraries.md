@@ -61,6 +61,13 @@ The browser outputs play MP4 (H.264) most reliably. WebM and OGG are also
 supported by Chromium; MOV support depends on the browser's codecs. Outputs
 play videos muted by default so browser autoplay rules do not block them.
 
+### Rotating images and videos
+
+Image, image-list and video set-list items have a **Rotation** field. It accepts
+any whole number of degrees; the common `0`, `90`, `180` and `270` values are
+offered as suggestions. Rotation is clockwise, and the rotated item is scaled to
+fit the available output area rather than being cropped.
+
 ## Video backgrounds
 
 Videos can be used as backgrounds in two places:
@@ -73,7 +80,9 @@ Video backgrounds:
 - loop continuously
 - play muted
 - cover the output without changing aspect ratio
-- use the normal output blanking/offline behaviour
+- use the normal output blanking/offline behaviour, unless
+  **Keep this background when pages are blank** is enabled in Live → Background,
+  in which case the background stays visible while the set-list pages are blanked
 
 Because they loop, keep them short and avoid very large files on low-powered
 playback machines. Syncthing can distribute them in the same way as ordinary

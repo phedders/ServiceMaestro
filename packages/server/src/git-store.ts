@@ -667,10 +667,10 @@ function importSetlist(manifest: SetlistManifest): void {
   const insert = db.prepare(
     `INSERT INTO setlist_items
      (id, setlist_id, position, kind, song_id, title, content, content_source,
-      text_format, text_align, image_fit, background_id, stinger_id,
+      text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
       verse_order, song_version_id, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   for (const item of manifest.items) {
@@ -733,6 +733,7 @@ function importSetlist(manifest: SetlistManifest): void {
       item.kind === "text" ? item.format ?? null : null,
       item.kind === "text" ? item.textAlign ?? "left" : null,
       item.kind === "image" || item.kind === "image_list" || item.kind === "video" ? item.imageFit ?? "scale" : "scale",
+      item.rotation ?? 0,
       item.backgroundId ?? null,
       item.stingerId ?? null,
       item.stingerPageOverrides ? JSON.stringify(item.stingerPageOverrides) : null,

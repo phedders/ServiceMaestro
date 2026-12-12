@@ -244,6 +244,7 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
     text_format: string | null;
     text_align: string | null;
     image_fit: string | null;
+    rotation: number;
     background_id: string | null;
     stinger_id: string | null;
     stinger_overrides_json: string | null;
@@ -323,6 +324,7 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
           row.image_fit === "actual" || row.image_fit === "crop" || row.image_fit === "stretch"
             ? row.image_fit
             : "scale",
+        rotation: Number(row.rotation) || 0,
         transpose: 0,
         maxLines: row.max_lines,
         maxLinesOverride: row.max_lines_override ?? null,
@@ -643,10 +645,10 @@ export function revertSetlistToRevision(
   const insert = db.prepare(
     `INSERT INTO setlist_items
      (id, setlist_id, position, kind, song_id, title, content, content_source,
-      text_format, text_align, image_fit, background_id, stinger_id,
+      text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
       verse_order, song_version_id, notes, page_overrides_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   const restore = db.transaction(() => {
@@ -712,9 +714,10 @@ export function revertSetlistToRevision(
         item.contentSource ?? "text",
         item.format ?? null,
         item.kind === "text" ? item.textAlign ?? "left" : null,
-        item.kind === "image" || item.kind === "image_list"
+        item.kind === "image" || item.kind === "image_list" || item.kind === "video"
           ? item.imageFit ?? "scale"
           : "scale",
+        item.rotation ?? 0,
         backgroundId,
         stingerId,
         Object.keys(stingerOverrides).length

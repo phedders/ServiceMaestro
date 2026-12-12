@@ -58,6 +58,7 @@ const itemSchema = z.object({
   format: z.enum(["text", "markdown", "html", "rst"]).nullable().optional(),
   textAlign: z.enum(["left", "center"]).nullable().optional(),
   imageFit: z.enum(["scale", "actual", "crop", "stretch"]).nullable().optional(),
+  rotation: z.number().min(-3600).max(3600).optional(),
   backgroundId: z.string().nullable().optional(),
   stingerId: z.string().nullable().optional(),
   stingerPageOverrides: z.record(z.string(), z.string()).optional(),
@@ -251,6 +252,7 @@ export function buildSetlistExport(
     text_format: string | null;
     text_align: string | null;
     image_fit: string | null;
+    rotation: number;
     background_id: string | null;
     stinger_id: string | null;
     stinger_overrides_json: string | null;
@@ -356,6 +358,7 @@ export function buildSetlistExport(
         format: null,
         textAlign: null,
         imageFit: (row.image_fit as "scale" | "actual" | "crop" | "stretch" | null) ?? "scale",
+        rotation: Number(row.rotation) || 0,
         backgroundId: row.background_id,
         stingerId: row.stinger_id,
         stingerPageOverrides: parseStingerOverrides(row.stinger_overrides_json),
@@ -535,10 +538,10 @@ export function importSetlistFile(
   const insertItem = db.prepare(
     `INSERT INTO setlist_items
      (id, setlist_id, position, kind, song_id, title, content, content_source,
-      text_format, text_align, image_fit, background_id, stinger_id,
+      text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
       verse_order, song_version_id, notes, churchsuite_item_id, churchsuite_snapshot)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   let importedItems = 0;
@@ -627,6 +630,7 @@ export function importSetlistFile(
       item.kind === "text" ? item.format ?? null : null,
       item.kind === "text" ? item.textAlign ?? "left" : null,
       item.kind === "image" || item.kind === "image_list" || item.kind === "video" ? item.imageFit ?? "scale" : "scale",
+      item.rotation ?? 0,
       item.backgroundId ?? null,
       item.stingerId ?? null,
       item.stingerPageOverrides ? JSON.stringify(item.stingerPageOverrides) : null,

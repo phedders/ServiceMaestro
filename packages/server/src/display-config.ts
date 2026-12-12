@@ -18,6 +18,7 @@ interface Row {
   text_scale: number;
   font_size_unit: string | null;
   background_json: string | null;
+  keep_background_on_blank: number | null;
   max_lines: number;
   max_words: number;
   smart_page_splits: number;
@@ -78,7 +79,7 @@ export function getDisplayConfig(): DisplayConfig {
   const row = db
     .prepare(
       `SELECT font_family, text_color, text_scale, font_size_unit, background_json,
-              max_lines, max_words, smart_page_splits, smart_wrap_min_words,
+              keep_background_on_blank, max_lines, max_words, smart_page_splits, smart_wrap_min_words,
               smart_wrap_modules, lower_third_image_max_height_percent,
               lower_third_image_padding, lower_third_font_family, lower_third_text_scale,
               themes_json
@@ -91,6 +92,7 @@ export function getDisplayConfig(): DisplayConfig {
     textScale: row?.text_scale ?? 1,
     fontSizeUnit: row?.font_size_unit === "vmin" ? "vmin" : "responsive",
     background: parseDisplayBackground(row?.background_json),
+    keepBackgroundOnBlank: row ? Boolean(row.keep_background_on_blank) : false,
     maxLines: row?.max_lines ?? 4,
     maxWords: row?.max_words ?? 90,
     smartPageSplits: row ? Boolean(row.smart_page_splits) : true,
@@ -111,13 +113,14 @@ export function saveDisplayConfig(config: DisplayConfig): DisplayConfig {
   db.prepare(
     `INSERT INTO display_config
        (id, font_family, text_color, text_scale, font_size_unit, background_json,
-        max_lines, max_words, smart_page_splits, smart_wrap_min_words, smart_wrap_modules,
+        keep_background_on_blank, max_lines, max_words, smart_page_splits, smart_wrap_min_words, smart_wrap_modules,
         lower_third_image_max_height_percent, lower_third_image_padding,
         lower_third_font_family, lower_third_text_scale, themes_json, updated_at)
-     VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET font_family = excluded.font_family, text_color = excluded.text_color,
        text_scale = excluded.text_scale, font_size_unit = excluded.font_size_unit,
        background_json = excluded.background_json,
+       keep_background_on_blank = excluded.keep_background_on_blank,
        max_lines = excluded.max_lines,
        max_words = excluded.max_words, smart_page_splits = excluded.smart_page_splits,
        smart_wrap_min_words = excluded.smart_wrap_min_words,
@@ -134,6 +137,7 @@ export function saveDisplayConfig(config: DisplayConfig): DisplayConfig {
     config.textScale,
     config.fontSizeUnit,
     JSON.stringify(config.background),
+    config.keepBackgroundOnBlank ? 1 : 0,
     config.maxLines,
     config.maxWords,
     config.smartPageSplits ? 1 : 0,

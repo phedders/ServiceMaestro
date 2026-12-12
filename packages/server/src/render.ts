@@ -21,6 +21,7 @@ export interface RenderItem {
   format?: TextFormat | null;
   textAlign?: "left" | "center";
   imageFit?: "scale" | "actual" | "crop" | "stretch";
+  rotation?: number;
   lyricsMarkdown?: boolean;
   contentSource?: "text" | "bible";
   key?: string | null;
@@ -851,11 +852,15 @@ export function buildPages(
       return [{ index: 0, section: null, html: "" }];
     }
     const url = `/display/videos/file?path=${encodeURIComponent(relative)}&token=${encodeURIComponent(OUTPUT_TOKEN)}`;
+    const rotation = item.rotation ?? 0;
+    const rotationAttrs = rotation
+      ? ` data-rotation="${rotation}" style="transform:rotate(${rotation}deg)"`
+      : "";
     return [
       {
         index: 0,
         section: null,
-        html: `<div class="slide-video fit-${item.imageFit ?? "scale"}"><video src="${escapeHtml(url)}" playsinline preload="auto"></video><div class="video-title">${escapeHtml(item.title)}</div></div>`,
+        html: `<div class="slide-video fit-${item.imageFit ?? "scale"}"${rotationAttrs}><video src="${escapeHtml(url)}" playsinline preload="auto"></video><div class="video-title">${escapeHtml(item.title)}</div></div>`,
         source: relative,
       },
     ];
@@ -866,12 +871,16 @@ export function buildPages(
       item.imageFit === "actual" || item.imageFit === "crop" || item.imageFit === "stretch"
         ? item.imageFit
         : "scale";
+    const rotation = item.rotation ?? 0;
+    const rotationAttrs = rotation
+      ? ` data-rotation="${rotation}" style="transform:rotate(${rotation}deg)"`
+      : "";
     const imagePage = (relative: string, index: number, title: string): LivePage => {
       const url = `/display/images/file?path=${encodeURIComponent(relative)}&token=${encodeURIComponent(OUTPUT_TOKEN)}`;
       return {
         index,
         section: null,
-        html: `<div class="slide-image fit-${fit}"><img src="${escapeHtml(url)}" alt="${escapeHtml(title)}" /></div>`,
+        html: `<div class="slide-image fit-${fit}"${rotationAttrs}><img src="${escapeHtml(url)}" alt="${escapeHtml(title)}" /></div>`,
       };
     };
     if (item.kind === "image") {

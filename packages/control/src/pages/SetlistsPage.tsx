@@ -196,6 +196,7 @@ interface ItemDraft {
   format: TextFormat;
   textAlign: "left" | "center";
   imageFit: "scale" | "actual" | "crop" | "stretch";
+  rotation: number;
   backgroundId: string;
   stingerId: string;
   pageStingers: string;
@@ -225,6 +226,7 @@ function itemDraftFrom(item: SetlistItem, song: Song | undefined): ItemDraft {
     format: text.format,
     textAlign: item.textAlign ?? "left",
     imageFit: item.imageFit ?? "scale",
+    rotation: item.rotation ?? 0,
     backgroundId: item.backgroundId ?? "",
     stingerId: item.stingerId ?? "",
     pageStingers: JSON.stringify(stingerPageRows(item.stingerPageOverrides)),
@@ -316,6 +318,7 @@ function ItemRow({
   const [imageFit, setImageFit] = useState<"scale" | "actual" | "crop" | "stretch">(
     item.imageFit ?? "scale",
   );
+  const [rotation, setRotation] = useState(item.rotation ?? 0);
   const [backgroundId, setBackgroundId] = useState(item.backgroundId ?? "");
   const [stingerId, setStingerId] = useState(item.stingerId ?? "");
   const [pageStingers, setPageStingers] = useState(() =>
@@ -358,6 +361,7 @@ function ItemRow({
     setFormat(next.format);
     setTextAlign(item.textAlign ?? "left");
     setImageFit(item.imageFit ?? "scale");
+    setRotation(item.rotation ?? 0);
     setBackgroundId(item.backgroundId ?? "");
     setStingerId(item.stingerId ?? "");
     setPageStingers(stingerPageRows(item.stingerPageOverrides));
@@ -408,6 +412,7 @@ function ItemRow({
     format,
     textAlign,
     imageFit,
+    rotation,
     backgroundId,
     stingerId,
     pageStingers: JSON.stringify(pageStingers),
@@ -440,6 +445,7 @@ function ItemRow({
     { label: "Text format", before: savedDraft.format, after: currentDraft.format },
     { label: "Text alignment", before: savedDraft.textAlign, after: currentDraft.textAlign },
     { label: "Image fit", before: savedDraft.imageFit, after: currentDraft.imageFit },
+    { label: "Rotation", before: savedDraft.rotation, after: currentDraft.rotation },
     { label: "Background", before: savedDraft.backgroundId, after: currentDraft.backgroundId },
     { label: "Stinger", before: savedDraft.stingerId, after: currentDraft.stingerId },
     { label: "Page stingers", before: savedDraft.pageStingers, after: currentDraft.pageStingers },
@@ -529,6 +535,7 @@ function ItemRow({
           (item.kind === "video" ? "Video" : "Image"),
         content,
         imageFit,
+        rotation,
         maxLinesOverride: maxLinesOverride ?? null,
         notes: notes || null,
         ...stingerFields(),
@@ -547,6 +554,7 @@ function ItemRow({
           delaySeconds: listDelay,
         }),
         imageFit,
+        rotation,
         maxLinesOverride: maxLinesOverride ?? null,
         notes: notes || null,
         ...stingerFields(),
@@ -1184,6 +1192,24 @@ function ItemRow({
                 </select>
               </label>
               <label>
+                Rotation (degrees)
+                <input
+                  type="number"
+                  min={-3600}
+                  max={3600}
+                  step={1}
+                  list={`rotation-options-${item.id}`}
+                  value={rotation}
+                  onChange={(event) => setRotation(Number(event.target.value) || 0)}
+                />
+                <datalist id={`rotation-options-${item.id}`}>
+                  <option value={0}>0°</option>
+                  <option value={90}>90°</option>
+                  <option value={180}>180°</option>
+                  <option value={270}>270°</option>
+                </datalist>
+              </label>
+              <label>
                 Upload replacement
                 <input
                   type="file"
@@ -1249,6 +1275,24 @@ function ItemRow({
                   <option value="crop">Crop to fill</option>
                   <option value="stretch">Stretch to fill</option>
                 </select>
+              </label>
+              <label>
+                Rotation (degrees)
+                <input
+                  type="number"
+                  min={-3600}
+                  max={3600}
+                  step={1}
+                  list={`rotation-options-${item.id}`}
+                  value={rotation}
+                  onChange={(event) => setRotation(Number(event.target.value) || 0)}
+                />
+                <datalist id={`rotation-options-${item.id}`}>
+                  <option value={0}>0°</option>
+                  <option value={90}>90°</option>
+                  <option value={180}>180°</option>
+                  <option value={270}>270°</option>
+                </datalist>
               </label>
               <label>
                 Upload replacement
@@ -1322,6 +1366,24 @@ function ItemRow({
                   <option value="crop">Crop to fill</option>
                   <option value="stretch">Stretch to fill</option>
                 </select>
+              </label>
+              <label>
+                Rotation (degrees)
+                <input
+                  type="number"
+                  min={-3600}
+                  max={3600}
+                  step={1}
+                  list={`rotation-options-${item.id}`}
+                  value={rotation}
+                  onChange={(event) => setRotation(Number(event.target.value) || 0)}
+                />
+                <datalist id={`rotation-options-${item.id}`}>
+                  <option value={0}>0°</option>
+                  <option value={90}>90°</option>
+                  <option value={180}>180°</option>
+                  <option value={270}>270°</option>
+                </datalist>
               </label>
               <div className="image-list-options">
                 <label className="checkbox">
@@ -1753,9 +1815,11 @@ export default function SetlistsPage({
   const [imageToAdd, setImageToAdd] = useState("");
   const [imageTitle, setImageTitle] = useState("");
   const [imageFitAdd, setImageFitAdd] = useState<"scale" | "actual" | "crop" | "stretch">("scale");
+  const [imageRotationAdd, setImageRotationAdd] = useState(0);
   const [videoToAdd, setVideoToAdd] = useState("");
   const [videoTitle, setVideoTitle] = useState("");
   const [videoFitAdd, setVideoFitAdd] = useState<"scale" | "actual" | "crop" | "stretch">("scale");
+  const [videoRotationAdd, setVideoRotationAdd] = useState(0);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [imageListFolder, setImageListFolder] = useState<string | null>(null);
   const [imageListTitle, setImageListTitle] = useState("");
@@ -2203,11 +2267,13 @@ export default function SetlistsPage({
         title: imageTitle.trim() || imageToAdd.split("/").pop() || "Image",
         content: imageToAdd,
         imageFit: imageFitAdd,
+        rotation: imageRotationAdd,
       });
       setDetail(result.setlist);
       setImageTitle("");
       setImageToAdd("");
       setImageFitAdd("scale");
+      setImageRotationAdd(0);
       await loadList(detail.id);
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not add image", "error");
@@ -2222,11 +2288,13 @@ export default function SetlistsPage({
         title: videoTitle.trim() || videoToAdd.split("/").pop() || "Video",
         content: videoToAdd,
         imageFit: videoFitAdd,
+        rotation: videoRotationAdd,
       });
       setDetail(result.setlist);
       setVideoTitle("");
       setVideoToAdd("");
       setVideoFitAdd("scale");
+      setVideoRotationAdd(0);
       await loadList(detail.id);
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not add video", "error");
@@ -2252,6 +2320,7 @@ export default function SetlistsPage({
           delaySeconds: imageListDelay,
         }),
         imageFit: "scale",
+        rotation: imageRotationAdd,
       });
       setDetail(result.setlist);
       setImageListFolder(null);
@@ -3692,6 +3761,16 @@ export default function SetlistsPage({
                     <option value="crop">Crop to fill</option>
                     <option value="stretch">Stretch to fill</option>
                   </select>
+                  <input
+                    type="number"
+                    min={-3600}
+                    max={3600}
+                    step={1}
+                    value={imageRotationAdd}
+                    onChange={(event) => setImageRotationAdd(Number(event.target.value) || 0)}
+                    placeholder="Rotation degrees (0)"
+                    title="Rotate the image clockwise by this many degrees"
+                  />
                 </>
               )}
 
@@ -3749,6 +3828,16 @@ export default function SetlistsPage({
                     <option value="crop">Crop to fill</option>
                     <option value="stretch">Stretch to fill</option>
                   </select>
+                  <input
+                    type="number"
+                    min={-3600}
+                    max={3600}
+                    step={1}
+                    value={videoRotationAdd}
+                    onChange={(event) => setVideoRotationAdd(Number(event.target.value) || 0)}
+                    placeholder="Rotation degrees (0)"
+                    title="Rotate the video clockwise by this many degrees"
+                  />
                 </>
               )}
 
@@ -3778,6 +3867,16 @@ export default function SetlistsPage({
                     value={imageListTitle}
                     onChange={(event) => setImageListTitle(event.target.value)}
                     placeholder="Title (optional)"
+                  />
+                  <input
+                    type="number"
+                    min={-3600}
+                    max={3600}
+                    step={1}
+                    value={imageRotationAdd}
+                    onChange={(event) => setImageRotationAdd(Number(event.target.value) || 0)}
+                    placeholder="Rotation degrees (0)"
+                    title="Rotate every image in this list clockwise by this many degrees"
                   />
                   <div className="image-list-options">
                     <label className="checkbox">

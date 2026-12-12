@@ -52,6 +52,7 @@ interface ItemRow {
   text_format: string | null;
   text_align: string | null;
   image_fit: string | null;
+  rotation: number;
   background_id: string | null;
   stinger_id: string | null;
   stinger_overrides_json: string | null;
@@ -112,6 +113,7 @@ function mapItem(row: ItemRow): SetlistItem {
       row.image_fit === "actual" || row.image_fit === "crop" || row.image_fit === "stretch"
         ? row.image_fit
         : "scale",
+    rotation: Number(row.rotation) || 0,
     backgroundId: row.background_id,
     stingerId: row.stinger_id,
     stingerPageOverrides: parseStingerOverrides(row.stinger_overrides_json),
@@ -481,10 +483,10 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       db.prepare(
         `INSERT INTO setlist_items
          (id, setlist_id, position, kind, song_id, title, content, content_source,
-          text_format, text_align, image_fit, background_id, stinger_id,
+          text_format, text_align, image_fit, rotation, background_id, stinger_id,
           stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
           verse_order, song_version_id, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         itemId,
         id,
@@ -496,7 +498,12 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         data.contentSource ?? "text",
         format,
         data.kind === "text" ? data.textAlign ?? "left" : null,
-        data.kind === "image" || data.kind === "image_list" || data.kind === "video" ? data.imageFit ?? "scale" : "scale",
+        data.kind === "image" || data.kind === "image_list" || data.kind === "video"
+          ? data.imageFit ?? "scale"
+          : "scale",
+        data.kind === "image" || data.kind === "image_list" || data.kind === "video"
+          ? data.rotation ?? 0
+          : 0,
         data.backgroundId ?? null,
         data.stingerId ?? null,
         data.stingerPageOverrides ? JSON.stringify(data.stingerPageOverrides) : null,
@@ -604,7 +611,7 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       }
       db.prepare(
         `UPDATE setlist_items SET title = ?, content = ?, content_source = ?, text_format = ?,
-         text_align = ?, image_fit = ?, background_id = ?, stinger_id = ?,
+         text_align = ?, image_fit = ?, rotation = ?, background_id = ?, stinger_id = ?,
          stinger_overrides_json = ?, key_override = ?, transpose = ?, max_lines = ?,
          max_lines_override = ?, verse_order = ?, song_version_id = ?, notes = ? WHERE id = ?`,
       ).run(
@@ -616,6 +623,7 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
           ? data.textAlign ?? existing.text_align ?? "left"
           : null,
         data.imageFit ?? existing.image_fit ?? "scale",
+        data.rotation ?? existing.rotation ?? 0,
         data.backgroundId !== undefined ? data.backgroundId : existing.background_id,
         data.stingerId !== undefined ? data.stingerId : existing.stinger_id,
         data.stingerPageOverrides !== undefined

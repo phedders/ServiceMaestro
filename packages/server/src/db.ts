@@ -185,6 +185,7 @@ db.exec(`
     text_scale REAL NOT NULL,
     font_size_unit TEXT NOT NULL DEFAULT 'responsive',
     background_json TEXT NOT NULL DEFAULT '{"type":"none"}',
+    keep_background_on_blank INTEGER NOT NULL DEFAULT 0,
     max_lines INTEGER NOT NULL,
     max_words INTEGER NOT NULL DEFAULT 90,
     smart_page_splits INTEGER NOT NULL DEFAULT 1,
@@ -368,6 +369,7 @@ ensureColumn("setlist_items", "page_overrides_json", "TEXT");
 ensureColumn("setlist_items", "text_format", "TEXT");
 ensureColumn("setlist_items", "text_align", "TEXT");
 ensureColumn("setlist_items", "image_fit", "TEXT");
+ensureColumn("setlist_items", "rotation", "REAL NOT NULL DEFAULT 0");
 ensureColumn("setlist_items", "content_source", "TEXT NOT NULL DEFAULT 'text'");
 ensureColumn("setlist_items", "background_id", "TEXT");
 ensureColumn("setlist_items", "stinger_id", "TEXT");
@@ -387,6 +389,7 @@ ensureColumn("service_sessions", "revision_id", "TEXT");
 ensureColumn("service_sessions", "pending_json", "TEXT");
 ensureColumn("display_config", "font_size_unit", "TEXT NOT NULL DEFAULT 'responsive'");
 ensureColumn("display_config", "background_json", "TEXT NOT NULL DEFAULT '{\"type\":\"none\"}'");
+ensureColumn("display_config", "keep_background_on_blank", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("display_config", "max_words", "INTEGER NOT NULL DEFAULT 90");
 
 // Normalise existing verse orders to the semicolon format. Parsing also accepts
