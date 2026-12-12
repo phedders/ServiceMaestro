@@ -73,6 +73,7 @@ export default function ChurchsuitePage({
   const [importDate, setImportDate] = useState(isoDate(new Date()));
   const [importTime, setImportTime] = useState("");
   const [importing, setImporting] = useState(false);
+  const [syncUpdates, setSyncUpdates] = useState(true);
   const [syncPreview, setSyncPreview] = useState<ChurchSuiteSyncPreview | null>(null);
   const [report, setReport] = useState<ChurchSuiteImportReport | null>(null);
   const [songSelections, setSongSelections] = useState<Record<number, string>>({});
@@ -189,6 +190,7 @@ export default function ChurchsuitePage({
         ),
       );
       setIncludedSkipped(new Set());
+      setSyncUpdates(true);
       const existing = result.preview.existingSetlist;
       setImportName(
         existing?.name ??
@@ -268,6 +270,7 @@ export default function ChurchsuitePage({
         Object.entries(bibleLayouts).map(([itemId, layout]) => [itemId, layout]),
       ),
       includeSkipped: [...includedSkipped],
+      syncChurchSuite: syncUpdates,
     };
   }
 
@@ -645,6 +648,15 @@ export default function ChurchsuitePage({
                     onChange={(event) => setImportTime(event.target.value)}
                   />
                 </label>
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={syncUpdates}
+                    onChange={(event) => setSyncUpdates(event.target.checked)}
+                    disabled={Boolean(preview.existingSetlist)}
+                  />
+                  Sync updates from ChurchSuite
+                </label>
                 <button
                   className="button primary"
                   onClick={createSetlist}
@@ -674,6 +686,8 @@ export default function ChurchsuitePage({
               <p className="hint">
                 Matched songs link to the local song library. Unmatched songs and named non-song items
                 become editable text placeholders. The draft is not sent live automatically.
+                Leave “Sync updates from ChurchSuite” on to keep the set list linked for future
+                reviews, or turn it off to create a one-time manual copy.
               </p>
 
               {report && (

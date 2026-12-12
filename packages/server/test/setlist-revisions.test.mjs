@@ -103,6 +103,7 @@ test("revision stats, diff and revert, and unique set-list names", () => {
       detailAfter: detailAfter.body,
       duplicateCreate,
       createdStatus: created.status,
+      created: created.body.setlist,
       duplicateRename,
       storedItems: db
         .prepare("SELECT id, position, kind, title, content FROM setlist_items WHERE setlist_id = ? ORDER BY position")
@@ -180,6 +181,8 @@ test("revision stats, diff and revert, and unique set-list names", () => {
   assert.equal(data.duplicateCreate.body.code, "setlist-name-exists");
   assert.equal(data.duplicateCreate.body.existing.id, "rev-set");
   assert.equal(data.createdStatus, 201);
+  assert.equal(data.created.source, "manual");
+  assert.equal(data.created.syncChurchSuite, false);
   assert.equal(data.duplicateRename.status, 409);
   assert.equal(data.duplicateRename.body.code, "setlist-name-exists");
 });

@@ -95,6 +95,8 @@ const manifestSchema = z.object({
     backgroundId: z.string().nullable().optional(),
     stingerId: z.string().nullable().optional(),
     churchsuitePlanId: z.number().int().positive().nullable().optional(),
+    source: z.enum(["manual", "churchsuite"]).optional(),
+    syncChurchSuite: z.boolean().optional(),
     archivedAt: z.string().nullable().optional(),
   }),
   items: z.array(itemSchema).max(1000),
@@ -236,6 +238,8 @@ export function buildSetlistExport(
         background_id: string | null;
         stinger_id: string | null;
         churchsuite_plan_id: number | null;
+        source: string | null;
+        churchsuite_sync: number | null;
         archived_at: string | null;
       }
     | undefined;
@@ -417,6 +421,8 @@ export function buildSetlistExport(
       backgroundId: setlist.background_id,
       stingerId: setlist.stinger_id,
       churchsuitePlanId: setlist.churchsuite_plan_id ?? null,
+      source: setlist.source === "churchsuite" ? "churchsuite" : "manual",
+      syncChurchSuite: Boolean(setlist.churchsuite_sync),
       archivedAt: setlist.archived_at ?? null,
     },
     items,
@@ -516,12 +522,22 @@ export function importSetlistFile(
   const name = nameExists ? `${manifest.setlist.name} (imported)` : manifest.setlist.name;
   const setlistId = randomUUID();
   const now = new Date().toISOString();
+  const churchsuitePlanId = manifest.setlist.churchsuitePlanId ?? null;
+  const syncChurchSuite =
+    churchsuitePlanId != null &&
+    (manifest.setlist.syncChurchSuite ?? manifest.setlist.source !== "manual");
+  const source =
+    churchsuitePlanId == null
+      ? "manual"
+      : manifest.setlist.source === "manual"
+        ? "manual"
+        : "churchsuite";
 
   db.prepare(
     `INSERT INTO setlists
      (id, name, service_date, service_time, notes, background_id, stinger_id,
-      churchsuite_plan_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      churchsuite_plan_id, source, churchsuite_sync, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     setlistId,
     name,
@@ -530,7 +546,9 @@ export function importSetlistFile(
     manifest.setlist.notes ?? null,
     manifest.setlist.backgroundId ?? null,
     manifest.setlist.stingerId ?? null,
-    manifest.setlist.churchsuitePlanId ?? null,
+    churchsuitePlanId,
+    source,
+    syncChurchSuite ? 1 : 0,
     now,
     now,
   );

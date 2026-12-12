@@ -257,6 +257,8 @@ test("compares a ChurchSuite plan with its existing set list", () => {
 
   assert.equal(data.report.mode, "updated");
   assert.equal(data.finalSetlist.churchsuite_plan_id, 42);
+  assert.equal(data.finalSetlist.source, "churchsuite");
+  assert.equal(data.finalSetlist.churchsuite_sync, 1);
   assert.deepEqual(
     data.finalRows.map((row) => row.title),
     ["Amazing Grace", "Prayer", "Welcome", "Manual note"],

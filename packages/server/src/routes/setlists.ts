@@ -36,6 +36,8 @@ interface SetlistRow {
   background_id: string | null;
   stinger_id: string | null;
   churchsuite_plan_id: number | null;
+  source: string | null;
+  churchsuite_sync: number | null;
   created_at: string;
   updated_at: string;
   item_count?: number;
@@ -139,6 +141,8 @@ function mapSetlist(row: SetlistRow): SetlistSummary {
     backgroundId: row.background_id,
     stingerId: row.stinger_id,
     churchsuitePlanId: row.churchsuite_plan_id ?? null,
+    source: row.source === "churchsuite" ? "churchsuite" : "manual",
+    syncChurchSuite: Boolean(row.churchsuite_sync),
     itemCount: row.item_count ?? 0,
     updatedAt: row.updated_at,
   };
@@ -263,8 +267,8 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       db.prepare(
         `INSERT INTO setlists
          (id, name, service_date, service_time, notes, background_id, stinger_id,
-          created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          source, churchsuite_sync, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 0, ?, ?)`,
       ).run(
         id,
         parsed.data.name,
@@ -291,13 +295,19 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       const existing = db.prepare("SELECT * FROM setlists WHERE id = ?").get(id) as SetlistRow | undefined;
       if (!existing) return reply.code(404).send({ error: "Set list not found" });
       const data = parsed.data;
+      if (data.syncChurchSuite === true && existing.churchsuite_plan_id == null) {
+        return reply.code(400).send({
+          error: "This set list is not linked to a ChurchSuite plan",
+        });
+      }
       if (data.name !== undefined) {
         const duplicate = activeSetlistNamed(data.name, id);
         if (duplicate) return reply.code(409).send(duplicateNameResponse(duplicate));
       }
       db.prepare(
         `UPDATE setlists SET name = ?, service_date = ?, service_time = ?, notes = ?,
-         background_id = ?, stinger_id = ?, updated_at = ? WHERE id = ?`,
+         background_id = ?, stinger_id = ?, churchsuite_sync = ?, updated_at = ?
+         WHERE id = ?`,
       ).run(
         data.name ?? existing.name,
         data.serviceDate ?? existing.service_date,
@@ -305,6 +315,11 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         data.notes !== undefined ? data.notes : existing.notes,
         data.backgroundId !== undefined ? data.backgroundId : existing.background_id,
         data.stingerId !== undefined ? data.stingerId : existing.stinger_id,
+        data.syncChurchSuite !== undefined
+          ? data.syncChurchSuite
+            ? 1
+            : 0
+          : existing.churchsuite_sync,
         new Date().toISOString(),
         id,
       );

@@ -383,6 +383,15 @@ ensureColumn("setlists", "background_id", "TEXT");
 ensureColumn("setlists", "stinger_id", "TEXT");
 ensureColumn("setlists", "archived_at", "TEXT");
 ensureColumn("setlists", "churchsuite_plan_id", "INTEGER");
+ensureColumn("setlists", "source", "TEXT NOT NULL DEFAULT 'manual'");
+ensureColumn("setlists", "churchsuite_sync", "INTEGER NOT NULL DEFAULT 0");
+db.prepare(
+  `UPDATE setlists
+   SET source = 'churchsuite', churchsuite_sync = 1
+   WHERE source = 'manual'
+     AND (churchsuite_plan_id IS NOT NULL
+          OR notes LIKE 'Imported from ChurchSuite plan %')`,
+).run();
 ensureColumn("setlist_items", "churchsuite_item_id", "INTEGER");
 ensureColumn("setlist_items", "churchsuite_snapshot", "TEXT");
 ensureColumn("tarp_presentations", "archived_at", "TEXT");

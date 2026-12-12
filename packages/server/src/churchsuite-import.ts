@@ -69,6 +69,8 @@ export interface ChurchsuiteImportOptions {
   songSelections?: Record<string, string>;
   bibleLayouts?: Record<string, BibleLayout>;
   includeSkipped?: number[];
+  /** Link the new set list so future ChurchSuite changes can be synced. */
+  syncChurchSuite?: boolean;
 }
 
 interface ExistingSetlistRow {
@@ -895,18 +897,22 @@ export async function importChurchsuitePlan(
   const id = randomUUID();
   const now = new Date().toISOString();
   const meta = importMeta(preview, input);
+  const syncChurchSuite = input.mode === "sync" || input.syncChurchSuite !== false;
 
   db.prepare(
     `INSERT INTO setlists
-       (id, name, service_date, service_time, notes, churchsuite_plan_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, name, service_date, service_time, notes, churchsuite_plan_id,
+        source, churchsuite_sync, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     meta.name,
     meta.serviceDate,
     meta.serviceTime,
     meta.notes,
-    planId,
+    syncChurchSuite ? planId : null,
+    syncChurchSuite ? "churchsuite" : "manual",
+    syncChurchSuite ? 1 : 0,
     now,
     now,
   );
@@ -1000,7 +1006,8 @@ export async function applyChurchsuiteSync(
     db.prepare(
       `UPDATE setlists
        SET name = ?, service_date = ?, service_time = ?, notes = ?,
-           churchsuite_plan_id = ?, updated_at = ?
+           churchsuite_plan_id = ?, source = 'churchsuite', churchsuite_sync = 1,
+           updated_at = ?
        WHERE id = ?`,
     ).run(
       meta.name,

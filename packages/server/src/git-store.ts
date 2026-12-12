@@ -628,10 +628,21 @@ function importSetlist(manifest: SetlistManifest): void {
   const id = manifest.setlist.id ?? `git-${Date.now()}`;
   const existing = db.prepare("SELECT id FROM setlists WHERE id = ?").get(id);
   const now = new Date().toISOString();
+  const churchsuitePlanId = manifest.setlist.churchsuitePlanId ?? null;
+  const syncChurchSuite =
+    churchsuitePlanId != null &&
+    (manifest.setlist.syncChurchSuite ?? manifest.setlist.source !== "manual");
+  const source =
+    churchsuitePlanId == null
+      ? "manual"
+      : manifest.setlist.source === "manual"
+        ? "manual"
+        : "churchsuite";
   if (existing) {
     db.prepare(
       `UPDATE setlists SET name = ?, service_date = ?, service_time = ?, notes = ?,
-       background_id = ?, stinger_id = ?, archived_at = ?, updated_at = ? WHERE id = ?`,
+       background_id = ?, stinger_id = ?, churchsuite_plan_id = ?, source = ?,
+       churchsuite_sync = ?, archived_at = ?, updated_at = ? WHERE id = ?`,
     ).run(
       manifest.setlist.name,
       manifest.setlist.serviceDate,
@@ -639,6 +650,9 @@ function importSetlist(manifest: SetlistManifest): void {
       manifest.setlist.notes ?? null,
       manifest.setlist.backgroundId ?? null,
       manifest.setlist.stingerId ?? null,
+      churchsuitePlanId,
+      source,
+      syncChurchSuite ? 1 : 0,
       manifest.setlist.archivedAt ?? null,
       now,
       id,
@@ -648,8 +662,8 @@ function importSetlist(manifest: SetlistManifest): void {
     db.prepare(
       `INSERT INTO setlists
        (id, name, service_date, service_time, notes, background_id, stinger_id,
-        archived_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        churchsuite_plan_id, source, churchsuite_sync, archived_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       manifest.setlist.name,
@@ -658,6 +672,9 @@ function importSetlist(manifest: SetlistManifest): void {
       manifest.setlist.notes ?? null,
       manifest.setlist.backgroundId ?? null,
       manifest.setlist.stingerId ?? null,
+      churchsuitePlanId,
+      source,
+      syncChurchSuite ? 1 : 0,
       manifest.setlist.archivedAt ?? null,
       now,
       now,
@@ -1308,6 +1325,8 @@ export async function createSetlistConflictCopies(
           id,
           name,
           churchsuitePlanId: null,
+          source: "manual",
+          syncChurchSuite: false,
         },
       };
       writeAtomically(

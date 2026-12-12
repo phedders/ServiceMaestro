@@ -872,6 +872,7 @@ export const api = {
       songSelections?: Record<string, string>;
       bibleLayouts?: Record<string, "paragraph" | "verses">;
       includeSkipped?: number[];
+      syncChurchSuite?: boolean;
     },
   ) =>
     request<{ report: ChurchSuiteImportReport; setlist: unknown }>(

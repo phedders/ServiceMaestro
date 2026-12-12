@@ -1807,6 +1807,7 @@ export default function SetlistsPage({
   const [notes, setNotes] = useState("");
   const [backgroundId, setBackgroundId] = useState("");
   const [stingerId, setStingerId] = useState("");
+  const [syncChurchSuite, setSyncChurchSuite] = useState(false);
 
   const [addKind, setAddKind] = useState<
     "song" | "text" | "bible" | "image" | "image_list" | "video" | "tarp"
@@ -2009,6 +2010,7 @@ export default function SetlistsPage({
     setNotes(result.setlist.notes ?? "");
     setBackgroundId(result.setlist.backgroundId ?? "");
     setStingerId(result.setlist.stingerId ?? "");
+    setSyncChurchSuite(result.setlist.syncChurchSuite);
     api
       .revisions(id)
       .then((revisionResult) => setRevisions(revisionResult.revisions))
@@ -2224,6 +2226,7 @@ export default function SetlistsPage({
         notes: notes || null,
         backgroundId: backgroundId || null,
         stingerId: stingerId || null,
+        syncChurchSuite,
       });
       setDetail(result.setlist);
       await loadList(detail.id);
@@ -2726,6 +2729,11 @@ export default function SetlistsPage({
           after: backgroundId,
         },
         { label: "Stinger", before: detail.stingerId ?? "", after: stingerId },
+        {
+          label: "Sync updates from ChurchSuite",
+          before: detail.syncChurchSuite,
+          after: syncChurchSuite,
+        },
       ])
     : [];
 
@@ -2824,7 +2832,12 @@ export default function SetlistsPage({
                 }}
                 title={`Edit set list “${setlist.name}”`}
               >
-                <strong>{setlist.name}</strong>
+                <strong>
+                  {setlist.name}{" "}
+                  <span className="badge">
+                    {setlist.source === "churchsuite" ? "ChurchSuite" : "Manual"}
+                  </span>
+                </strong>
                 <span>
                   {compactDate(setlist.serviceDate)}
                   {setlist.serviceTime ? ` · ${setlist.serviceTime}` : ""} ·{" "}
@@ -3213,9 +3226,14 @@ export default function SetlistsPage({
       {detail ? (
         <ReadOnlyFieldset className="panel editor-panel">
           <div className="panel-heading">
-            <h2>{detail.name}</h2>
+            <h2>
+              {detail.name}{" "}
+              <span className="badge">
+                {detail.source === "churchsuite" ? "ChurchSuite" : "Manual"}
+              </span>
+            </h2>
             <div className="button-row">
-              {churchSuiteEnabled && detail.churchsuitePlanId != null && (
+              {churchSuiteEnabled && detail.churchsuitePlanId != null && detail.syncChurchSuite && (
                 <button
                   className="button ghost"
                   onClick={() => void openChurchsuiteSync()}
@@ -3350,6 +3368,16 @@ export default function SetlistsPage({
                 ))}
               </select>
             </label>
+            {detail.source === "churchsuite" && detail.churchsuitePlanId != null && (
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={syncChurchSuite}
+                  onChange={(event) => setSyncChurchSuite(event.target.checked)}
+                />
+                Sync updates from ChurchSuite
+              </label>
+            )}
             <label className="grow">
               Notes
               <input value={notes} onChange={(event) => setNotes(event.target.value)} />

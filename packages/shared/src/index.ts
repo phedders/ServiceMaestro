@@ -705,6 +705,8 @@ export interface SetlistItem {
   pageOverrides?: Record<string, PageOverride>;
 }
 
+export type SetlistSource = "manual" | "churchsuite";
+
 export interface SetlistSummary {
   id: string;
   name: string;
@@ -714,6 +716,10 @@ export interface SetlistSummary {
   backgroundId: string | null;
   stingerId: string | null;
   churchsuitePlanId: number | null;
+  /** Where the set list originated. */
+  source: SetlistSource;
+  /** Whether ChurchSuite changes may be reviewed and synced into this set list. */
+  syncChurchSuite: boolean;
   itemCount: number;
   updatedAt: string;
 }
@@ -3762,6 +3768,7 @@ export const setlistInputSchema = z.object({
   notes: z.string().trim().max(2000).optional().nullable(),
   backgroundId: z.string().trim().max(100).optional().nullable(),
   stingerId: z.string().trim().max(100).optional().nullable(),
+  syncChurchSuite: z.boolean().optional(),
 });
 
 export const setlistItemInputSchema = z.object({
@@ -4764,6 +4771,7 @@ export const churchsuiteImportSchema = z.object({
     .record(z.string(), z.enum(["paragraph", "verses"]))
     .optional(),
   includeSkipped: z.array(z.number().int().positive()).max(200).optional(),
+  syncChurchSuite: z.boolean().default(true),
 });
 
 export const activityRetentionSchema = z.object({
