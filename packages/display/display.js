@@ -594,16 +594,99 @@ body.sm-output-configured.mode-video .sm-footer {
     if (!clockTimer) clockTimer = setInterval(renderClock, 500);
   }
 
-  function applyVideoPlayback(state, blank) {
+  const VIDEO_STOP_FADE_MS = 500;
+  const videoFadeStates = new Map();
+
+  function playingVideos() {
+    return Array.from(document.querySelectorAll(".slide-video video")).filter(
+      (video) => !video.paused && !video.ended,
+    );
+  }
+
+  function clearVideoFadeBodyClass() {
+    if (!videoFadeStates.size) {
+      document.body.classList.remove("sm-video-fading");
+    }
+  }
+
+  function cancelVideoFade(video) {
+    const state = videoFadeStates.get(video);
+    if (!state) return;
+    state.cancelled = true;
+    if (state.raf) cancelAnimationFrame(state.raf);
+    if (state.timer) clearTimeout(state.timer);
+    video.volume = state.startVolume;
+    state.wrapper?.classList.remove("sm-video-stopping");
+    videoFadeStates.delete(video);
+    clearVideoFadeBodyClass();
+  }
+
+  function finishVideoFade(video) {
+    const state = videoFadeStates.get(video);
+    if (!state || state.cancelled) return;
+    if (state.raf) cancelAnimationFrame(state.raf);
+    if (state.timer) clearTimeout(state.timer);
+    video.pause();
+    video.muted = true;
+    video.volume = state.startVolume;
+    state.wrapper?.classList.remove("sm-video-stopping");
+    videoFadeStates.delete(video);
+    clearVideoFadeBodyClass();
+  }
+
+  function fadeOutVideo(video) {
+    if (videoFadeStates.has(video)) return;
+    if (video.paused || video.ended) {
+      video.muted = true;
+      return;
+    }
+    const wrapper = video.closest(".slide-video");
+    const startVolume = Number.isFinite(video.volume) ? video.volume : 1;
+    const state = { startVolume, wrapper, cancelled: false, raf: 0, timer: 0 };
+    videoFadeStates.set(video, state);
+    document.body.classList.add("sm-video-fading");
+    wrapper?.classList.add("sm-video-stopping");
+    const started = performance.now();
+    const step = (now) => {
+      if (state.cancelled) return;
+      const progress = Math.min(1, (now - started) / VIDEO_STOP_FADE_MS);
+      video.volume = Math.max(0, startVolume * (1 - progress));
+      if (progress < 1) {
+        state.raf = requestAnimationFrame(step);
+      } else {
+        finishVideoFade(video);
+      }
+    };
+    state.raf = requestAnimationFrame(step);
+    // rAF is throttled in some kiosk/background cases; do not leave audio on.
+    state.timer = setTimeout(() => finishVideoFade(video), VIDEO_STOP_FADE_MS + 120);
+  }
+
+  function fadeOutVideos() {
+    playingVideos().forEach((video) => fadeOutVideo(video));
+  }
+
+  function cancelAllVideoFades() {
+    for (const video of [...videoFadeStates.keys()]) cancelVideoFade(video);
+    document.body.classList.remove("sm-video-fading");
+  }
+
+  function finishAllVideoFades() {
+    for (const video of [...videoFadeStates.keys()]) finishVideoFade(video);
+    document.body.classList.remove("sm-video-fading");
+  }
+
+  function applyVideoPlayback(state, blank, pageChangeFade = false) {
     const output = state.outputs && state.outputs[outputId];
     const show = output?.video?.show !== false;
     const audio = output?.video?.audio === true && !previewMuted;
     document.querySelectorAll(".slide-video video").forEach((video) => {
       if (blank || !show) {
-        video.pause();
-        video.muted = true;
+        fadeOutVideo(video);
         return;
       }
+      if (pageChangeFade && videoFadeStates.has(video)) return;
+      cancelVideoFade(video);
       video.muted = !audio;
       const playing = video.play();
       if (playing && typeof playing.catch === "function") {
@@ -1552,10 +1635,15 @@ body.sm-output-configured.mode-video .sm-footer {
         pagesOutOfDate: false,
       };
     }
+    applyOutputConfig(state);
+    applyClock(state);
     const page = state.pages && state.pages[state.pageIndex];
     const idle = !page || state.mode === "idle";
     const liveBlank = Boolean(state.blank) && !ignoreBlanking;
     const blank = liveBlank || idle;
+    if (blank && playingVideos().length) {
+      document.body.classList.add("sm-video-fading");
+    }
     document.body.classList.toggle("blank", blank);
     document.body.classList.toggle("idle", idle);
     document.body.classList.toggle(
@@ -1573,6 +1661,15 @@ body.sm-output-configured.mode-video .sm-footer {
     );
     const pageKey = currentPageKey(state);
     const pageChanged = Boolean(pageKey && displayedPageKey && pageKey !== displayedPageKey);
+    const videoPageChange =
+      pageChanged &&
+      fadeMode !== "none" &&
+      fadeMs > 0 &&
+      playingVideos().length > 0;
+    if (videoPageChange) {
+      document.body.classList.add("sm-video-fading");
+      fadeOutVideos();
+    }
     const tarpPageChange = Boolean(
       pageChanged &&
         page?.html?.includes("tarp-page-root") &&
@@ -1594,9 +1691,7 @@ body.sm-output-configured.mode-video .sm-footer {
     const deferBackground = Boolean(pageChanged && stinger && root.innerHTML);
     if (!deferBackground) applyBackground();
 
-    applyOutputConfig(state);
-    applyClock(state);
-    applyVideoPlayback(state, blank);
+    applyVideoPlayback(state, blank, videoPageChange);
     if (!pageChanged) applyVideoSeek(state);
     applyWatermark(state);
 
@@ -1644,6 +1739,7 @@ body.sm-output-configured.mode-video .sm-footer {
     }
 
     const commit = () => {
+      if (videoPageChange) finishAllVideoFades();
       applyBackground();
       if (template.css !== lastCss) {
         style.textContent = `${template.css}\n${OUTPUT_CSS}`;
@@ -1694,8 +1790,12 @@ body.sm-output-configured.mode-video .sm-footer {
     if (root.innerHTML && effectiveFadeMode !== "none" && fadeMs > 0) {
       document.body.classList.add(effectiveFadeMode === "text" ? "sm-text-fading" : "sm-fading");
       if (fadeTimer) clearTimeout(fadeTimer);
-      // Wait for the fade-out to finish before swapping the text.
-      fadeTimer = setTimeout(commit, fadeMs);
+      // Wait for the fade-out to finish before swapping the text. A playing
+      // video gets a slightly longer, audible fade.
+      fadeTimer = setTimeout(
+        commit,
+        videoPageChange ? Math.max(fadeMs, VIDEO_STOP_FADE_MS) : fadeMs,
+      );
     } else {
       commit();
     }

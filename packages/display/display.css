@@ -146,6 +146,11 @@ body.display-chords .lyric-split {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  transition: opacity 500ms ease;
+}
+
+.slide-video.sm-video-stopping {
+  opacity: 0;
 }
 .slide-video video {
   width: 100%;
@@ -395,6 +400,10 @@ body.blank #sm-stinger-layer {
   flex-direction: column;
   box-sizing: border-box;
   transition: opacity 240ms ease;
+}
+
+body.sm-video-fading .sm-template {
+  transition-duration: 500ms;
 }
 
 body.sm-fading .sm-template {
