@@ -237,7 +237,7 @@ export default function BackgroundsPage({
             title="Choose a video background"
           >
             <option value="">Choose a video…</option>
-            {videos.map((video) => (
+            {videos.filter((video) => video.playable !== false).map((video) => (
               <option key={video.path} value={video.path}>
                 {video.folder ? `${video.folder}/` : ""}
                 {video.name}

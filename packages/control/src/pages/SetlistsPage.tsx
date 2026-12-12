@@ -1255,7 +1255,7 @@ function ItemRow({
                 Video
                 <select value={content} onChange={(event) => setContent(event.target.value)}>
                   <option value="">Choose a video…</option>
-                  {videos.map((video) => (
+                  {videos.filter((video) => video.playable !== false).map((video) => (
                     <option key={video.path} value={video.path}>
                       {video.path}
                     </option>
@@ -3782,7 +3782,7 @@ export default function SetlistsPage({
                     title="Video to add"
                   >
                     <option value="">Choose a video…</option>
-                    {videos.map((video) => (
+                    {videos.filter((video) => video.playable !== false).map((video) => (
                       <option key={video.path} value={video.path}>
                         {video.path}
                       </option>

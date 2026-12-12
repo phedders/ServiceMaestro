@@ -16,6 +16,8 @@ test("stores, lists, resolves and deletes video library files", () => {
 
   const script = `
     import { Readable } from "node:stream";
+    import fs from "node:fs";
+    import path from "node:path";
     const base = process.env.SM_MODULE_BASE;
     const {
       listVideos,
@@ -36,6 +38,8 @@ test("stores, lists, resolves and deletes video library files", () => {
     })[0];
 
     const { renderDisplayBackground } = await import(base + "display-background.js");
+    fs.mkdirSync(process.env.SM_VIDEOS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(process.env.SM_VIDEOS_DIR, "legacy-clip.mpeg"), Buffer.from("fake"));
     const saved = await saveVideo({
       stream: Readable.from([Buffer.from("fake-mp4-data")]),
       filename: "Welcome Video.mp4",
@@ -43,6 +47,11 @@ test("stores, lists, resolves and deletes video library files", () => {
     });
     const backgroundHtml = renderDisplayBackground({ type: "video", path: saved.path });
     const listed = listVideos("welcome");
+    const legacy = listVideos("legacy").map((video) => ({
+      path: video.path,
+      playable: video.playable,
+      mime: video.mime,
+    }));
     const absolute = resolveVideo(saved.path);
     const mime = videoMime(saved.path);
     const deleted = deleteVideo(saved.path);
@@ -53,6 +62,7 @@ test("stores, lists, resolves and deletes video library files", () => {
       videoHtml: videoPage.html,
       backgroundHtml,
       listed: listed.map((video) => video.path),
+      legacy,
       absoluteExists: Boolean(absolute && absolute.endsWith("Welcome-Video.mp4")),
       mime,
       deleted,
@@ -85,8 +95,14 @@ test("stores, lists, resolves and deletes video library files", () => {
   assert.equal(data.saved.folder, "service");
   assert.equal(data.saved.mime, "video/mp4");
   assert.deepEqual(data.listed, ["service/Welcome-Video.mp4"]);
+  assert.deepEqual(data.legacy, [
+    { path: "legacy-clip.mpeg", playable: false, mime: "video/mpeg" },
+  ]);
   assert.equal(data.absoluteExists, true);
   assert.equal(data.mime, "video/mp4");
   assert.equal(data.deleted, true);
-  assert.deepEqual(data.after, []);
+  assert.deepEqual(
+    data.after.map((video) => video.path),
+    ["legacy-clip.mpeg"],
+  );
 });

@@ -3617,6 +3617,8 @@ export interface VideoAsset {
   bytes: number;
   modifiedAt: string;
   url: string;
+  /** False when browsers cannot decode the container/codec without conversion. */
+  playable?: boolean;
 }
 
 /* ------------------------------------------------------------------ */

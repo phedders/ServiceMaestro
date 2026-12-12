@@ -57,9 +57,14 @@ usually prepared on a different machine.
 
 ### Video formats
 
-The browser outputs play MP4 (H.264) most reliably. WebM and OGG are also
-supported by Chromium; MOV support depends on the browser's codecs. Outputs
-play videos muted by default so browser autoplay rules do not block them.
+The browser outputs play MP4 (H.264) most reliably. M4V, WebM, OGG/OGV and MKV
+are also accepted; MOV support depends on the browser's codecs. Outputs play
+videos muted by default so browser autoplay rules do not block them.
+
+The Videos page also lists MPEG/MPG, WMV, AVI and transport-stream files so they
+can be managed in the library, but Chromium cannot decode those codecs directly.
+They are marked **Not browser-playable** and are excluded from the video pickers
+until they are converted to MP4/H.264 (for example with `ffmpeg`).
 
 ### Rotating images and videos
 

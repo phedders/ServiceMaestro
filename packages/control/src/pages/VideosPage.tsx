@@ -167,6 +167,10 @@ export default function VideosPage({
 
   async function showLive(video: VideoAsset) {
     if (!canWrite || live.status === "idle") return;
+    if (video.playable === false) {
+      notify("Convert this video to MP4/H.264 before showing it", "error");
+      return;
+    }
     setLivePath(video.path);
     try {
       await onQuickVideo(video.path, video.name);
@@ -177,6 +181,10 @@ export default function VideosPage({
 
   async function addToSetlist(video: VideoAsset) {
     if (!canWrite || !targetSetlist) return;
+    if (video.playable === false) {
+      notify("Convert this video to MP4/H.264 before adding it", "error");
+      return;
+    }
     setAddingPath(video.path);
     try {
       await api.addItem(targetSetlist, {
@@ -258,8 +266,10 @@ export default function VideosPage({
           </button>
         </div>
         <p className="hint">
-          Search ignores the selected folder. Supported formats: MP4, M4V, WebM, OGV and MOV.
-          Large files can also be synced directly into the folder.
+          Search ignores the selected folder. MP4, M4V, WebM, OGV, MOV and MKV play directly;
+          MPEG, WMV, AVI and transport-stream files are listed for management but must be
+          converted to MP4/H.264 before a browser display can use them. Large files can also be
+          synced directly into the folder.
         </p>
         <div className="image-setlist-target">
           <label>
@@ -299,78 +309,107 @@ export default function VideosPage({
             <p className="muted">Loading videos…</p>
           ) : visible.length ? (
             <div className="image-grid">
-              {visible.map((video) => (
-                <article key={video.path} className="image-card">
-                  <a
-                    href={video.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="image-thumb"
-                    title={`Open “${video.name}” full size in a new tab`}
-                  >
-                    <video src={video.url} muted preload="metadata" />
-                  </a>
-                  <div className="image-card-meta">
-                    <strong>{video.name}</strong>
-                    <span className="muted">
-                      {video.folder || "root"} · {(video.bytes / (1024 * 1024)).toFixed(1)} MB ·{" "}
-                      {compactDateTime(video.modifiedAt)}
-                    </span>
-                  </div>
-                  <div className="button-row">
-                    <button
-                      className="button danger small"
-                      onClick={() => showLive(video)}
-                      disabled={!canWrite || live.status === "idle" || livePath === video.path}
-                      title={
-                        !canWrite
-                          ? "Read-only access to videos"
-                          : live.status === "idle"
-                            ? "Start a live session first"
-                            : `Append “${video.name}” to the live page queue and show it without changing the set list`
-                      }
+              {visible.map((video) => {
+                const unplayable = video.playable === false;
+                return (
+                  <article key={video.path} className="image-card">
+                    <a
+                      href={video.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="image-thumb"
+                      title={`Open “${video.name}” full size in a new tab`}
                     >
-                      {livePath === video.path ? "Sending…" : "LIVE"}
-                    </button>
-                    <button
-                      className="button primary small"
-                      onClick={() => addToSetlist(video)}
-                      disabled={!canWrite || !targetSetlist || addingPath === video.path}
-                      title={
-                        !canWrite
-                          ? "Read-only access to videos"
-                          : targetSetlist
-                            ? `Add “${video.name}” to the selected set list`
-                            : "Choose a target set list first"
-                      }
-                    >
-                      {addingPath === video.path ? "Adding…" : "+ setlist"}
-                    </button>
-                    <button
-                      className="button ghost small"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(video.path);
-                        notify("Video path copied");
-                      }}
-                      title="Copy this video's library-relative path"
-                    >
-                      Copy path
-                    </button>
-                    <button
-                      className="button ghost small danger-text"
-                      onClick={() => remove(video)}
-                      disabled={!canWrite}
-                      title={
-                        canWrite
-                          ? `Delete “${video.name}” from the video library`
-                          : "Read-only access to videos"
-                      }
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </article>
-              ))}
+                      {unplayable ? (
+                        <span className="video-unsupported">
+                          Browser can’t play this format
+                          <small>{video.mime} · convert to MP4/H.264</small>
+                        </span>
+                      ) : (
+                        <video src={video.url} muted preload="metadata" />
+                      )}
+                    </a>
+                    <div className="image-card-meta">
+                      <strong>{video.name}</strong>
+                      <span className="muted">
+                        {video.folder || "root"} · {(video.bytes / (1024 * 1024)).toFixed(1)} MB ·{" "}
+                        {compactDateTime(video.modifiedAt)}
+                      </span>
+                      {unplayable && (
+                        <span
+                          className="badge error"
+                          title="Convert this file to MP4/H.264 to use it on a display"
+                        >
+                          Not browser-playable
+                        </span>
+                      )}
+                    </div>
+                    <div className="button-row">
+                      <button
+                        className="button danger small"
+                        onClick={() => showLive(video)}
+                        disabled={
+                          !canWrite ||
+                          unplayable ||
+                          live.status === "idle" ||
+                          livePath === video.path
+                        }
+                        title={
+                          unplayable
+                            ? "Convert this file to MP4/H.264 before showing it"
+                            : !canWrite
+                              ? "Read-only access to videos"
+                              : live.status === "idle"
+                                ? "Start a live session first"
+                                : `Append “${video.name}” to the live page queue and show it without changing the set list`
+                        }
+                      >
+                        {livePath === video.path ? "Sending…" : "LIVE"}
+                      </button>
+                      <button
+                        className="button primary small"
+                        onClick={() => addToSetlist(video)}
+                        disabled={
+                          !canWrite || unplayable || !targetSetlist || addingPath === video.path
+                        }
+                        title={
+                          unplayable
+                            ? "Convert this file to MP4/H.264 before adding it"
+                            : !canWrite
+                              ? "Read-only access to videos"
+                              : targetSetlist
+                                ? `Add “${video.name}” to the selected set list`
+                                : "Choose a target set list first"
+                        }
+                      >
+                        {addingPath === video.path ? "Adding…" : "+ setlist"}
+                      </button>
+                      <button
+                        className="button ghost small"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(video.path);
+                          notify("Video path copied");
+                        }}
+                        title="Copy this video's library-relative path"
+                      >
+                        Copy path
+                      </button>
+                      <button
+                        className="button ghost small danger-text"
+                        onClick={() => remove(video)}
+                        disabled={!canWrite}
+                        title={
+                          canWrite
+                            ? `Delete “${video.name}” from the video library`
+                            : "Read-only access to videos"
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           ) : (
             <p className="muted">No videos found.</p>

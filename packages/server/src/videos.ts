@@ -12,7 +12,31 @@ const MIME_BY_EXT: Record<string, string> = {
   ".ogv": "video/ogg",
   ".ogg": "video/ogg",
   ".mov": "video/quicktime",
+  ".mkv": "video/x-matroska",
+  ".mpeg": "video/mpeg",
+  ".mpg": "video/mpeg",
+  ".wmv": "video/x-ms-wmv",
+  ".avi": "video/x-msvideo",
+  ".mts": "video/mp2t",
+  ".m2ts": "video/mp2t",
+  ".ts": "video/mp2t",
 };
+
+// Chromium can play these directly. MPEG-2, WMV and AVI are listed so they can
+// be managed, but need ffmpeg conversion before a browser display can use them.
+const PLAYABLE_EXTENSIONS = new Set([
+  ".mp4",
+  ".m4v",
+  ".webm",
+  ".ogv",
+  ".ogg",
+  ".mov",
+  ".mkv",
+]);
+
+function isPlayable(extension: string): boolean {
+  return PLAYABLE_EXTENSIONS.has(extension);
+}
 
 fs.mkdirSync(VIDEOS_DIR, { recursive: true });
 
@@ -56,6 +80,7 @@ export function listVideos(query?: string): VideoAsset[] {
         bytes: stat.size,
         modifiedAt: stat.mtime.toISOString(),
         url: `/display/videos/file?path=${encodeURIComponent(relative)}`,
+        playable: isPlayable(extension),
       });
     }
   };
@@ -108,6 +133,7 @@ export async function saveVideo(input: {
     bytes: stat.size,
     modifiedAt: stat.mtime.toISOString(),
     url: `/display/videos/file?path=${encodeURIComponent(relative)}`,
+    playable: isPlayable(extension),
   };
 }
 
