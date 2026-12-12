@@ -123,7 +123,24 @@ export default function OutputsPage({
     available: boolean;
     version?: string;
     ndi?: boolean;
+    casts?: Array<{
+      outputId: string;
+      host: string;
+      name?: string;
+      state: string;
+      error?: string;
+      streamUrl?: string;
+      audio: boolean;
+      frames: number;
+    }>;
   } | null>(null);
+  const [castDevices, setCastDevices] = useState<
+    Array<{ id: string; name: string; host: string; port: number; model?: string }>
+  >([]);
+  const [castHost, setCastHost] = useState("");
+  const [castAudio, setCastAudio] = useState(true);
+  const [castBusy, setCastBusy] = useState(false);
+  const [castError, setCastError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DisplayOutput | null>(null);
   const [creatingScope, setCreatingScope] = useState<DisplayOutputScope | null>(null);
@@ -134,6 +151,7 @@ export default function OutputsPage({
     setSelectedId(entry.id);
     setCreatingScope(null);
     setDraft(clone(entry));
+    setCastError("");
   }
 
   async function load() {
@@ -169,9 +187,83 @@ export default function OutputsPage({
     }
   }
 
+  async function refreshStreamer() {
+    try {
+      const result = await api.streamerStatus();
+      setStreamer(result.streamer);
+    } catch {
+      setStreamer({ available: false });
+    }
+  }
+
   useEffect(() => {
     void load();
   }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => void refreshStreamer(), 4000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  async function discoverCasts() {
+    setCastBusy(true);
+    setCastError("");
+    try {
+      const result = await api.castDevices();
+      setCastDevices(result.devices);
+      if (result.error) setCastError(result.error);
+    } catch (error) {
+      setCastError(error instanceof ApiError ? error.message : "Could not discover Chromecasts");
+    } finally {
+      setCastBusy(false);
+    }
+  }
+
+  async function startCast(host: string, name?: string) {
+    if (!draft) return;
+    const target = host.trim() || castHost.trim();
+    if (!target) {
+      setCastError("Enter a Chromecast address or discover a device first");
+      return;
+    }
+    setCastBusy(true);
+    setCastError("");
+    try {
+      const result = await api.startCast({
+        outputId: draft.id,
+        host: target,
+        name,
+        audio: castAudio,
+        resolution: "1920x1080",
+        fps: 30,
+      });
+      if (!result.ok) {
+        setCastError(result.error ?? "Could not start casting");
+        return;
+      }
+      setCastHost(target);
+      await refreshStreamer();
+      notify(`Casting ${draft.friendlyName || draft.label}`);
+    } catch (error) {
+      setCastError(error instanceof ApiError ? error.message : "Could not start casting");
+    } finally {
+      setCastBusy(false);
+    }
+  }
+
+  async function stopCast(host?: string) {
+    if (!draft) return;
+    setCastBusy(true);
+    setCastError("");
+    try {
+      await api.stopCast({ outputId: draft.id, host });
+      await refreshStreamer();
+    } catch (error) {
+      setCastError(error instanceof ApiError ? error.message : "Could not stop casting");
+    } finally {
+      setCastBusy(false);
+    }
+  }
 
   function beginNew(scope: DisplayOutputScope) {
     setSelectedId(null);
@@ -544,6 +636,9 @@ export default function OutputsPage({
             },
           ])
         : [];
+  const outputCasts = draft
+    ? (streamer?.casts ?? []).filter((cast) => cast.outputId === draft.id)
+    : [];
 
   return (
     <div className="two-column outputs-layout">
@@ -1680,6 +1775,100 @@ export default function OutputsPage({
                   }
                 />
               </label>
+            </div>
+            <div className="output-form-section cast-section">
+              <h4>Chromecast / Google TV</h4>
+              <div className="output-form-grid">
+                <label className="grow">
+                  Device address
+                  <input
+                    value={castHost}
+                    onChange={(event) => setCastHost(event.target.value)}
+                    placeholder="192.168.1.50 or chromecast.local"
+                  />
+                </label>
+                <label className="checkbox output-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={castAudio}
+                    onChange={(event) => setCastAudio(event.target.checked)}
+                  />
+                  Cast audio
+                </label>
+                <div className="button-row cast-actions">
+                  <button
+                    type="button"
+                    className="button primary small"
+                    disabled={
+                      castBusy || !streamer?.available || !draft.enabled || creatingScope !== null
+                    }
+                    onClick={() => void startCast(castHost)}
+                  >
+                    Cast this output
+                  </button>
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    disabled={castBusy || !streamer?.available}
+                    onClick={() => void discoverCasts()}
+                  >
+                    {castBusy ? "Working…" : "Discover devices"}
+                  </button>
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    disabled={castBusy || !streamer?.available || !outputCasts.length}
+                    onClick={() => void stopCast()}
+                  >
+                    Stop all
+                  </button>
+                </div>
+              </div>
+              {castDevices.length > 0 && (
+                <div className="cast-device-list">
+                  {castDevices.map((device) => (
+                    <button
+                      key={device.id || device.host}
+                      type="button"
+                      className="button ghost small"
+                      disabled={
+                        castBusy || !streamer?.available || !draft.enabled || creatingScope !== null
+                      }
+                      onClick={() => void startCast(device.host, device.name)}
+                      title={`${device.host}:${device.port}`}
+                    >
+                      {device.name}
+                      {device.model ? ` · ${device.model}` : ""}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {outputCasts.length > 0 && (
+                <div className="cast-device-list">
+                  {outputCasts.map((cast) => (
+                    <span key={cast.host} className={`cast-state ${cast.state}`}>
+                      {cast.name || cast.host} · {cast.state}
+                      {cast.error ? `: ${cast.error}` : ""}
+                      {cast.frames > 0 ? ` · ${cast.frames} frames` : ""}
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        disabled={castBusy || !streamer?.available}
+                        onClick={() => void stopCast(cast.host)}
+                      >
+                        Stop
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {castError && <p className="form-error">{castError}</p>}
+              <p className="hint">
+                Casts the selected output to a Chromecast or Google TV using a low-latency
+                fragmented MP4 stream. Discovery uses mDNS; enter a direct IP when discovery
+                is blocked. Audio needs ffmpeg and PulseAudio/PipeWire on the streamer host,
+                and the output must have video audio enabled.
+              </p>
             </div>
             <p className="hint">
               Streaming is provided by the optional Service Maestro Streamer companion.

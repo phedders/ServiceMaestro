@@ -10,7 +10,13 @@ import {
 import { saveSharedSettingsToGit } from "../git-store.js";
 import { getDisplayConfig } from "../display-config.js";
 import { live } from "../live.js";
-import { pushStreamerConfig, streamerStatus } from "../streamer.js";
+import {
+  pushStreamerConfig,
+  streamerCastDevices,
+  streamerCastStart,
+  streamerCastStop,
+  streamerStatus,
+} from "../streamer.js";
 
 function scope(value: unknown): "shared" | "local" {
   return value === "local" ? "local" : "shared";
@@ -24,6 +30,68 @@ export async function outputRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/streamer/status", { preHandler: requireAuth }, async () => ({
     streamer: await streamerStatus(),
   }));
+
+  app.get(
+    "/api/streamer/cast/devices",
+    { preHandler: [requireAuth, requirePermission("settings")] },
+    async () => streamerCastDevices(),
+  );
+
+  app.post(
+    "/api/streamer/cast/start",
+    { preHandler: [requireAuth, requirePermission("settings")] },
+    async (request, reply) => {
+      const body = request.body as
+        | {
+            outputId?: unknown;
+            host?: unknown;
+            name?: unknown;
+            audio?: unknown;
+            resolution?: unknown;
+            fps?: unknown;
+          }
+        | undefined;
+      const outputId = typeof body?.outputId === "string" ? body.outputId.trim() : "";
+      const host = typeof body?.host === "string" ? body.host.trim() : "";
+      if (!outputId || !host) {
+        return reply.code(400).send({ error: "Choose an output and a Chromecast" });
+      }
+      // Make sure a just-created or just-restarted streamer knows the output.
+      await pushStreamerConfig().catch(() => false);
+      const result = await streamerCastStart({
+        outputId,
+        host,
+        name: typeof body?.name === "string" ? body.name : undefined,
+        audio: typeof body?.audio === "boolean" ? body.audio : undefined,
+        resolution: typeof body?.resolution === "string" ? body.resolution : undefined,
+        fps: typeof body?.fps === "number" ? body.fps : undefined,
+      });
+      if (!result.ok) {
+        return reply.code(502).send({ error: result.error ?? "Could not start the cast" });
+      }
+      return result;
+    },
+  );
+
+  app.post(
+    "/api/streamer/cast/stop",
+    { preHandler: [requireAuth, requirePermission("settings")] },
+    async (request, reply) => {
+      const body = request.body as { outputId?: unknown; host?: unknown } | undefined;
+      const outputId = typeof body?.outputId === "string" ? body.outputId.trim() : "";
+      if (!outputId) {
+        return reply.code(400).send({ error: "Choose an output to stop casting" });
+      }
+      const result = await streamerCastStop({
+        outputId,
+        host: typeof body?.host === "string" ? body.host : undefined,
+      });
+      if (!result.ok) {
+        return reply.code(502).send({ error: result.error ?? "Could not stop the cast" });
+      }
+      return result;
+    },
+  );
 
   app.post(
     "/api/outputs",

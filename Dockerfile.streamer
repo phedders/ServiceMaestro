@@ -22,11 +22,13 @@ RUN mkdir -p /out/ndi; \
 
 FROM debian:trixie-slim
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends chromium ca-certificates tzdata libavahi-client3 libavahi-common3 libavahi-compat-libdnssd1 \
+  && apt-get install -y --no-install-recommends chromium ca-certificates tzdata libavahi-client3 libavahi-common3 libavahi-compat-libdnssd1 ffmpeg pulseaudio pulseaudio-utils \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd -g 10001 sm \
   && useradd -u 10001 -g sm -M -s /usr/sbin/nologin sm
 COPY --from=build /out/service-maestro-streamer /usr/local/bin/service-maestro-streamer
+COPY streamer/entrypoint.sh /usr/local/bin/sm-streamer-entrypoint
+RUN chmod 755 /usr/local/bin/sm-streamer-entrypoint
 COPY --from=build /out/ndi/ /usr/local/lib/
 RUN ldconfig
 ENV SM_STREAMER_ADDR=0.0.0.0:47990 \
@@ -35,4 +37,5 @@ ENV SM_STREAMER_ADDR=0.0.0.0:47990 \
     LD_LIBRARY_PATH=/usr/local/lib
 USER 10001:10001
 EXPOSE 47990
-ENTRYPOINT ["/usr/local/bin/service-maestro-streamer"]
+ENTRYPOINT ["/usr/local/bin/sm-streamer-entrypoint"]
+CMD ["/usr/local/bin/service-maestro-streamer"]

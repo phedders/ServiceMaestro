@@ -3084,6 +3084,48 @@ body.resizing-live-queue {
   grid-column: span 2;
 }
 
+.cast-section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
+}
+
+.cast-section h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.cast-actions {
+  grid-column: 1 / -1;
+}
+
+.cast-device-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.cast-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+
+.cast-state.playing {
+  border-color: #2f855a;
+}
+
+.cast-state.error {
+  border-color: #c53030;
+  color: #feb2b2;
+}
+
 .output-form-grid .output-span-2 {
   grid-column: span 2;
 }

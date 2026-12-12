@@ -63,6 +63,7 @@ type StatusResponse struct {
 	Version string         `json:"version"`
 	NDI     bool           `json:"ndi"`
 	Workers []WorkerStatus `json:"workers"`
+	Casts   []castStatus   `json:"casts"`
 }
 
 type server struct {
@@ -106,6 +107,50 @@ func main() {
 		manager.Suspend()
 		writeJSON(w, map[string]any{"ok": true})
 	}))
+	mux.HandleFunc("/v1/cast/devices", srv.auth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		devices, err := discoverCastDevices(r.Context(), 4*time.Second)
+		if err != nil {
+			writeJSON(w, map[string]any{"devices": []castDevice{}, "error": err.Error()})
+			return
+		}
+		writeJSON(w, map[string]any{"devices": devices})
+	}))
+	mux.HandleFunc("/v1/cast/start", srv.auth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var request castStartRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		status, err := manager.StartCast(request)
+		if err != nil {
+			writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "cast": status})
+	}))
+	mux.HandleFunc("/v1/cast/stop", srv.auth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var request castStopRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": manager.StopCast(request)})
+	}))
+	mux.HandleFunc("/cast/stream/", func(w http.ResponseWriter, r *http.Request) {
+		manager.ServeCastStream(w, r)
+	})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"ok": true, "version": version})
 	})

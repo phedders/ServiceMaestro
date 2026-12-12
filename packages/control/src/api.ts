@@ -1290,8 +1290,59 @@ export const api = {
           ndi: boolean;
           teleportClients: number;
         }>;
+        casts?: Array<{
+          outputId: string;
+          host: string;
+          name?: string;
+          state: string;
+          error?: string;
+          streamUrl?: string;
+          audio: boolean;
+          frames: number;
+        }>;
       };
     }>("/api/streamer/status"),
+  castDevices: () =>
+    request<{
+      devices: Array<{
+        id: string;
+        name: string;
+        host: string;
+        port: number;
+        model?: string;
+      }>;
+      error?: string;
+    }>("/api/streamer/cast/devices"),
+  startCast: (input: {
+    outputId: string;
+    host: string;
+    name?: string;
+    audio?: boolean;
+    resolution?: string;
+    fps?: number;
+  }) =>
+    request<{
+      ok: boolean;
+      error?: string;
+      cast?: {
+        outputId: string;
+        host: string;
+        name?: string;
+        state: string;
+        error?: string;
+        streamUrl?: string;
+        audio: boolean;
+        frames: number;
+      };
+    }>("/api/streamer/cast/start", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  stopCast: (input: { outputId: string; host?: string }) =>
+    request<{ ok: boolean; error?: string }>("/api/streamer/cast/stop", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   createOutput: (output: DisplayOutput, scope: DisplayOutputScope) =>
     request<{ output: DisplayOutputEntry; outputs: DisplayOutputEntry[] }>("/api/outputs", {
       method: "POST",

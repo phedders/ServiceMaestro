@@ -14,6 +14,10 @@ type Manager struct {
 	chromium  string
 	outputs   map[string]*outputRuntime
 	suspended bool
+
+	castMu      sync.Mutex
+	casts       map[string]*castSession
+	castStreams map[string]*castSession
 }
 
 func NewManager(chromium string) *Manager {
@@ -48,6 +52,7 @@ func (m *Manager) Apply(cfg Config) {
 	for id, rt := range m.outputs {
 		if desired[id] == nil {
 			rt.Close()
+			m.stopCastsForOutput(id)
 		}
 	}
 	m.outputs = desired
@@ -62,11 +67,16 @@ func (m *Manager) Apply(cfg Config) {
 
 func (m *Manager) Suspend() {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.suspended = true
+	outputs := make([]*outputRuntime, 0, len(m.outputs))
 	for _, output := range m.outputs {
+		outputs = append(outputs, output)
+	}
+	m.mu.Unlock()
+	for _, output := range outputs {
 		output.suspend()
 	}
+	m.stopAllCasts()
 }
 
 func (m *Manager) Status() StatusResponse {
@@ -91,6 +101,7 @@ func (m *Manager) Status() StatusResponse {
 		Version: version,
 		NDI:     ndiSupported(),
 		Workers: workers,
+		Casts:   m.CastStatuses(),
 	}
 }
 
@@ -106,6 +117,13 @@ type outputRuntime struct {
 	workers  map[string]*captureWorker
 	teleport *teleportHub
 	closed   bool
+}
+
+// castInfo returns the display URL and token used by the Chromecast sender.
+func (r *outputRuntime) castInfo() (string, string, string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.label, r.baseURL, r.token
 }
 
 func (r *outputRuntime) Reconcile() {

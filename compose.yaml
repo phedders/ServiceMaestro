@@ -104,6 +104,7 @@ services:
       - service-maestro
     environment:
       SM_STREAMER_ADDR: 0.0.0.0:47990
+      SM_STREAMER_ADVERTISE_URL: ${SM_STREAMER_ADVERTISE_URL:-}
       SM_STREAMER_TOKEN: ${SM_STREAMER_TOKEN:-change-me-streamer}
       SM_CHROMIUM: /usr/bin/chromium
     read_only: true

@@ -42,6 +42,8 @@ Requirements:
 - Chromium/Chrome on `PATH`, or `SM_CHROMIUM=/path/to/chromium`
 - NDI runtime/SDK only for the `-tags ndi` build
 - Main Service Maestro server for output settings and display pages
+- `ffmpeg` and `pulseaudio`/`pactl` for Chromecast audio (the container image
+  includes both)
 
 ## Run
 
@@ -56,6 +58,7 @@ Default address: `127.0.0.1:47990`.
 | `SM_STREAMER_ADDR` | `127.0.0.1:47990` | Local API bind address |
 | `SM_STREAMER_TOKEN` | unset | Shared token required in `x-streamer-token` |
 | `SM_CHROMIUM` | `chromium` | Chromium executable |
+| `SM_STREAMER_ADVERTISE_URL` | auto | LAN base URL the Chromecast uses to fetch the live stream |
 
 The main server pushes enabled outputs after every output change and every 30
 seconds. Configure it with:
@@ -90,6 +93,39 @@ Outputs → Streaming:
 NDI media transport is ultimately negotiated by the NDI runtime and receiver.
 The transport/protocol values are stored and passed as hints; the streamer uses
 the installed NDI runtime's effective path.
+
+## Chromecast / Google TV
+
+Each output can be pushed to a Chromecast or Google TV from **Outputs →
+Streaming → Chromecast / Google TV**.
+
+- **Discover devices** browses mDNS for `_googlecast._tcp`.
+- **Device address** accepts a direct IP or hostname (`192.168.1.50`,
+  `chromecast.local`, or `host:port`) when mDNS is blocked by the network.
+- **Cast audio** captures the output's video-item audio. It requires `ffmpeg`
+  and PulseAudio or PipeWire (`pactl`) on the streamer host.
+- **Stop** ends one device; **Stop all** ends every active cast for that output.
+
+The streamer starts a dedicated headless Chromium capture for the cast, encodes
+H.264/AAC into fragmented MP4, and serves it to the default Cast media receiver
+as an endless live stream. Receivers join at the next keyframe, so playback
+starts near live instead of waiting for an HLS window. This is substantially
+lower latency than HLS, typically around one second on a healthy network; the
+receiver's own buffer and the LAN/Wi-Fi are the remaining delay.
+
+Requirements and limits:
+
+- The streamer must be reachable by the Chromecast. In Docker it already uses
+  host networking and binds `0.0.0.0:47990`. For a host install, set
+  `SM_STREAMER_ADDR=0.0.0.0:47990` or set `SM_STREAMER_ADVERTISE_URL` to the
+  LAN URL the TV can reach. Casting is refused if the streamer is only listening
+  on loopback without an advertise URL.
+- The output's own **Videos → Play video audio** switch still controls whether
+  video items are audible. Casting audio does not override a muted output.
+- Each cast session runs its own encoder and audio sink. Casting to several TVs
+  at once uses more CPU; use a lower resolution/frame rate if the host is busy.
+- The stream URL is unguessable and only live while the cast is active, but it
+  is plain HTTP on the LAN (stock Cast receivers cannot present a bearer token).
 
 ## Capture and suspend
 
@@ -132,6 +168,10 @@ SM_STREAMER_URL: http://host.docker.internal:47990
 SM_STREAMER_TOKEN: ${SM_STREAMER_TOKEN:-change-me-streamer}
 SM_STREAMER_DISPLAY_URL: http://127.0.0.1:6112
 ```
+
+For Chromecast, the streamer advertises its LAN address automatically. Set
+`SM_STREAMER_ADVERTISE_URL=http://streamer-host:47990` if the host has several
+interfaces or sits behind a proxy.
 
 `SM_STREAMER_DISPLAY_URL` is the host-published display port. Change it if the
 display port is mapped somewhere other than `6112`.

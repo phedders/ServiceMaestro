@@ -58,7 +58,7 @@ grant model, iframe setup and nginx reverse-proxy recipe. Mixer Maestro packages
 - Lower-third, full-screen, centered two-thirds, stage and chords outputs.
 - Plain-HTML display pages for OBS Browser Sources and ordinary browsers.
 - Configurable templates, fonts, colours, backgrounds, fades, clocks, corner logos/watermarks and page limits.
-- Optional NDI and OBS Teleport streaming companion, with per-output source name, resolutions, format and network hints.
+- Optional NDI, OBS Teleport and Chromecast/Google TV streaming companion, with per-output source name, resolutions, format and network hints.
 - Global and per-item backgrounds, transition stingers, images and image-sequence playback.
 - Tarp presentations with independent normal and lower-third layouts.
 - External Canva/PowerPoint/Google Slides presentation embedding or window launching.
@@ -309,7 +309,7 @@ make image              # application container image
 make deb                # CLI Debian package
 make server-packages    # server .deb, .rpm and .src.rpm
 make av-ws-bridge-packages  # bridge .deb, .rpm, ZIPs and raw binaries
-make streamer           # optional NDI/Teleport streamer binary
+make streamer           # optional NDI/Teleport/Chromecast streamer binary
 make streamer-ndi       # streamer with NDI support (requires the NDI SDK)
 make desktop            # Windows and macOS desktop ZIPs
 make appimages           # AppImages for desktop, server, CLI, AV-WS-Bridge and streamer

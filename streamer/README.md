@@ -1,8 +1,8 @@
 # Service Maestro Streamer
 
-Optional companion process for NDI and OBS Teleport output. It is completely
-separate from the main server: install and run it only where streaming is
-needed.
+Optional companion process for NDI, OBS Teleport and Chromecast/Google TV
+output. It is completely separate from the main server: install and run it only
+where streaming is needed.
 
 ## Build
 
@@ -30,6 +30,8 @@ Requirements:
 
 - Chromium or Chrome on `PATH` (override with `SM_CHROMIUM=/path/to/chromium`)
 - NDI runtime/SDK only for the `ndi` build
+- `ffmpeg` and `pulseaudio`/`pactl` for Chromecast audio (included in the
+  container image)
 - The main Service Maestro server for output settings and display pages
 
 ## Run
@@ -45,9 +47,10 @@ Defaults to `127.0.0.1:47990`. Environment:
 | `SM_STREAMER_ADDR` | `127.0.0.1:47990` | Local API address |
 | `SM_STREAMER_TOKEN` | unset | Shared token expected in `x-streamer-token` |
 | `SM_CHROMIUM` | `chromium` | Chromium executable |
+| `SM_STREAMER_ADVERTISE_URL` | auto | LAN base URL a Chromecast uses to fetch the live stream |
 
-The main server pushes enabled NDI/Teleport outputs to the streamer after
-output changes and every 30 seconds, using:
+The main server pushes enabled outputs to the streamer after output changes and
+every 30 seconds, using:
 
 - `SM_STREAMER_URL` (default `http://127.0.0.1:47990`)
 - `SM_STREAMER_TOKEN`
@@ -63,6 +66,12 @@ output changes and every 30 seconds, using:
   stopped, releasing CPU and memory.
 - Teleport uses TCP and JPEG packets; connect with OBS Teleport's **Manual IP**
   as `host:port`.
+- Chromecast casting is started on demand from Outputs → Streaming. It captures
+  the output with a dedicated Chromium instance, encodes H.264/AAC as
+  fragmented MP4 and serves it as an endless live stream to the default Cast
+  media receiver. Discovery uses mDNS; a direct address bypasses discovery.
+- Casting needs the streamer to be reachable by the TV. Use host networking or
+  set `SM_STREAMER_ADVERTISE_URL` to the LAN URL.
 
 ## OBS Teleport
 
