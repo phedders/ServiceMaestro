@@ -217,3 +217,33 @@ before redistributing an image containing its runtime; if redistribution is not
 permitted, leave the image NDI-free and mount the library at runtime instead.
 
 `GET /v1/status` reports `"ndi": true` once the NDI-enabled streamer is running.
+
+### Using an SDK already installed in `/usr/local`
+
+For a **local binary build**, the compiler and linker search `/usr/local/include`
+and `/usr/local/lib` by default, so an SDK installed there can be used directly:
+
+```sh
+make streamer-ndi
+```
+
+This needs the development header `Processing.NDI.Lib.h` as well as the runtime
+library. If they are somewhere else, point cgo at them:
+
+```sh
+CGO_CFLAGS="-I/path/to/include" CGO_LDFLAGS="-L/path/to/lib" make streamer-ndi
+```
+
+A **Docker build cannot read the host's `/usr/local/lib` directly**. The build
+context is isolated. Stage the SDK into `streamer/ndi` first:
+
+```sh
+mkdir -p streamer/ndi/include streamer/ndi/lib
+cp /path/to/NDI/include/Processing.NDI.Lib.h streamer/ndi/include/
+cp -a /usr/local/lib/libndi.so* streamer/ndi/lib/
+SM_NDI=1 docker compose build sm-streamer
+```
+
+The standard Dockerfile copies the NDI runtime into the resulting image. If the
+NDI licence does not allow redistributing it, use the local binary/AppImage on
+the host instead, or mount the host NDI runtime into the container at runtime.
