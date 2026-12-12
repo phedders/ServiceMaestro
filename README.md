@@ -316,6 +316,7 @@ make publish-all        # build everything and push the image and package bundle
 `make publish-all` pushes:
 
 - `ghcr.io/phedders/servicemaestro:<version>`
+- `ghcr.io/phedders/servicemaestro:<version>-streamer`
 - `ghcr.io/phedders/servicemaestro-packages:<version>`
 
 Set `GHCR_TOKEN` or `GITHUB_TOKEN` before publishing. See

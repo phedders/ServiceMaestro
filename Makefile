@@ -15,6 +15,7 @@ PACKAGE_BUNDLE_DIR ?= dist/package-bundle
 
 IMAGE_TAGS = --tag "$(IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest")
 PACKAGES_IMAGE_TAGS = --tag "$(PACKAGES_IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(PACKAGES_IMAGE):latest")
+STREAMER_IMAGE_TAGS = --tag "$(IMAGE):$(TAG)-streamer"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest-streamer")
 
 .PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages streamer streamer-ndi streamer-image deb desktop desktop-linux desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages appimages package-bundle package-bundle-image login publish publish-all
 
@@ -43,7 +44,7 @@ help:
 		'  make package-bundle   Collect packages and SHA256SUMS in $(PACKAGE_BUNDLE_DIR)' \
 		'  make login            Log in to GHCR using GHCR_TOKEN or GITHUB_TOKEN' \
 		'  make publish          Build and push $(IMAGE):$(TAG)$(if $(filter 1,$(PUBLISH_LATEST)), and :latest)' \
-		'  make publish-all      Build everything, push the image and package bundle to GHCR' \
+		'  make publish-all      Build everything, push the app, streamer and package-bundle images to GHCR' \
 		'' \
 		'Variables:' \
 		'  IMAGE=$(IMAGE)' \
@@ -111,7 +112,14 @@ streamer-ndi:
 	file dist/streamer/service-maestro-streamer-ndi
 
 streamer-image:
-	$(DOCKER) build -f Dockerfile.streamer -t "$(IMAGE):$(TAG)-streamer" .
+	@test -n "$(TAG)" || { echo "TAG is empty; set TAG=... or add a version to package.json"; exit 1; }
+	$(DOCKER) build \
+		--label "org.opencontainers.image.source=https://github.com/phedders/ServiceMaestro" \
+		--label "org.opencontainers.image.title=Service Maestro Streamer" \
+		--label "org.opencontainers.image.version=$(TAG)" \
+		-f Dockerfile.streamer \
+		$(STREAMER_IMAGE_TAGS) \
+		.
 
 deb:
 	VERSION="$(VERSION)" "$(CURDIR)/tools/build-deb"
@@ -153,10 +161,12 @@ package-bundle: all-packages
 	cp dist/server/service-maestro-server-$(VERSION)-1.x86_64.rpm "$(PACKAGE_BUNDLE_DIR)/"
 	cp dist/server/service-maestro-server-$(VERSION)-1.src.rpm "$(PACKAGE_BUNDLE_DIR)/"
 	cp dist/desktop/ServiceMaestro-*.zip "$(PACKAGE_BUNDLE_DIR)/"
-	cp dist/av-ws-bridge/*.deb "$(PACKAGE_BUNDLE_DIR)/"
-	cp dist/av-ws-bridge/*.rpm "$(PACKAGE_BUNDLE_DIR)/"
-	cp dist/av-ws-bridge/*.zip "$(PACKAGE_BUNDLE_DIR)/"
-	cp dist/appimage/*.AppImage "$(PACKAGE_BUNDLE_DIR)/"
+	cp dist/av-ws-bridge/av-ws-bridge_$(DEB_VERSION)_amd64.deb "$(PACKAGE_BUNDLE_DIR)/"
+	cp dist/av-ws-bridge/av-ws-bridge_$(DEB_VERSION)_arm64.deb "$(PACKAGE_BUNDLE_DIR)/"
+	cp dist/av-ws-bridge/av-ws-bridge-$(VERSION)-1.x86_64.rpm "$(PACKAGE_BUNDLE_DIR)/"
+	cp dist/av-ws-bridge/AV-WS-Bridge-$(VERSION)-*.zip "$(PACKAGE_BUNDLE_DIR)/"
+	cp dist/appimage/*-$(VERSION)-x86_64.AppImage "$(PACKAGE_BUNDLE_DIR)/"
+	cp dist/streamer/service-maestro-streamer "$(PACKAGE_BUNDLE_DIR)/"
 	cp packaging/packages/README.md "$(PACKAGE_BUNDLE_DIR)/README.md"
 	cd "$(PACKAGE_BUNDLE_DIR)" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS
 	@echo "Package bundle: $(PACKAGE_BUNDLE_DIR)"
@@ -195,16 +205,18 @@ publish: image
 	fi
 	@echo "Published $(IMAGE):$(TAG)"
 
-publish-all: image package-bundle package-bundle-image
+publish-all: image streamer-image package-bundle package-bundle-image
 	git push
 	@TOKEN="$${GHCR_TOKEN:-$${GITHUB_TOKEN:-}}"; \
 	if [ -n "$$TOKEN" ]; then \
 		printf '%s' "$$TOKEN" | $(DOCKER) login ghcr.io --username "$(GHCR_USER)" --password-stdin; \
 	fi
 	$(DOCKER) push "$(IMAGE):$(TAG)"
+	$(DOCKER) push "$(IMAGE):$(TAG)-streamer"
 	$(DOCKER) push "$(PACKAGES_IMAGE):$(TAG)"
 	@if [ "$(PUBLISH_LATEST)" = "1" ] && [ "$(TAG)" != "latest" ]; then \
 		$(DOCKER) push "$(IMAGE):latest"; \
+		$(DOCKER) push "$(IMAGE):latest-streamer"; \
 		$(DOCKER) push "$(PACKAGES_IMAGE):latest"; \
 	fi
-	@echo "Published $(IMAGE):$(TAG) and $(PACKAGES_IMAGE):$(TAG)"
+	@echo "Published $(IMAGE):$(TAG), $(IMAGE):$(TAG)-streamer and $(PACKAGES_IMAGE):$(TAG)"

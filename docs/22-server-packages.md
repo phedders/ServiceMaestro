@@ -228,10 +228,11 @@ gh workflow run packages-pages.yml --repo phedders/ServiceMaestro
 
 ## Publish everything to GHCR
 
-`make publish-all` builds the container image, CLI `.deb`, server `.deb`/`.rpm`/
-`.src.rpm`, AV-WS-Bridge `.deb`/`.rpm`/ZIP packages and desktop ZIPs. It then pushes:
+`make publish-all` builds the app and streamer container images, CLI `.deb`, server `.deb`/`.rpm`/
+`.src.rpm`, AV-WS-Bridge `.deb`/`.rpm`/ZIP packages, desktop ZIPs and AppImages. It then pushes:
 
-- the container image to `ghcr.io/phedders/servicemaestro:<version>` and `:latest`
+- the app image to `ghcr.io/phedders/servicemaestro:<version>` and `:latest`
+- the streamer image to `ghcr.io/phedders/servicemaestro:<version>-streamer` and `:latest-streamer`
 - AppImages for the desktop, server, CLI, AV-WS-Bridge and streamer components
 - a package bundle image to `ghcr.io/phedders/servicemaestro-packages:<version>`
   and `:latest`
