@@ -35,11 +35,13 @@ test("stores, lists, resolves and deletes video library files", () => {
       maxLines: 4,
     })[0];
 
+    const { renderDisplayBackground } = await import(base + "display-background.js");
     const saved = await saveVideo({
       stream: Readable.from([Buffer.from("fake-mp4-data")]),
       filename: "Welcome Video.mp4",
       folder: "service",
     });
+    const backgroundHtml = renderDisplayBackground({ type: "video", path: saved.path });
     const listed = listVideos("welcome");
     const absolute = resolveVideo(saved.path);
     const mime = videoMime(saved.path);
@@ -49,6 +51,7 @@ test("stores, lists, resolves and deletes video library files", () => {
     console.log(JSON.stringify({
       saved,
       videoHtml: videoPage.html,
+      backgroundHtml,
       listed: listed.map((video) => video.path),
       absoluteExists: Boolean(absolute && absolute.endsWith("Welcome-Video.mp4")),
       mime,
@@ -74,6 +77,9 @@ test("stores, lists, resolves and deletes video library files", () => {
 
   assert.match(data.videoHtml, /<video /);
   assert.match(data.videoHtml, /\/display\/videos\/file\?path=service/);
+  assert.match(data.backgroundHtml, /<video /);
+  assert.match(data.backgroundHtml, /loop/);
+  assert.match(data.backgroundHtml, /muted/);
   assert.equal(data.saved.path, "service/Welcome-Video.mp4");
   assert.equal(data.saved.folder, "service");
   assert.equal(data.saved.mime, "video/mp4");

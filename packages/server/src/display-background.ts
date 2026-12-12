@@ -2,6 +2,7 @@ import type { DisplayBackground } from "@sm/shared";
 import { OUTPUT_TOKEN } from "./config.js";
 import { getBackground } from "./backgrounds.js";
 import { resolveImage } from "./images.js";
+import { resolveVideo } from "./videos.js";
 
 function patternCss(background: Extract<DisplayBackground, { type: "pattern" }>): string {
   const { background: base, foreground } = background;
@@ -34,6 +35,12 @@ export function renderDisplayBackground(background: DisplayBackground): string |
       if (!resolveImage(relative)) return null;
       const url = `/display/images/file?path=${encodeURIComponent(relative)}&token=${encodeURIComponent(OUTPUT_TOKEN)}`;
       return `<div class="sm-bg-fill sm-bg-image" style="background-image:url('${url}');background-size:cover;background-position:center"></div>`;
+    }
+    case "video": {
+      const relative = background.path.replace(/\\/g, "/").replace(/^\/+/, "");
+      if (!resolveVideo(relative)) return null;
+      const url = `/display/videos/file?path=${encodeURIComponent(relative)}&token=${encodeURIComponent(OUTPUT_TOKEN)}`;
+      return `<video class="sm-bg-fill sm-bg-video" src="${url}" autoplay muted loop playsinline preload="auto"></video>`;
     }
   }
 }

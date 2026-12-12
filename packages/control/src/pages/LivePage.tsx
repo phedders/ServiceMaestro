@@ -18,6 +18,7 @@ import {
   type LiveState,
   type SetlistSummary,
   type SmartWrapModule,
+  type VideoAsset,
 } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
@@ -149,6 +150,7 @@ export default function LivePage({
   const [fonts, setFonts] = useState<FontOption[]>(FALLBACK_FONTS);
   const [backgrounds, setBackgrounds] = useState<BackgroundAsset[]>([]);
   const [images, setImages] = useState<ImageAsset[]>([]);
+  const [videos, setVideos] = useState<VideoAsset[]>([]);
   const [shortcuts, setShortcuts] = useState<KeyboardShortcuts>(loadKeyboardShortcuts);
   const [displayConfig, setDisplayConfig] = useState<DisplayConfig>(
     live.displayConfig ?? {
@@ -290,6 +292,10 @@ export default function LivePage({
       .images()
       .then((result) => setImages(result.images))
       .catch(() => undefined);
+    api
+      .videos()
+      .then((result) => setVideos(result.videos))
+      .catch(() => undefined);
   }, []);
 
   function toggleSmartWrapModule(module: SmartWrapModule, checked: boolean) {
@@ -337,6 +343,9 @@ export default function LivePage({
         break;
       case "image":
         setDisplayBackground({ type: "image", path: images[0]?.path ?? "" });
+        break;
+      case "video":
+        setDisplayBackground({ type: "video", path: videos[0]?.path ?? "" });
         break;
     }
   }
@@ -837,6 +846,7 @@ export default function LivePage({
                   <option value="pattern">Pattern</option>
                   <option value="asset">Background library</option>
                   <option value="image">Image library</option>
+                  <option value="video">Video library</option>
                 </select>
               </label>
               {displayConfig.background.type === "color" && (
@@ -966,10 +976,30 @@ export default function LivePage({
                   </select>
                 </label>
               )}
+              {displayConfig.background.type === "video" && (
+                <label className="display-background-wide">
+                  Video (looped, muted)
+                  <select
+                    value={displayConfig.background.path}
+                    onChange={(event) =>
+                      setDisplayBackground({ type: "video", path: event.target.value })
+                    }
+                  >
+                    <option value="">Choose a video…</option>
+                    {videos.map((video) => (
+                      <option key={video.path} value={video.path}>
+                        {video.folder ? `${video.folder}/` : ""}
+                        {video.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
             <p className="hint">
-              Set-list and item backgrounds take precedence. Images are stretched to cover the
-              output without changing their aspect ratio.
+              Set-list and item backgrounds take precedence. Images and videos cover the
+              output without changing their aspect ratio. Video backgrounds loop continuously
+              with audio muted.
             </p>
           </section>
 

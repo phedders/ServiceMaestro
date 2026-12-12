@@ -319,6 +319,10 @@ body.sm-clock-visible .tarp-object-text {
   height: 100%;
 }
 
+.sm-bg-video {
+  object-fit: cover;
+}
+
 body.display-main #sm-background-layer {
   display: none;
 }

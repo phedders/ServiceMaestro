@@ -60,3 +60,21 @@ usually prepared on a different machine.
 The browser outputs play MP4 (H.264) most reliably. WebM and OGG are also
 supported by Chromium; MOV support depends on the browser's codecs. Outputs
 play videos muted by default so browser autoplay rules do not block them.
+
+## Video backgrounds
+
+Videos can be used as backgrounds in two places:
+
+- **Live → Global background → Video library** — choose a video for every output.
+- **Backgrounds → Add video background** — add a video to the background library so it can be selected as a set-list or item background.
+
+Video backgrounds:
+
+- loop continuously
+- play muted
+- cover the output without changing aspect ratio
+- use the normal output blanking/offline behaviour
+
+Because they loop, keep them short and avoid very large files on low-powered
+playback machines. Syncthing can distribute them in the same way as ordinary
+videos; the files remain outside Git.

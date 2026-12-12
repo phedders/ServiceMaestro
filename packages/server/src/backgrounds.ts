@@ -6,6 +6,7 @@ import type {
   BackgroundKind,
 } from "@sm/shared";
 import { OUTPUT_TOKEN } from "./config.js";
+import { resolveVideo } from "./videos.js";
 import { db } from "./db.js";
 
 interface BackgroundRow {
@@ -188,6 +189,14 @@ function renderBackground(row: BackgroundRow, theme: BackgroundColors): string {
     const url = `/display/images/file?path=${encodeURIComponent(row.image_path)}&token=${encodeURIComponent(OUTPUT_TOKEN)}`;
     return `<div class="sm-bg-fill sm-bg-image" style="background-image:url('${url}');background-size:cover;background-position:center"></div>`;
   }
+  if (row.kind === "video" && row.image_path) {
+    const relative = row.image_path.replace(/\\/g, "/").replace(/^\/+/, "");
+    if (!resolveVideo(relative)) {
+      return `<div class="sm-bg-fill" style="background:${colors.background}"></div>`;
+    }
+    const url = `/display/videos/file?path=${encodeURIComponent(relative)}&token=${encodeURIComponent(OUTPUT_TOKEN)}`;
+    return `<video class="sm-bg-fill sm-bg-video" src="${url}" autoplay muted loop playsinline preload="auto"></video>`;
+  }
   if (row.kind === "css" && row.preset) return cssPreset(row.preset, colors);
   if (row.kind === "svg" && row.preset) return svgPreset(row.preset, colors);
   return `<div class="sm-bg-fill" style="background:${colors.background}"></div>`;
@@ -249,7 +258,9 @@ export function getBackground(id: string): BackgroundAsset | null {
 }
 
 export function createBackground(input: BackgroundInput): BackgroundAsset {
-  if (input.kind !== "image") {
+  if (input.kind === "video") {
+    if (!input.imagePath) throw new Error("A video background needs a video library path");
+  } else if (input.kind !== "image") {
     const presetKind = input.preset ? KNOWN_PRESETS.get(input.preset) : undefined;
     if (!presetKind || presetKind !== input.kind) {
       throw new Error("Unknown animated background preset");

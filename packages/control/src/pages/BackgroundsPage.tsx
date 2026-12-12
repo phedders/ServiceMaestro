@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BackgroundAsset, BackgroundColors } from "@sm/shared";
+import type { BackgroundAsset, BackgroundColors, VideoAsset } from "@sm/shared";
 import { api, ApiError } from "../api";
 import { SaveButton } from "../components/SaveButton";
 import { changeList } from "../form-changes";
@@ -26,6 +26,10 @@ export default function BackgroundsPage({
   const [uploading, setUploading] = useState(false);
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [videos, setVideos] = useState<VideoAsset[]>([]);
+  const [videoPath, setVideoPath] = useState("");
+  const [videoName, setVideoName] = useState("");
+  const [addingVideo, setAddingVideo] = useState(false);
 
   async function load() {
     const result = await api.backgrounds();
@@ -40,7 +44,30 @@ export default function BackgroundsPage({
         notify(error instanceof ApiError ? error.message : "Could not load backgrounds", "error"),
       )
       .finally(() => setLoading(false));
+    api.videos().then((result) => setVideos(result.videos)).catch(() => undefined);
   }, []);
+
+  async function addVideoBackground() {
+    if (!videoPath || !canWrite) return;
+    setAddingVideo(true);
+    try {
+      await api.createBackground({
+        name: videoName.trim() || videoPath.split("/").pop() || "Video background",
+        kind: "video",
+        imagePath: videoPath,
+        useGlobalColors: false,
+        colors,
+      });
+      setVideoPath("");
+      setVideoName("");
+      await load();
+      notify("Video background added");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not add video background", "error");
+    } finally {
+      setAddingVideo(false);
+    }
+  }
 
   async function saveColors() {
     setSavingColors(true);
@@ -184,6 +211,51 @@ export default function BackgroundsPage({
             title="Upload this image into the background library"
           >
             {uploading ? "Uploading…" : "Add image background"}
+          </button>
+        </div>
+      </ReadOnlyFieldset>
+
+      <ReadOnlyFieldset className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Add video background</h2>
+            <p className="muted">
+              Videos from the video library loop continuously with audio muted. Use them as a
+              set-list or item background.
+            </p>
+          </div>
+        </div>
+        <div className="background-upload">
+          <select
+            value={videoPath}
+            onChange={(event) => {
+              setVideoPath(event.target.value);
+              if (!videoName.trim()) {
+                setVideoName(event.target.value.split("/").pop() ?? "");
+              }
+            }}
+            title="Choose a video background"
+          >
+            <option value="">Choose a video…</option>
+            {videos.map((video) => (
+              <option key={video.path} value={video.path}>
+                {video.folder ? `${video.folder}/` : ""}
+                {video.name}
+              </option>
+            ))}
+          </select>
+          <input
+            value={videoName}
+            onChange={(event) => setVideoName(event.target.value)}
+            placeholder="Background name (optional)"
+          />
+          <button
+            className="button"
+            onClick={addVideoBackground}
+            disabled={!videoPath || addingVideo}
+            title="Add this video to the background library"
+          >
+            {addingVideo ? "Adding…" : "Add video background"}
           </button>
         </div>
       </ReadOnlyFieldset>

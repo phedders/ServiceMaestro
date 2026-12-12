@@ -879,7 +879,8 @@ export type DisplayBackground =
       foreground: string;
     }
   | { type: "asset"; backgroundId: string }
-  | { type: "image"; path: string };
+  | { type: "image"; path: string }
+  | { type: "video"; path: string };
 
 export interface DisplayTheme {
   id: string;
@@ -1465,7 +1466,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
   },
 ];
 
-export type BackgroundKind = "image" | "css" | "svg";
+export type BackgroundKind = "image" | "video" | "css" | "svg";
 
 /** Item-level override that explicitly suppresses the set-list background. */
 export const NO_BACKGROUND_ID = "__none__";
@@ -3886,6 +3887,7 @@ export const displayBackgroundSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("asset"), backgroundId: z.string().trim().min(1).max(120) }),
   z.object({ type: z.literal("image"), path: z.string().trim().min(1).max(2000) }),
+  z.object({ type: z.literal("video"), path: z.string().trim().min(1).max(2000) }),
 ]);
 
 export const displayConfigSchema = z.object({
@@ -4170,17 +4172,17 @@ export const backgroundColorsSchema = z.object({
 export const backgroundInputSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    kind: z.enum(["image", "css", "svg"]).default("image"),
+    kind: z.enum(["image", "video", "css", "svg"]).default("image"),
     preset: z.string().trim().max(80).nullable().optional(),
     imagePath: z.string().trim().max(2000).nullable().optional(),
     useGlobalColors: z.boolean().default(false),
     colors: backgroundColorsSchema.optional(),
   })
   .superRefine((value, context) => {
-    if (value.kind === "image" && !value.imagePath) {
-      context.addIssue({ code: "custom", message: "imagePath is required for image backgrounds" });
+    if ((value.kind === "image" || value.kind === "video") && !value.imagePath) {
+      context.addIssue({ code: "custom", message: "imagePath is required for image/video backgrounds" });
     }
-    if (value.kind !== "image" && !value.preset) {
+    if (value.kind !== "image" && value.kind !== "video" && !value.preset) {
       context.addIssue({ code: "custom", message: "preset is required for animated backgrounds" });
     }
   });
