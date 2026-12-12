@@ -2489,6 +2489,8 @@ export interface LiveState {
   verseOrderSource: VerseOrderSource;
   pageNames: string[];
   savedVerseOrders: SongVerseOrder[];
+  /** Last video seek requested from the transport. */
+  videoSeek?: { seconds: number; token: number } | null;
   footer: string;
   bibleVerseNumbers: boolean;
   pages: LivePage[];
@@ -3797,6 +3799,10 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("blank"), value: z.boolean().optional() }),
   z.object({ type: z.literal("transpose"), delta: z.number().int().min(-12).max(12) }),
   z.object({ type: z.literal("maxLines"), value: z.number().int().min(1).max(30) }),
+  z.object({
+    type: z.literal("videoSeek"),
+    seconds: z.number().min(0).max(86_400),
+  }),
   z.object({
     type: z.literal("verseOrder"),
     value: z.string().trim().max(1000).nullable(),

@@ -10317,3 +10317,17 @@ body.resizing-live-queue {
     grid-template-columns: 1fr;
   }
 }
+
+.video-seek-row {
+  align-items: stretch;
+}
+.video-seek {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 100%;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.video-seek input[type="range"] {
+  width: 100%;
+}

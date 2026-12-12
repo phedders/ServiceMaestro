@@ -1374,6 +1374,16 @@ class LiveService {
         state.pagesOutOfDate = true;
         break;
       }
+      case "videoSeek": {
+        const seconds = Number(command.seconds ?? 0);
+        if (Number.isFinite(seconds) && seconds >= 0) {
+          state.videoSeek = {
+            seconds: Math.min(86_400, seconds),
+            token: (state.videoSeek?.token ?? 0) + 1,
+          };
+        }
+        break;
+      }
       case "verseOrder": {
         const value =
           typeof command.value === "string"

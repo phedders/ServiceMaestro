@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import type { LiveState } from "@sm/shared";
 import { ObsTransportControls } from "./ObsControls";
 import { VerseOrderEditor } from "./VerseOrderEditor";
@@ -30,6 +31,48 @@ export function Transport({
     queuedSelection &&
     Boolean(live.queuedPages?.length);
   const previewHighlighted = previewAvailable && !live.stagePreview;
+  const currentPage = live.pages[live.pageIndex];
+  const videoPage =
+    !queuedSelection && !live.blank && currentPage?.itemKind === "video"
+      ? currentPage
+      : null;
+  const videoPath = videoPage?.source ?? null;
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [videoPosition, setVideoPosition] = useState(0);
+  const metadataVideo = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    setVideoPosition(0);
+    setVideoDuration(0);
+    if (!videoPath) return;
+    const video = document.createElement("video");
+    metadataVideo.current = video;
+    video.preload = "metadata";
+    video.muted = true;
+    const loaded = () => setVideoDuration(Number.isFinite(video.duration) ? video.duration : 0);
+    video.addEventListener("loadedmetadata", loaded, { once: true });
+    video.src = `/display/videos/file?path=${encodeURIComponent(videoPath)}`;
+    return () => {
+      video.removeEventListener("loadedmetadata", loaded);
+      video.removeAttribute("src");
+      video.load();
+      metadataVideo.current = null;
+    };
+  }, [videoPath]);
+
+  const seekVideo = () => {
+    if (!videoPage || videoDuration <= 0) return;
+    onCommand({
+      type: "videoSeek",
+      seconds: Math.max(0, Math.min(videoPosition, Math.max(0, videoDuration - 0.05))),
+    });
+  };
+
+  const timeLabel = (seconds: number) => {
+    const total = Math.max(0, Math.round(seconds));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  };
+
   const rClickerTarget = live.rClickerTarget ?? "sm";
   const rClickerToObs = live.obsForward || rClickerTarget === "obs";
   const shownMaxLines =
@@ -163,6 +206,29 @@ export function Transport({
           </div>
         </div>
       </div>
+      {videoPage && (
+        <div className="transport-row video-seek-row">
+          <label className="video-seek">
+            <span>
+              Video position · {timeLabel(videoPosition)} /{" "}
+              {videoDuration > 0 ? timeLabel(videoDuration) : "loading…"}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={videoDuration > 0 ? Math.max(1, videoDuration - 0.05) : 1}
+              step={0.1}
+              value={Math.min(videoPosition, videoDuration > 0 ? videoDuration : 1)}
+              disabled={videoDuration <= 0}
+              onChange={(event) => setVideoPosition(Number(event.target.value))}
+              onPointerUp={seekVideo}
+              onTouchEnd={seekVideo}
+              onKeyUp={seekVideo}
+              title="Jump to this position in the playing video"
+            />
+          </label>
+        </div>
+      )}
       {showObsControls && (
         <ObsTransportControls notify={notify} disabled={!active} />
       )}

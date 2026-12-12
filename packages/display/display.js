@@ -46,6 +46,7 @@
   let clockMode = "";
   let clockTimer = null;
   let watermarkKey = "";
+  let lastVideoSeekToken = 0;
 
   const OUTPUT_CSS = `
 body[data-target="main"] { --sm-output-base-font-size: clamp(2.2rem, 4.4vw, 5.5rem); }
@@ -566,6 +567,28 @@ body.sm-output-configured.mode-video .sm-footer {
             video.play().catch(() => {});
           });
         }
+      }
+    });
+  }
+
+  function applyVideoSeek(state) {
+    const seek = state.videoSeek;
+    if (!seek) return;
+    const videos = document.querySelectorAll(".slide-video video");
+    if (!videos.length) return;
+    if (seek.token === lastVideoSeekToken) return;
+    lastVideoSeekToken = seek.token;
+    videos.forEach((video) => {
+      const seekNow = () => {
+        const maximum = Number.isFinite(video.duration)
+          ? Math.max(0, video.duration - 0.05)
+          : seek.seconds;
+        video.currentTime = Math.max(0, Math.min(seek.seconds, maximum));
+      };
+      if (video.readyState >= 1) {
+        seekNow();
+      } else {
+        video.addEventListener("loadedmetadata", seekNow, { once: true });
       }
     });
   }
@@ -1495,6 +1518,7 @@ body.sm-output-configured.mode-video .sm-footer {
     applyOutputConfig(state);
     applyClock(state);
     applyVideoPlayback(state);
+    if (!pageChanged) applyVideoSeek(state);
     applyWatermark(state);
 
     const template = templateFor(state);
@@ -1552,6 +1576,7 @@ body.sm-output-configured.mode-video .sm-footer {
       // snapshot, otherwise the video starts muted and audio can lag by
       // seconds.
       applyVideoPlayback(state);
+      applyVideoSeek(state);
       markWrappedLines();
       startHalfScroll();
       startPageScroll();

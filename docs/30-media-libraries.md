@@ -91,3 +91,11 @@ Each output has its own **Videos** section:
 If a browser blocks unmuted autoplay, the display falls back to muted playback
 rather than freezing. Video backgrounds remain muted and loop independently of
 these switches.
+
+## Transport video position
+
+When the current live page is a video item, the Transport shows a position
+slider. Dragging it and releasing sends a seek command to every display playing
+the video. The duration is read from the video in the control browser; a
+current position is shown from the slider, not from continuous display
+telemetry.
