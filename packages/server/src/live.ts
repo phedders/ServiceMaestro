@@ -804,6 +804,36 @@ class LiveService {
     for (const io of this.ios) io.to(room).emit("live:snapshot", state);
   }
 
+  private emitEvent(room: "control" | "outputs", event: string, payload: unknown): void {
+    for (const io of this.ios) io.to(room).emit(event, payload);
+  }
+
+  reportVideoStatus(payload: unknown): void {
+    if (!this.active) return;
+    if (payload == null) {
+      this.active.state.videoPlayback = null;
+      this.emitEvent("control", "live:video", null);
+      return;
+    }
+    if (typeof payload !== "object" || Array.isArray(payload)) return;
+    const value = payload as Record<string, unknown>;
+    const path = typeof value.path === "string" ? value.path.slice(0, 2000) : "";
+    if (!path) return;
+    const currentTime = Number(value.currentTime);
+    const duration = Number(value.duration);
+    if (!Number.isFinite(currentTime) || !Number.isFinite(duration)) return;
+    const playback = {
+      path,
+      currentTime: Math.max(0, currentTime),
+      duration: Math.max(0, duration),
+      playing: value.playing === true,
+      outputId: typeof value.outputId === "string" ? value.outputId.slice(0, 80) : undefined,
+      updatedAt: Date.now(),
+    };
+    this.active.state.videoPlayback = playback;
+    this.emitEvent("control", "live:video", playback);
+  }
+
   private notify(state: LiveState): void {
     for (const listener of this.listeners) {
       try {

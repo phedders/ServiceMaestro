@@ -333,6 +333,9 @@ export function createOutputSocket(
   io.on("connection", (socket) => {
     socket.join("outputs");
     socket.emit("live:snapshot", live.getState());
+    socket.on("video:status", (payload: unknown) => {
+      live.reportVideoStatus(payload);
+    });
   });
 
   live.attach(io);

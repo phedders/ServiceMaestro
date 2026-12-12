@@ -593,6 +593,9 @@ export default function App() {
     socket.on("disconnect", () => setConnected(false));
     socket.on("connect_error", () => setConnected(false));
     socket.on("live:snapshot", (state: LiveState) => setLive(state));
+    socket.on("live:video", (playback: LiveState["videoPlayback"]) => {
+      setLive((current) => ({ ...current, videoPlayback: playback }));
+    });
     return () => {
       socket.disconnect();
     };

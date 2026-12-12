@@ -47,6 +47,33 @@
   let clockTimer = null;
   let watermarkKey = "";
   let lastVideoSeekToken = 0;
+  let lastReportedVideoPath = "";
+
+  window.setInterval(() => {
+    const video = document.querySelector(".slide-video video");
+    if (!video) {
+      if (lastReportedVideoPath) {
+        lastReportedVideoPath = "";
+        socket.emit("video:status", null);
+      }
+      return;
+    }
+    try {
+      const url = new URL(video.currentSrc || video.src, window.location.href);
+      const path = url.searchParams.get("path") || "";
+      if (!path) return;
+      lastReportedVideoPath = path;
+      socket.emit("video:status", {
+        outputId,
+        path,
+        currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
+        duration: Number.isFinite(video.duration) ? video.duration : 0,
+        playing: !video.paused && !video.ended,
+      });
+    } catch {
+      // Ignore malformed or not-yet-loaded video URLs.
+    }
+  }, 1000);
 
   const OUTPUT_CSS = `
 body[data-target="main"] { --sm-output-base-font-size: clamp(2.2rem, 4.4vw, 5.5rem); }

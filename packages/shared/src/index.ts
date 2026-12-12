@@ -2451,6 +2451,15 @@ export interface LiveAutoplayState extends LiveAutoplaySettings {
   overridden: boolean;
 }
 
+export interface LiveVideoPlayback {
+  path: string;
+  currentTime: number;
+  duration: number;
+  playing: boolean;
+  outputId?: string;
+  updatedAt: number;
+}
+
 export interface LiveState {
   sessionId: string;
   setlistId: string | null;
@@ -2491,6 +2500,8 @@ export interface LiveState {
   savedVerseOrders: SongVerseOrder[];
   /** Last video seek requested from the transport. */
   videoSeek?: { seconds: number; token: number } | null;
+  /** Latest playback position reported by a display showing a video. */
+  videoPlayback?: LiveVideoPlayback | null;
   footer: string;
   bibleVerseNumbers: boolean;
   pages: LivePage[];

@@ -29,6 +29,16 @@ test("video pages expose a seek command for the transport slider", () => {
     const started = live.start("video-set", "live");
     const first = live.command({ type: "videoSeek", seconds: 12.5 });
     const second = live.command({ type: "videoSeek", seconds: 42 });
+    live.reportVideoStatus({
+      path: "video.mp4",
+      currentTime: 18.25,
+      duration: 120,
+      playing: true,
+      outputId: "full",
+    });
+    const playback = live.getState().videoPlayback;
+    live.reportVideoStatus(null);
+    const cleared = live.getState().videoPlayback;
     console.log(JSON.stringify({
       page: {
         kind: started.pages[0]?.itemKind ?? null,
@@ -37,6 +47,8 @@ test("video pages expose a seek command for the transport slider", () => {
       },
       first: first.videoSeek,
       second: second.videoSeek,
+      playback,
+      cleared,
     }));
   `;
 
@@ -60,4 +72,9 @@ test("video pages expose a seek command for the transport slider", () => {
   assert.equal(data.first.seconds, 12.5);
   assert.equal(data.second.seconds, 42);
   assert.ok(data.second.token > data.first.token);
+  assert.equal(data.playback.path, "video.mp4");
+  assert.equal(data.playback.currentTime, 18.25);
+  assert.equal(data.playback.duration, 120);
+  assert.equal(data.playback.playing, true);
+  assert.equal(data.cleared, null);
 });

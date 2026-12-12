@@ -39,6 +39,8 @@ export function Transport({
   const videoPath = videoPage?.source ?? null;
   const [videoDuration, setVideoDuration] = useState(0);
   const [videoPosition, setVideoPosition] = useState(0);
+  const [draggingVideo, setDraggingVideo] = useState(false);
+  const videoSeekGuard = useRef(0);
   const metadataVideo = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -60,8 +62,19 @@ export function Transport({
     };
   }, [videoPath]);
 
+  useEffect(() => {
+    const playback = live.videoPlayback;
+    if (!videoPath || draggingVideo || !playback || playback.path !== videoPath) return;
+    if (Date.now() < videoSeekGuard.current) return;
+    if (playback.duration > 0) setVideoDuration(playback.duration);
+    setVideoPosition(
+      Math.max(0, Math.min(playback.currentTime, playback.duration || playback.currentTime)),
+    );
+  }, [live.videoPlayback, videoPath, draggingVideo]);
+
   const seekVideo = () => {
     if (!videoPage || videoDuration <= 0) return;
+    videoSeekGuard.current = Date.now() + 1200;
     onCommand({
       type: "videoSeek",
       seconds: Math.max(0, Math.min(videoPosition, Math.max(0, videoDuration - 0.05))),
@@ -221,9 +234,19 @@ export function Transport({
               value={Math.min(videoPosition, videoDuration > 0 ? videoDuration : 1)}
               disabled={videoDuration <= 0}
               onChange={(event) => setVideoPosition(Number(event.target.value))}
-              onPointerUp={seekVideo}
-              onTouchEnd={seekVideo}
-              onKeyUp={seekVideo}
+              onPointerDown={() => setDraggingVideo(true)}
+              onPointerUp={() => {
+                setDraggingVideo(false);
+                seekVideo();
+              }}
+              onTouchEnd={() => {
+                setDraggingVideo(false);
+                seekVideo();
+              }}
+              onKeyUp={() => {
+                setDraggingVideo(false);
+                seekVideo();
+              }}
               title="Jump to this position in the playing video"
             />
           </label>

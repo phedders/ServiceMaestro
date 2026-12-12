@@ -98,7 +98,7 @@ switches.
 ## Transport video position
 
 When the current live page is a video item, the Transport shows a position
-slider. Dragging it and releasing sends a seek command to every display playing
-the video. The duration is read from the video in the control browser; a
-current position is shown from the slider, not from continuous display
-telemetry.
+slider. Displays report their current video position once a second, so the
+slider tracks playback while it is running. Dragging and releasing sends a seek
+command to every display playing the video; the slider briefly holds the chosen
+position until the next playback report arrives.
