@@ -3,6 +3,7 @@
   const outputId = document.body.dataset.output || target;
   const params = new URLSearchParams(window.location.search);
   const token = params.get("token") || "dev-output";
+  const previewMuted = params.get("mute") === "1";
   const root = document.getElementById("sm-root");
   const backgroundLayer = document.createElement("div");
   backgroundLayer.id = "sm-background-layer";
@@ -581,7 +582,7 @@ body.sm-output-configured.mode-video .sm-footer {
   function applyVideoPlayback(state, blank) {
     const output = state.outputs && state.outputs[outputId];
     const show = output?.video?.show !== false;
-    const audio = output?.video?.audio === true;
+    const audio = output?.video?.audio === true && !previewMuted;
     document.querySelectorAll(".slide-video video").forEach((video) => {
       if (blank || !show) {
         video.pause();

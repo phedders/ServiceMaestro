@@ -43,12 +43,20 @@ export function ScaledPreviewFrame({
   }, [screen.width, screen.height]);
 
   const scale = size.width ? size.width / screen.width : 0;
+  let mutedSrc = src;
+  try {
+    const url = new URL(src, window.location.origin);
+    url.searchParams.set("mute", "1");
+    mutedSrc = url.toString();
+  } catch {
+    // Use the original source if it cannot be parsed.
+  }
 
   return (
     <div className="preview-frame" ref={containerRef}>
       <div className="preview-screen" style={{ width: size.width, height: size.height }}>
         <iframe
-          src={src}
+          src={mutedSrc}
           title={title}
           loading="eager"
           style={{
