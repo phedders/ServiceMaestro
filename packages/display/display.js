@@ -1547,6 +1547,11 @@ body.sm-output-configured.mode-video .sm-footer {
         lastCss = template.css;
       }
       swapHtml(html, tarpPageChange);
+      // The video element is replaced with the page HTML. Apply the output's
+      // audio setting immediately rather than waiting for the next live
+      // snapshot, otherwise the video starts muted and audio can lag by
+      // seconds.
+      applyVideoPlayback(state);
       markWrappedLines();
       startHalfScroll();
       startPageScroll();
