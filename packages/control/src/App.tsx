@@ -988,10 +988,20 @@ export default function App() {
     help: true,
   };
   const savedNavOrder = (layoutDraft ?? layoutState.config).navOrder;
-  const activeNavOrder = [
-    ...savedNavOrder,
-    ...LAYOUT_PAGE_IDS.filter((id) => !savedNavOrder.includes(id)),
-  ];
+  const activeNavOrder = [...savedNavOrder];
+  for (const id of LAYOUT_PAGE_IDS) {
+    if (activeNavOrder.includes(id)) continue;
+    const canonical = LAYOUT_PAGE_IDS.indexOf(id);
+    let insertAt = activeNavOrder.length;
+    for (let index = canonical - 1; index >= 0; index -= 1) {
+      const after = activeNavOrder.indexOf(LAYOUT_PAGE_IDS[index]);
+      if (after >= 0) {
+        insertAt = after + 1;
+        break;
+      }
+    }
+    activeNavOrder.splice(insertAt, 0, id);
+  }
   const visibleNavItems = activeNavOrder
     .map((id) => NAV_ITEMS.find((item) => item.id === id))
     .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item && navVisibility[item.id]));
