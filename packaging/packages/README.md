@@ -20,8 +20,8 @@ This GHCR image contains the installable Service Maestro packages:
 Pull and extract the bundle:
 
 ```sh
-docker pull ghcr.io/phedders/servicemaestro-packages:0.10.6
-id=$(docker create ghcr.io/phedders/servicemaestro-packages:0.10.6)
+docker pull ghcr.io/phedders/servicemaestro-packages:0.10.7
+id=$(docker create ghcr.io/phedders/servicemaestro-packages:0.10.7)
 docker cp "$id:/packages" .
 docker rm "$id"
 ```
@@ -29,7 +29,7 @@ docker rm "$id"
 Or use any OCI-compatible tool, for example:
 
 ```sh
-skopeo copy docker://ghcr.io/phedders/servicemaestro-packages:0.10.6 dir:sm-packages
+skopeo copy docker://ghcr.io/phedders/servicemaestro-packages:0.10.7 dir:sm-packages
 ```
 
-Replace `0.10.6` with the desired release tag. `latest` is also published.
+Replace `0.10.7` with the desired release tag. `latest` is also published.

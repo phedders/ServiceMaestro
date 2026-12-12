@@ -36,13 +36,13 @@ installs `libstdc++`.
 ## Docker (Alpine/musl)
 
 ```sh
-docker build -f Dockerfile.bun -t service-maestro:0.10.6 .
+docker build -f Dockerfile.bun -t service-maestro:0.10.7 .
 docker run -d --name service-maestro \
   -p 8080:8080 -p 8081:8081 \
   -v service-maestro-data:/data \
   -e SM_ADMIN_PASSWORD='change-me' \
   -e SM_OUTPUT_TOKEN='change-me-too' \
-  service-maestro:0.10.6
+  service-maestro:0.10.7
 ```
 
 The image contains one server executable plus the control and display assets.
