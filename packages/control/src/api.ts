@@ -1251,6 +1251,21 @@ export const api = {
       to,
     )}&format=${format}`,
   outputs: () => request<{ outputs: DisplayOutputEntry[] }>("/api/outputs"),
+  streamerStatus: () =>
+    request<{
+      streamer: {
+        available: boolean;
+        version?: string;
+        ndi?: boolean;
+        workers?: Array<{
+          id: string;
+          state: string;
+          resolution: string;
+          ndi: boolean;
+          teleportClients: number;
+        }>;
+      };
+    }>("/api/streamer/status"),
   createOutput: (output: DisplayOutput, scope: DisplayOutputScope) =>
     request<{ output: DisplayOutputEntry; outputs: DisplayOutputEntry[] }>("/api/outputs", {
       method: "POST",

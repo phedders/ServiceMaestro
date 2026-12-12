@@ -1036,6 +1036,55 @@ export const DEFAULT_WATERMARK_SETTINGS: DisplayWatermarkSettings = {
   halo: true,
 };
 
+export type DisplayNdiFormat = "bgra" | "uyvy";
+export type DisplayNdiTransport = "unicast" | "multicast";
+export type DisplayNdiProtocol = "udp" | "tcp";
+
+export interface DisplayNdiSettings {
+  enabled: boolean;
+  /** Empty uses the output's friendly name. */
+  sourceName: string | null;
+  /** One NDI source is advertised per resolution. */
+  resolutions: string[];
+  format: DisplayNdiFormat;
+  transport: DisplayNdiTransport;
+  protocol: DisplayNdiProtocol;
+  multicastAddress: string | null;
+}
+
+export interface DisplayTeleportSettings {
+  enabled: boolean;
+  /** TCP port for OBS Teleport's Manual IP setting; 0 disables the listener. */
+  port: number;
+  quality: number;
+  resolution: string;
+}
+
+export interface DisplayStreamSettings {
+  ndi: DisplayNdiSettings;
+  teleport: DisplayTeleportSettings;
+}
+
+export function defaultStreamSettings(): DisplayStreamSettings {
+  return {
+    ndi: {
+      enabled: false,
+      sourceName: null,
+      resolutions: ["1920x1080"],
+      format: "uyvy",
+      transport: "unicast",
+      protocol: "udp",
+      multicastAddress: null,
+    },
+    teleport: {
+      enabled: false,
+      port: 0,
+      quality: 70,
+      resolution: "1920x1080",
+    },
+  };
+}
+
 export interface DisplayOutput {
   id: string;
   label: string;
@@ -1098,6 +1147,7 @@ export interface DisplayOutput {
   };
   clock: DisplayClockSettings;
   watermark: DisplayWatermarkSettings;
+  stream: DisplayStreamSettings;
 }
 
 export interface DisplayOutputEntry extends DisplayOutput {
@@ -1164,6 +1214,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: null, padding: null },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
+    stream: defaultStreamSettings(),
   },
   {
     id: "two-thirds",
@@ -1224,6 +1275,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: 78, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
+    stream: defaultStreamSettings(),
   },
   {
     id: "full",
@@ -1284,6 +1336,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: 100, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
+    stream: defaultStreamSettings(),
   },
   {
     id: "stage",
@@ -1344,6 +1397,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: 78, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
+    stream: defaultStreamSettings(),
   },
   {
     id: "chords",
@@ -1404,6 +1458,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: 78, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
+    stream: defaultStreamSettings(),
   },
 ];
 
@@ -3924,6 +3979,37 @@ const displayClockSchema = z.object({
   hour12: z.boolean().default(false),
 });
 
+const displayResolutionSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{3,5}x\d{3,5}$/);
+
+const displayStreamSchema = z.object({
+  ndi: z
+    .object({
+      enabled: z.boolean().default(false),
+      sourceName: z.string().trim().max(120).nullable().default(null),
+      resolutions: z
+        .array(displayResolutionSchema)
+        .min(1)
+        .max(6)
+        .default(["1920x1080"]),
+      format: z.enum(["bgra", "uyvy"]).default("uyvy"),
+      transport: z.enum(["unicast", "multicast"]).default("unicast"),
+      protocol: z.enum(["udp", "tcp"]).default("udp"),
+      multicastAddress: z.string().trim().max(64).nullable().default(null),
+    })
+    .default({}),
+  teleport: z
+    .object({
+      enabled: z.boolean().default(false),
+      port: z.number().int().min(0).max(65535).default(0),
+      quality: z.number().int().min(10).max(100).default(70),
+      resolution: displayResolutionSchema.default("1920x1080"),
+    })
+    .default({}),
+});
+
 export const displayOutputSchema = z.object({
   id: z.string().trim().min(1).max(80).regex(/^[a-z0-9][a-z0-9-]*$/),
   label: z.string().trim().min(1).max(80),
@@ -3960,6 +4046,7 @@ export const displayOutputSchema = z.object({
   image: displayOutputImageSchema.default({}),
   clock: displayClockSchema.default({}),
   watermark: displayWatermarkSchema.default({}),
+  stream: displayStreamSchema.default({}),
 });
 
 export const displayOutputInputSchema = displayOutputSchema;

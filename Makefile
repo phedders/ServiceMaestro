@@ -16,7 +16,7 @@ PACKAGE_BUNDLE_DIR ?= dist/package-bundle
 IMAGE_TAGS = --tag "$(IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest")
 PACKAGES_IMAGE_TAGS = --tag "$(PACKAGES_IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(PACKAGES_IMAGE):latest")
 
-.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages deb desktop desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages package-bundle package-bundle-image login publish publish-all
+.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages streamer streamer-ndi streamer-image deb desktop desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages package-bundle package-bundle-image login publish publish-all
 
 help:
 	@printf '%s\n' \
@@ -26,6 +26,9 @@ help:
 		'  make bun-linux        Build glibc and musl Linux Bun binaries in dist/bun' \
 		'  make av-ws-bridge      Build the AV-WS-Bridge WebSocket/MIDI bridge for all platforms' \
 		'  make av-ws-bridge-packages  Build AV-WS-Bridge binaries, .deb, .rpm and .zip packages' \
+		'  make streamer         Build the optional Service Maestro Streamer companion' \
+		'  make streamer-ndi     Build the streamer with NDI support (requires the NDI SDK)' \
+		'  make streamer-image   Build the optional streamer container image' \
 		'  make deb              Build the CLI Debian package' \
 		'  make server-packages  Build server .deb, .rpm and .src.rpm' \
 		'  make server-deb       Build the server Debian package' \
@@ -94,6 +97,19 @@ av-ws-bridge:
 
 av-ws-bridge-packages:
 	VERSION="$(VERSION)" python3 packaging/av-ws-bridge/build.py
+
+streamer:
+	mkdir -p dist/streamer
+	cd streamer && go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o ../dist/streamer/service-maestro-streamer .
+	file dist/streamer/service-maestro-streamer
+
+streamer-ndi:
+	mkdir -p dist/streamer
+	cd streamer && go build -tags ndi -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o ../dist/streamer/service-maestro-streamer-ndi .
+	file dist/streamer/service-maestro-streamer-ndi
+
+streamer-image:
+	$(DOCKER) build -f Dockerfile.streamer -t "$(IMAGE):$(TAG)-streamer" .
 
 deb:
 	VERSION="$(VERSION)" "$(CURDIR)/tools/build-deb"

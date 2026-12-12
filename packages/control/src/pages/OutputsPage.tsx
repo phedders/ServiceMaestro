@@ -119,6 +119,11 @@ export default function OutputsPage({
   const [views, setViews] = useState<DisplayViewLink[]>([]);
   const [themes, setThemes] = useState<DisplayTheme[]>([]);
   const [images, setImages] = useState<ImageAsset[]>([]);
+  const [streamer, setStreamer] = useState<{
+    available: boolean;
+    version?: string;
+    ndi?: boolean;
+  } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DisplayOutput | null>(null);
   const [creatingScope, setCreatingScope] = useState<DisplayOutputScope | null>(null);
@@ -134,16 +139,22 @@ export default function OutputsPage({
   async function load() {
     setLoading(true);
     try {
-      const [result, viewResult, configResult, imageResult] = await Promise.all([
-        api.outputs(),
-        api.displayViews(),
-        api.displayConfig(),
-        api.images().catch(() => ({ root: "", images: [] as ImageAsset[] })),
-      ]);
+      const [result, viewResult, configResult, imageResult, streamerResult] =
+        await Promise.all([
+          api.outputs(),
+          api.displayViews(),
+          api.displayConfig(),
+          api.images().catch(() => ({ root: "", images: [] as ImageAsset[] })),
+          api
+            .streamerStatus()
+            .then((response) => response.streamer)
+            .catch(() => ({ available: false })),
+        ]);
       setOutputs(result.outputs);
       setViews(viewResult.views);
       setThemes(configResult.config.themes ?? []);
       setImages(imageResult.images);
+      setStreamer(streamerResult);
       if (selectedId) {
         const current = result.outputs.find((entry) => entry.id === selectedId);
         if (current) setDraft(clone(current));
@@ -332,6 +343,40 @@ export default function OutputsPage({
     );
   }
 
+  function setNdi<K extends keyof DisplayOutput["stream"]["ndi"]>(
+    key: K,
+    value: DisplayOutput["stream"]["ndi"][K],
+  ) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            stream: {
+              ...current.stream,
+              ndi: { ...current.stream.ndi, [key]: value },
+            },
+          }
+        : current,
+    );
+  }
+
+  function setTeleport<K extends keyof DisplayOutput["stream"]["teleport"]>(
+    key: K,
+    value: DisplayOutput["stream"]["teleport"][K],
+  ) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            stream: {
+              ...current.stream,
+              teleport: { ...current.stream.teleport, [key]: value },
+            },
+          }
+        : current,
+    );
+  }
+
   function clockStyleValue(clock: DisplayOutput["clock"]): "analog" | "digital24" | "digital12" {
     if (clock.mode === "analog") return "analog";
     return clock.hour12 ? "digital12" : "digital24";
@@ -477,6 +522,11 @@ export default function OutputsPage({
               before: baselineOutput.watermark,
               after: draft.watermark,
             },
+            {
+              label: "Streaming",
+              before: baselineOutput.stream,
+              after: draft.stream,
+            },
           ])
         : [];
 
@@ -486,7 +536,12 @@ export default function OutputsPage({
         <div className="panel-heading">
           <div>
             <h2>Outputs</h2>
-            <p className="muted">Shared defaults plus local extras.</p>
+            <p className="muted">
+              Shared defaults plus local extras.{" "}
+              {streamer?.available
+                ? `Streamer connected${streamer.ndi ? " · NDI ready" : " · NDI unavailable"}.`
+                : "Streamer not connected."}
+            </p>
           </div>
         </div>
         <div className="button-row outputs-new-actions">
@@ -1412,6 +1467,175 @@ export default function OutputsPage({
               A fixed overlay on this output. Choose the branding logo or an image from the image
               library (upload logos under Images), pin it to a corner, then set its size, opacity
               and halo. The watermark stays visible while pages are blank or changing.
+            </p>
+          </section>
+
+          <section className="output-form-section">
+            <h3>Streaming</h3>
+            <div className="output-form-grid">
+              <label className="checkbox output-checkbox">
+                <input
+                  type="checkbox"
+                  checked={draft.stream.ndi.enabled}
+                  onChange={(event) => setNdi("enabled", event.target.checked)}
+                />
+                Publish as NDI
+              </label>
+              <label>
+                NDI source name
+                <input
+                  value={draft.stream.ndi.sourceName ?? ""}
+                  onChange={(event) =>
+                    setNdi("sourceName", event.target.value.trim() || null)
+                  }
+                  placeholder={draft.friendlyName || draft.label}
+                />
+              </label>
+              <label className="grow">
+                NDI resolutions
+                <input
+                  key={`${draft.id}:ndi-resolutions`}
+                  defaultValue={draft.stream.ndi.resolutions.join(", ")}
+                  onBlur={(event) => {
+                    const list = event.target.value
+                      .split(/[,\s]+/)
+                      .map((entry) => entry.trim().toLowerCase())
+                      .filter((entry) => /^\d{3,5}x\d{3,5}$/.test(entry));
+                    if (!list.length) {
+                      event.target.value = draft.stream.ndi.resolutions.join(", ");
+                      return;
+                    }
+                    setNdi(
+                      "resolutions",
+                      [...new Set(list)].slice(0, 6),
+                    );
+                  }}
+                  placeholder="1920x1080, 1280x720"
+                  title="One NDI source is advertised for each resolution"
+                />
+              </label>
+              <label>
+                NDI format
+                <select
+                  value={draft.stream.ndi.format}
+                  onChange={(event) =>
+                    setNdi(
+                      "format",
+                      event.target.value as DisplayOutput["stream"]["ndi"]["format"],
+                    )
+                  }
+                >
+                  <option value="uyvy">UYVY 4:2:2</option>
+                  <option value="bgra">BGRA</option>
+                </select>
+              </label>
+              <label>
+                NDI transport
+                <select
+                  value={draft.stream.ndi.transport}
+                  onChange={(event) =>
+                    setNdi(
+                      "transport",
+                      event.target
+                        .value as DisplayOutput["stream"]["ndi"]["transport"],
+                    )
+                  }
+                >
+                  <option value="unicast">Unicast</option>
+                  <option value="multicast">Multicast</option>
+                </select>
+              </label>
+              <label>
+                NDI protocol
+                <select
+                  value={draft.stream.ndi.protocol}
+                  onChange={(event) =>
+                    setNdi(
+                      "protocol",
+                      event.target
+                        .value as DisplayOutput["stream"]["ndi"]["protocol"],
+                    )
+                  }
+                >
+                  <option value="udp">UDP media</option>
+                  <option value="tcp">TCP media</option>
+                </select>
+              </label>
+              {draft.stream.ndi.transport === "multicast" && (
+                <label>
+                  Multicast address
+                  <input
+                    value={draft.stream.ndi.multicastAddress ?? ""}
+                    onChange={(event) =>
+                      setNdi(
+                        "multicastAddress",
+                        event.target.value.trim() || null,
+                      )
+                    }
+                    placeholder="239.x.x.x"
+                  />
+                </label>
+              )}
+            </div>
+            <div className="output-form-grid">
+              <label className="checkbox output-checkbox">
+                <input
+                  type="checkbox"
+                  checked={draft.stream.teleport.enabled}
+                  onChange={(event) =>
+                    setTeleport("enabled", event.target.checked)
+                  }
+                />
+                Publish with OBS Teleport
+              </label>
+              <label>
+                TCP port
+                <input
+                  type="number"
+                  min={0}
+                  max={65535}
+                  value={draft.stream.teleport.port}
+                  onChange={(event) =>
+                    setTeleport("port", numberValue(event.target.value, 0))
+                  }
+                  title="Use this port as the Manual IP in OBS Teleport; 0 disables the listener"
+                />
+              </label>
+              <label>
+                Teleport resolution
+                <input
+                  key={`${draft.id}:teleport-resolution`}
+                  defaultValue={draft.stream.teleport.resolution}
+                  onBlur={(event) => {
+                    const value = event.target.value.trim().toLowerCase();
+                    if (/^\d{3,5}x\d{3,5}$/.test(value)) {
+                      setTeleport("resolution", value);
+                    } else {
+                      event.target.value = draft.stream.teleport.resolution;
+                    }
+                  }}
+                  placeholder="1920x1080"
+                />
+              </label>
+              <label>
+                Teleport quality · {draft.stream.teleport.quality}%
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  value={draft.stream.teleport.quality}
+                  onChange={(event) =>
+                    setTeleport("quality", Number(event.target.value))
+                  }
+                />
+              </label>
+            </div>
+            <p className="hint">
+              Streaming is provided by the optional Service Maestro Streamer companion.
+              NDI uses the installed NDI runtime; its transport/protocol hints are
+              negotiated by that runtime, so the effective network path may differ.
+              Teleport connects to OBS Teleport via Manual IP and TCP port. Capture
+              workers start on demand and suspend when nothing is consuming them.
             </p>
           </section>
 

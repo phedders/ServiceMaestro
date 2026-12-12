@@ -10,6 +10,7 @@ import {
 import { saveSharedSettingsToGit } from "../git-store.js";
 import { getDisplayConfig } from "../display-config.js";
 import { live } from "../live.js";
+import { pushStreamerConfig, streamerStatus } from "../streamer.js";
 
 function scope(value: unknown): "shared" | "local" {
   return value === "local" ? "local" : "shared";
@@ -18,6 +19,10 @@ function scope(value: unknown): "shared" | "local" {
 export async function outputRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/outputs", { preHandler: requireAuth }, async () => ({
     outputs: listDisplayOutputs(),
+  }));
+
+  app.get("/api/streamer/status", { preHandler: requireAuth }, async () => ({
+    streamer: await streamerStatus(),
   }));
 
   app.post(
@@ -37,6 +42,7 @@ export async function outputRoutes(app: FastifyInstance): Promise<void> {
           );
         }
         live.updateDisplayConfig(getDisplayConfig());
+        void pushStreamerConfig();
         return reply.code(201).send({ output, outputs: listDisplayOutputs() });
       } catch (error) {
         return reply.code(400).send({
@@ -64,6 +70,7 @@ export async function outputRoutes(app: FastifyInstance): Promise<void> {
           );
         }
         live.updateDisplayConfig(getDisplayConfig());
+        void pushStreamerConfig();
         return { output, outputs: listDisplayOutputs() };
       } catch (error) {
         return reply.code(400).send({
@@ -87,6 +94,7 @@ export async function outputRoutes(app: FastifyInstance): Promise<void> {
         );
       }
       live.updateDisplayConfig(getDisplayConfig());
+      void pushStreamerConfig();
       return { ok: true, outputs: listDisplayOutputs() };
     },
   );

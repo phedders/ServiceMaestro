@@ -1,0 +1,111 @@
+# Service Maestro Streamer
+
+The streamer is an **optional companion process** that captures a display output
+in headless Chromium and publishes it over NDI and/or OBS Teleport. It is not
+part of the main server package; install it only where streaming is needed.
+
+## Why a separate process
+
+- Chromium capture, NDI and Teleport are heavy/native dependencies.
+- A capture or NDI failure cannot take down the control/live server.
+- The main server can be installed without Chromium, the NDI SDK or Teleport.
+- The streamer can be updated, restarted or disabled independently.
+
+## Build
+
+```sh
+make streamer
+# dist/streamer/service-maestro-streamer
+```
+
+NDI requires the NDI SDK and a cgo build:
+
+```sh
+# Put the SDK headers in streamer/ndi/include and libndi in streamer/ndi/lib,
+# or adjust the cgo flags in streamer/ndi.go.
+cd streamer
+go build -tags ndi -o ../dist/streamer/service-maestro-streamer .
+```
+
+Without `-tags ndi` the streamer still builds and serves Teleport. NDI shows as
+unavailable.
+
+A Teleport-capable container image can be built separately:
+
+```sh
+make streamer-image
+# ghcr.io/phedders/servicemaestro:<version>-streamer
+```
+
+Requirements:
+
+- Chromium/Chrome on `PATH`, or `SM_CHROMIUM=/path/to/chromium`
+- NDI runtime/SDK only for the `-tags ndi` build
+- Main Service Maestro server for output settings and display pages
+
+## Run
+
+```sh
+SM_STREAMER_TOKEN=... ./dist/streamer/service-maestro-streamer
+```
+
+Default address: `127.0.0.1:47990`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SM_STREAMER_ADDR` | `127.0.0.1:47990` | Local API bind address |
+| `SM_STREAMER_TOKEN` | unset | Shared token required in `x-streamer-token` |
+| `SM_CHROMIUM` | `chromium` | Chromium executable |
+
+The main server pushes enabled outputs after every output change and every 30
+seconds. Configure it with:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SM_STREAMER_URL` | `http://127.0.0.1:47990` | Streamer API |
+| `SM_STREAMER_TOKEN` | unset | Shared token |
+| `SM_STREAMER_DISPLAY_URL` | `http://127.0.0.1:<display port>` | Display server base |
+| `SM_STREAMER_DISPLAY_TOKEN` | normal output token | Display token |
+
+If the streamer is not running, the main server and the Outputs page continue to
+work; streaming status simply shows unavailable.
+
+## Per-output settings
+
+Outputs → Streaming:
+
+- **NDI**
+  - on/off
+  - source name override
+  - one or more resolutions (one NDI source per resolution)
+  - BGRA or UYVY
+  - unicast/multicast and UDP/TCP hints
+  - optional multicast address
+- **OBS Teleport**
+  - on/off
+  - TCP port
+  - JPEG quality
+  - capture resolution
+
+NDI media transport is ultimately negotiated by the NDI runtime and receiver.
+The transport/protocol values are stored and passed as hints; the streamer uses
+the installed NDI runtime's effective path.
+
+## Capture and suspend
+
+- The supervisor and local API stay running.
+- A Chromium capture worker starts only when NDI is enabled or a Teleport
+  receiver connects.
+- Teleport listens on its TCP port even while idle; the first receiver wakes the
+  capture worker.
+- When NDI is off and no Teleport receiver is connected, Chromium is stopped,
+  releasing CPU and memory.
+- Multiple NDI resolutions use one capture worker each.
+
+## OBS Teleport
+
+1. Enable Teleport on the output and choose a TCP port.
+2. In OBS add a **Teleport** source.
+3. Enter `streamer-host:port` in **Manual IP**.
+
+Teleport carries JPEG video packets over TCP. Audio is not sent.

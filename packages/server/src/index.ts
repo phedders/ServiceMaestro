@@ -18,6 +18,7 @@ import { resetX32Connection } from "./x32-control.js";
 import { startMidiController, stopMidiController } from "./midi-control.js";
 import { getAppSettings } from "./settings.js";
 import { startSongSelectWatcher } from "./songselect-watch.js";
+import { startStreamerSync } from "./streamer.js";
 import { prepareControlTls } from "./tls.js";
 import { installHttpToHttpsRedirect } from "./https-redirect.js";
 import type { Server as HttpsServer } from "node:https";
@@ -57,6 +58,7 @@ if (tls) {
 const display = await buildDisplayApp();
 startMqttBridge(app);
 startMidiController(app);
+startStreamerSync();
 startAvBridgeControl();
 const stopHeartbeats = [
   startHeartbeat(io),

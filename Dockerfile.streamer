@@ -1,0 +1,18 @@
+FROM golang:1.24-trixie AS build
+WORKDIR /src
+COPY streamer/ ./
+RUN go build -trimpath -ldflags "-s -w" -o /out/service-maestro-streamer .
+
+FROM debian:trixie-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends chromium ca-certificates tzdata \
+  && rm -rf /var/lib/apt/lists/* \
+  && groupadd -g 10001 sm \
+  && useradd -u 10001 -g sm -M -s /usr/sbin/nologin sm
+COPY --from=build /out/service-maestro-streamer /usr/local/bin/service-maestro-streamer
+ENV SM_STREAMER_ADDR=0.0.0.0:47990 \
+    SM_CHROMIUM=/usr/bin/chromium \
+    HOME=/tmp
+USER 10001:10001
+EXPOSE 47990
+ENTRYPOINT ["/usr/local/bin/service-maestro-streamer"]
