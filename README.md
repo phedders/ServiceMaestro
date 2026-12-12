@@ -307,11 +307,33 @@ make image              # application container image
 make deb                # CLI Debian package
 make server-packages    # server .deb, .rpm and .src.rpm
 make av-ws-bridge-packages  # bridge .deb, .rpm, ZIPs and raw binaries
+make streamer           # optional NDI/Teleport streamer binary
+make streamer-ndi       # streamer with NDI support (requires the NDI SDK)
 make desktop            # Windows and macOS desktop ZIPs
 make appimages           # AppImages for desktop, server, CLI, AV-WS-Bridge and streamer
 make package-bundle     # all packages plus SHA256SUMS
-make publish-all        # build everything and push the image and package bundle to GHCR
+make publish-all        # build everything and push all images/package bundle to GHCR
 ```
+
+### NDI streamer build
+
+The NDI SDK is not bundled. To build an NDI-capable streamer:
+
+1. Download the Linux NDI SDK and accept its licence.
+2. Put it under the ignored `streamer/ndi/` directory:
+   `include/Processing.NDI.Lib.h` and `lib/x86_64-linux-gnu/libndi.so*`
+   (or `lib/libndi.so*`).
+3. Build with NDI enabled:
+
+```sh
+make streamer-ndi
+# or for Docker Compose:
+SM_NDI=1 docker compose build sm-streamer
+```
+
+The image build derives its version from `package.json`. See
+[the streamer guide](docs/28-streamer.md) for SDK layout, licensing and runtime
+details.
 
 `make publish-all` pushes:
 

@@ -226,6 +226,39 @@ started manually:
 gh workflow run packages-pages.yml --repo phedders/ServiceMaestro
 ```
 
+
+## Streamer image and NDI
+
+Build the optional streamer image:
+
+```sh
+make streamer-image
+```
+
+The default image provides OBS Teleport only. For NDI, place the Linux NDI SDK
+under `streamer/ndi/` (accept its licence first):
+
+```text
+streamer/ndi/include/Processing.NDI.Lib.h
+streamer/ndi/lib/x86_64-linux-gnu/libndi.so*
+```
+
+Then build with `NDI=1`:
+
+```sh
+SM_NDI=1 docker compose build sm-streamer
+```
+
+or directly:
+
+```sh
+docker build --build-arg NDI=1 -f Dockerfile.streamer -t service-maestro-streamer:ndi .
+```
+
+The runtime image copies `libndi.so*` into `/usr/local/lib`. `GET /v1/status`
+reports `"ndi": true` when NDI is built in. See
+[the streamer guide](28-streamer.md) for SDK layout, licensing and troubleshooting.
+
 ## Publish everything to GHCR
 
 `make publish-all` builds the app and streamer container images, CLI `.deb`, server `.deb`/`.rpm`/
