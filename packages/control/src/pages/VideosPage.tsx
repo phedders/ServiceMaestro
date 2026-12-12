@@ -207,7 +207,17 @@ export default function VideosPage({
               Browse folders under <code>library/videos</code>, search globally or upload new videos.
             </p>
           </div>
-          <span className="muted">{videos.length} videos</span>
+          <div className="button-row">
+            <span className="muted">{videos.length} videos</span>
+            <button
+              className="button ghost small"
+              onClick={() => void load()}
+              disabled={loading}
+              title="Rescan the video library folder"
+            >
+              {loading ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
         </div>
         <div className="image-toolbar">
           <input
