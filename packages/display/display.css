@@ -139,6 +139,7 @@ body.display-chords .lyric-split {
 }
 
 .slide-video {
+  position: relative;
   width: 100%;
   height: var(--sm-output-image-max-height, 78vh);
   display: flex;
@@ -160,6 +161,25 @@ body.display-chords .lyric-split {
 .slide-video.fit-crop video { object-fit: cover; }
 .slide-video.fit-stretch video { object-fit: fill; }
 .slide-video.fit-actual video { max-width: none; max-height: none; }
+.slide-video .video-title {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0.45em 0.8em;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+  color: #fff;
+  font-size: 0.72em;
+  font-weight: 600;
+  text-align: left;
+}
+body.sm-video-title-visible .slide-video .video-title {
+  display: block;
+}
+body.sm-video-hidden .slide-video video {
+  display: none;
+}
 
 body.display-main .section-label,
 body.display-full .section-label {

@@ -76,6 +76,7 @@ test("stores, lists, resolves and deletes video library files", () => {
   const data = JSON.parse(result.stdout);
 
   assert.match(data.videoHtml, /<video /);
+  assert.match(data.videoHtml, /class="video-title"/);
   assert.match(data.videoHtml, /\/display\/videos\/file\?path=service/);
   assert.match(data.backgroundHtml, /<video /);
   assert.match(data.backgroundHtml, /loop/);

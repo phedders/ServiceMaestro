@@ -78,3 +78,16 @@ Video backgrounds:
 Because they loop, keep them short and avoid very large files on low-powered
 playback machines. Syncthing can distribute them in the same way as ordinary
 videos; the files remain outside Git.
+
+## Output video switches
+
+Each output has its own **Videos** section:
+
+- **Show videos** — render video set-list items on this output.
+- **Show video title** — overlay the video item title.
+- **Play video audio** — unmute video-item audio. Off by default, except for the
+  lower-third/main output.
+
+If a browser blocks unmuted autoplay, the display falls back to muted playback
+rather than freezing. Video backgrounds remain muted and loop independently of
+these switches.

@@ -1010,6 +1010,21 @@ export const DEFAULT_CLOCK_SETTINGS: DisplayClockSettings = {
   hour12: false,
 };
 
+export interface DisplayVideoSettings {
+  /** Show video items on this output. */
+  show: boolean;
+  /** Show the video item title over the video. */
+  showTitle: boolean;
+  /** Play video audio; most outputs default to muted. */
+  audio: boolean;
+}
+
+export const DEFAULT_VIDEO_SETTINGS: DisplayVideoSettings = {
+  show: true,
+  showTitle: false,
+  audio: false,
+};
+
 export type DisplayWatermarkPosition =
   | "top-left"
   | "top-center"
@@ -1151,6 +1166,7 @@ export interface DisplayOutput {
   };
   clock: DisplayClockSettings;
   watermark: DisplayWatermarkSettings;
+  video: DisplayVideoSettings;
   stream: DisplayStreamSettings;
 }
 
@@ -1218,6 +1234,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: null, padding: null },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
+    video: { ...DEFAULT_VIDEO_SETTINGS, audio: true },
     stream: defaultStreamSettings(),
   },
   {
@@ -1279,6 +1296,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: 78, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
+    video: { ...DEFAULT_VIDEO_SETTINGS },
     stream: defaultStreamSettings(),
   },
   {
@@ -1340,6 +1358,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: 100, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
+    video: { ...DEFAULT_VIDEO_SETTINGS },
     stream: defaultStreamSettings(),
   },
   {
@@ -1401,6 +1420,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: 78, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
+    video: { ...DEFAULT_VIDEO_SETTINGS },
     stream: defaultStreamSettings(),
   },
   {
@@ -1462,6 +1482,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: 78, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
+    video: { ...DEFAULT_VIDEO_SETTINGS },
     stream: defaultStreamSettings(),
   },
 ];
@@ -3953,6 +3974,12 @@ const displayOutputImageSchema = z.object({
   padding: z.number().int().min(0).max(200).nullable().default(null),
 });
 
+const displayVideoSchema = z.object({
+  show: z.boolean().default(true),
+  showTitle: z.boolean().default(false),
+  audio: z.boolean().default(false),
+});
+
 const displayWatermarkSchema = z.object({
   enabled: z.boolean().default(false),
   imagePath: z.string().trim().max(2000).nullable().default(null),
@@ -4064,6 +4091,7 @@ export const displayOutputSchema = z.object({
   image: displayOutputImageSchema.default({}),
   clock: displayClockSchema.default({}),
   watermark: displayWatermarkSchema.default({}),
+  video: displayVideoSchema.default({}),
   stream: displayStreamSchema.default({}),
 });
 

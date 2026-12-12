@@ -1,4 +1,8 @@
-import { DEFAULT_DISPLAY_OUTPUTS, displayOutputSchema } from "@sm/shared";
+import {
+  DEFAULT_DISPLAY_OUTPUTS,
+  DEFAULT_VIDEO_SETTINGS,
+  displayOutputSchema,
+} from "@sm/shared";
 import type {
   DisplayOutput,
   DisplayOutputEntry,
@@ -22,7 +26,14 @@ interface OutputRow {
 }
 
 function rowToEntry(row: OutputRow): DisplayOutputEntry {
-  const parsed = displayOutputSchema.parse(JSON.parse(row.config_json));
+  const raw = JSON.parse(row.config_json) as Record<string, unknown>;
+  if (!raw.video) {
+    raw.video = {
+      ...DEFAULT_VIDEO_SETTINGS,
+      audio: raw.id === "lowerthird" || raw.template === "main",
+    };
+  }
+  const parsed = displayOutputSchema.parse(raw);
   return {
     ...parsed,
     id: row.id,

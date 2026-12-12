@@ -385,6 +385,11 @@ body.sm-output-configured.mode-video .sm-footer {
       "sm-output-scrollbars",
       output.content.pages === "upcoming" && output.content.showScrollbars,
     );
+    document.body.classList.toggle("sm-video-hidden", output.video?.show === false);
+    document.body.classList.toggle(
+      "sm-video-title-visible",
+      output.video?.showTitle === true,
+    );
     vars.setProperty(
       "--sm-output-bg",
       `rgba(${hexRgb(output.background, "0, 0, 0")}, ${output.backgroundAlpha})`,
@@ -543,6 +548,26 @@ body.sm-output-configured.mode-video .sm-footer {
     }
     renderClock();
     if (!clockTimer) clockTimer = setInterval(renderClock, 500);
+  }
+
+  function applyVideoPlayback(state) {
+    const output = state.outputs && state.outputs[outputId];
+    const audio = output?.video?.audio === true;
+    document.querySelectorAll(".slide-video video").forEach((video) => {
+      video.muted = !audio;
+      if (audio) {
+        const playing = video.play();
+        if (playing && typeof playing.catch === "function") {
+          playing.catch(() => {
+            // Browsers can block unmuted autoplay until the display is
+            // interacted with. Fall back to muted playback rather than
+            // leaving a frozen frame.
+            video.muted = true;
+            video.play().catch(() => {});
+          });
+        }
+      }
+    });
   }
 
   function applyWatermark(state) {
@@ -1469,6 +1494,7 @@ body.sm-output-configured.mode-video .sm-footer {
 
     applyOutputConfig(state);
     applyClock(state);
+    applyVideoPlayback(state);
     applyWatermark(state);
 
     const template = templateFor(state);

@@ -258,6 +258,7 @@ export default function OutputsPage({
         text: structuredClone(defaults.text),
         content: structuredClone(defaults.content),
         image: structuredClone(defaults.image),
+        video: structuredClone(defaults.video),
       };
     });
   }
@@ -340,6 +341,15 @@ export default function OutputsPage({
   ) {
     setDraft((current) =>
       current ? { ...current, watermark: { ...current.watermark, [key]: value } } : current,
+    );
+  }
+
+  function setVideo<K extends keyof DisplayOutput["video"]>(
+    key: K,
+    value: DisplayOutput["video"][K],
+  ) {
+    setDraft((current) =>
+      current ? { ...current, video: { ...current.video, [key]: value } } : current,
     );
   }
 
@@ -526,6 +536,11 @@ export default function OutputsPage({
               label: "Streaming",
               before: baselineOutput.stream,
               after: draft.stream,
+            },
+            {
+              label: "Videos",
+              before: baselineOutput.video,
+              after: draft.video,
             },
           ])
         : [];
@@ -1378,6 +1393,42 @@ export default function OutputsPage({
               The clock is an overlay on this output, independent of the live content. It is useful
               on a stage/confidence monitor where the speaker needs the time while lyrics are blank
               or changing.
+            </p>
+          </section>
+
+          <section className="output-form-section">
+            <h3>Videos</h3>
+            <div className="output-form-grid">
+              <label className="checkbox output-checkbox">
+                <input
+                  type="checkbox"
+                  checked={draft.video.show}
+                  onChange={(event) => setVideo("show", event.target.checked)}
+                />
+                Show videos
+              </label>
+              <label className="checkbox output-checkbox">
+                <input
+                  type="checkbox"
+                  checked={draft.video.showTitle}
+                  onChange={(event) => setVideo("showTitle", event.target.checked)}
+                />
+                Show video title
+              </label>
+              <label className="checkbox output-checkbox">
+                <input
+                  type="checkbox"
+                  checked={draft.video.audio}
+                  onChange={(event) => setVideo("audio", event.target.checked)}
+                />
+                Play video audio
+              </label>
+            </div>
+            <p className="hint">
+              Video items and video backgrounds play muted by default. Audio is enabled by
+              default only for the lower-third/main output; other outputs stay silent unless
+              enabled here. When “Show videos” is off, the video page is blank unless “Show
+              video title” is on.
             </p>
           </section>
 
