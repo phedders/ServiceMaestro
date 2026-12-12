@@ -1,24 +1,38 @@
 FROM golang:1.25-trixie AS build
 WORKDIR /src
 ARG SM_VERSION=
+ARG NDI=0
 COPY package.json ./package.json
 COPY streamer/ ./
-RUN VERSION="${SM_VERSION}"; \
+RUN if [ "$NDI" = "1" ] && [ ! -f ndi/include/Processing.NDI.Lib.h ]; then \
+      echo "NDI=1 but streamer/ndi/include/Processing.NDI.Lib.h is missing" >&2; \
+      exit 1; \
+    fi; \
+    VERSION="${SM_VERSION}"; \
     if [ -z "$VERSION" ]; then \
       VERSION="$(sed -n 's/^[[:space:]]*"version": "\([^"]*\)".*/\1/p' package.json | head -n1)"; \
     fi; \
-    go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/service-maestro-streamer .
+    TAGS=""; \
+    if [ "$NDI" = "1" ]; then TAGS="-tags ndi"; fi; \
+    go build $TAGS -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/service-maestro-streamer .
+RUN mkdir -p /out/ndi; \
+    if [ "$NDI" = "1" ]; then \
+      find ndi/lib -maxdepth 3 -type f -name 'libndi.so*' -exec cp -av {} /out/ndi/ \;; \
+    fi
 
 FROM debian:trixie-slim
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends chromium ca-certificates tzdata \
+  && apt-get install -y --no-install-recommends chromium ca-certificates tzdata libavahi-client3 libavahi-common3 libavahi-compat-libdnssd1 \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd -g 10001 sm \
   && useradd -u 10001 -g sm -M -s /usr/sbin/nologin sm
 COPY --from=build /out/service-maestro-streamer /usr/local/bin/service-maestro-streamer
+COPY --from=build /out/ndi/ /usr/local/lib/
+RUN ldconfig
 ENV SM_STREAMER_ADDR=0.0.0.0:47990 \
     SM_CHROMIUM=/usr/bin/chromium \
-    HOME=/tmp
+    HOME=/tmp \
+    LD_LIBRARY_PATH=/usr/local/lib
 USER 10001:10001
 EXPOSE 47990
 ENTRYPOINT ["/usr/local/bin/service-maestro-streamer"]

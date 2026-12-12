@@ -182,3 +182,38 @@ curl -H "x-streamer-token: $SM_STREAMER_TOKEN" http://127.0.0.1:47990/v1/status
 - Teleport capture workers start only after an OBS Teleport receiver connects.
 - A worker with `state:error` and an NDI message means NDI was enabled in the
   output but the running streamer has no NDI support.
+
+### Building the image with NDI
+
+The NDI SDK is not redistributable by default and is not included in the
+standard streamer image. Obtain the Linux NDI SDK from ndi.video (accept its
+licence), then place it in the ignored `streamer/ndi` directory:
+
+```text
+streamer/ndi/
+  include/Processing.NDI.Lib.h
+  lib/x86_64-linux-gnu/libndi.so
+  lib/x86_64-linux-gnu/libndi.so.6
+```
+
+or with the libraries directly in `streamer/ndi/lib/`.
+
+Build with NDI enabled:
+
+```sh
+SM_NDI=1 docker compose build sm-streamer
+docker compose up -d sm-streamer
+```
+
+or without Compose:
+
+```sh
+docker build --build-arg NDI=1 -f Dockerfile.streamer -t service-maestro-streamer:ndi .
+```
+
+The build fails clearly if `NDI=1` is set but the SDK header is missing. The
+runtime image copies `libndi.so*` to `/usr/local/lib`. Check the NDI SDK licence
+before redistributing an image containing its runtime; if redistribution is not
+permitted, leave the image NDI-free and mount the library at runtime instead.
+
+`GET /v1/status` reports `"ndi": true` once the NDI-enabled streamer is running.

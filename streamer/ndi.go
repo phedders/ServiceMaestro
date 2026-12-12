@@ -4,7 +4,7 @@ package main
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/ndi/include
-#cgo LDFLAGS: -L${SRCDIR}/ndi/lib -lndi
+#cgo LDFLAGS: -L${SRCDIR}/ndi/lib -L${SRCDIR}/ndi/lib/x86_64-linux-gnu -lndi
 #include <stdlib.h>
 #include <Processing.NDI.Lib.h>
 */

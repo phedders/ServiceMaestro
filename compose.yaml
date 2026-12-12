@@ -92,6 +92,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.streamer
+      tags:
+        - ndi
     image: service-maestro-streamer:dev
     container_name: service-maestro-streamer
     restart: unless-stopped
