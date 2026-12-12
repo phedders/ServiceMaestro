@@ -1,7 +1,8 @@
 FROM golang:1.25-trixie AS build
 WORKDIR /src
+ARG SM_VERSION=dev
 COPY streamer/ ./
-RUN go build -trimpath -ldflags "-s -w" -o /out/service-maestro-streamer .
+RUN go build -trimpath -ldflags "-s -w -X main.version=${SM_VERSION}" -o /out/service-maestro-streamer .
 
 FROM debian:trixie-slim
 RUN apt-get update \

@@ -117,6 +117,7 @@ streamer-image:
 		--label "org.opencontainers.image.source=https://github.com/phedders/ServiceMaestro" \
 		--label "org.opencontainers.image.title=Service Maestro Streamer" \
 		--label "org.opencontainers.image.version=$(TAG)" \
+		--build-arg "SM_VERSION=$(TAG)" \
 		-f Dockerfile.streamer \
 		$(STREAMER_IMAGE_TAGS) \
 		.

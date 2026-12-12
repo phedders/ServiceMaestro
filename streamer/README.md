@@ -8,8 +8,12 @@ needed.
 
 ```sh
 cd streamer
-go build -o ../dist/streamer/service-maestro-streamer .
+go build -ldflags "-X main.version=$(node -p "require('../package.json').version")" \
+  -o ../dist/streamer/service-maestro-streamer .
 ```
+
+`make streamer` and the streamer container build set the version to the main
+Service Maestro version automatically.
 
 NDI support is compiled in only when the NDI SDK is available:
 
