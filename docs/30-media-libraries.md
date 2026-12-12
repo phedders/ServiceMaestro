@@ -1,0 +1,62 @@
+# Media libraries
+
+Images and videos live in host-managed libraries, not in Git. The application
+can browse, upload and delete files, but the files are intentionally outside the
+repository and the shared settings/set-list repos.
+
+| Library | Environment variable | Default path | Container path |
+| --- | --- | --- | --- |
+| Images | `SM_IMAGES_DIR` | `library/images` | `/library/images` |
+| Videos | `SM_VIDEOS_DIR` | `library/videos` | `/library/videos` |
+
+Both directories are git-ignored. Docker Compose mounts them read-write:
+
+```yaml
+volumes:
+  - ./library/images:/library/images
+  - ./library/videos:/library/videos
+```
+
+## Keeping libraries in sync with Syncthing
+
+Syncthing is a good fit for both libraries because videos can be large and are
+usually prepared on a different machine.
+
+1. Install Syncthing on the Service Maestro host and on the machine that
+   prepares media.
+2. Share the host library folder(s), for example:
+   - `/srv/service-maestro/library/images`
+   - `/srv/service-maestro/library/videos`
+3. If the app runs in Docker, point Compose at those host folders:
+
+   ```yaml
+   volumes:
+     - /srv/service-maestro/library/images:/library/images
+     - /srv/service-maestro/library/videos:/library/videos
+   ```
+
+4. Keep the same folder names on the other devices. The app stores
+   library-relative paths, so a file shown as `backgrounds/blue.jpg` must remain
+   at that path on every device.
+5. Do **not** add these folders to the Service Maestro Git data repository. The
+   `library/` directory is intentionally ignored, and Git is not suitable for
+   large media files.
+
+### Recommended Syncthing settings
+
+- Use **Send & Receive** on the machine where media is edited and **Receive Only**
+  on playback-only hosts.
+- Enable **File Versioning** (Simple or Staggered) on at least the main copy.
+- Exclude temporary/partial files if your editing tools create them.
+- Use **Ignore Patterns** for thumbnails or caches that the app does not need.
+- Make sure the container user can read and write the bind-mounted folders.
+  The container runs as UID/GID `10001`; adjust ownership or permissions on the
+  host if uploads/deletes fail.
+- Avoid editing a file while it is playing. Syncthing replaces files atomically,
+  but a player can still hold the old file handle until the page is reloaded.
+
+### Video formats
+
+The browser outputs play MP4 (H.264) most reliably. WebM and OGG are also
+supported by Chromium; MOV support depends on the browser's codecs. Outputs
+play videos muted by default so browser autoplay rules do not block them.

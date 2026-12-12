@@ -138,6 +138,29 @@ body.display-chords .lyric-split {
   display: inline;
 }
 
+.slide-video {
+  width: 100%;
+  height: var(--sm-output-image-max-height, 78vh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.slide-video video {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+}
+.slide-video.fit-crop video,
+.slide-video.fit-stretch video {
+  width: 100%;
+  height: 100%;
+}
+.slide-video.fit-crop video { object-fit: cover; }
+.slide-video.fit-stretch video { object-fit: fill; }
+.slide-video.fit-actual video { max-width: none; max-height: none; }
+
 body.display-main .section-label,
 body.display-full .section-label {
   display: none;

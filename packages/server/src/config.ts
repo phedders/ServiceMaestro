@@ -59,6 +59,7 @@ interface FilePathsConfig {
   bible?: unknown;
   bibles?: unknown;
   images?: unknown;
+  videos?: unknown;
   fonts?: unknown;
   templates?: unknown;
   songselect?: unknown;
@@ -364,6 +365,13 @@ export const IMAGES_DIR = path.resolve(
     "SM_IMAGES_DIR",
     pathsConfig.images,
     path.join(packageRoot, "../../library/images"),
+  ),
+);
+export const VIDEOS_DIR = path.resolve(
+  optionString(
+    "SM_VIDEOS_DIR",
+    pathsConfig.videos,
+    path.join(packageRoot, "../../library/videos"),
   ),
 );
 const songselectPath = pathsConfig.songselect ?? pathsConfig.songSelect;

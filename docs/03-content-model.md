@@ -537,6 +537,7 @@ Library
   Text           text items + editor + preview
   Themes         theme list + token/module editor + CSS (admin)
   Images
+  Videos         host-managed video library, searchable and addable to set lists
   Bible
   Downloads      site scraping credential status and download framework
 

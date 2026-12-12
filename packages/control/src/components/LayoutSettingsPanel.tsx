@@ -13,6 +13,7 @@ export const LAYOUT_PAGE_LABELS: Record<LayoutPageId, string> = {
   setlists: "Set lists",
   songs: "Songs",
   images: "Images",
+  videos: "Videos",
   bible: "Bible",
   reports: "Reports",
   churchsuite: "ChurchSuite",

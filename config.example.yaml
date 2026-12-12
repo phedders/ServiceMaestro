@@ -53,6 +53,7 @@ paths:
   songs: /library/songs
   bible: /library/bible
   images: /library/images
+  videos: /library/videos
   fonts: /data/fonts
   templates: /data/templates
   songselect: /data/imports/songselect

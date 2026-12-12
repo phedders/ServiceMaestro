@@ -47,8 +47,14 @@ function normalizePermissionMap(
     return fallback(role);
   }
   const permissions = emptyModulePermissions();
+  const stored = value as Record<string, unknown>;
   for (const module of ALL_MODULE_PERMISSIONS) {
-    permissions[module] = Boolean((value as Record<string, unknown>)[module]);
+    if (module === "videos" && !("videos" in stored)) {
+      // Existing accounts predate the videos module; inherit their image access.
+      permissions.videos = Boolean(stored.images);
+    } else {
+      permissions[module] = Boolean(stored[module]);
+    }
   }
   return permissions;
 }

@@ -115,18 +115,21 @@ body.sm-output-configured.output-panel-off .sm-lowerthird-panel {
 body.sm-output-configured .sm-content .slide-image,
 body.sm-output-configured .sm-content .slide-image.fit-actual,
 body.sm-output-configured .sm-content .slide-image.fit-crop,
-body.sm-output-configured .sm-content .slide-image.fit-stretch {
+body.sm-output-configured .sm-content .slide-image.fit-stretch,
+body.sm-output-configured .sm-content .slide-video {
   height: var(--sm-output-image-max-height, 78vh);
   max-height: var(--sm-output-image-max-height, 78vh);
   padding: var(--sm-output-image-padding, 0);
 }
-body.sm-output-configured .sm-content .slide-image img {
+body.sm-output-configured .sm-content .slide-image img,
+body.sm-output-configured .sm-content .slide-video video {
   max-height: 100%;
 }
 body[data-target="full"].sm-output-configured .sm-content .slide-image,
 body[data-target="full"].sm-output-configured .sm-content .slide-image.fit-actual,
 body[data-target="full"].sm-output-configured .sm-content .slide-image.fit-crop,
-body[data-target="full"].sm-output-configured .sm-content .slide-image.fit-stretch {
+body[data-target="full"].sm-output-configured .sm-content .slide-image.fit-stretch,
+body[data-target="full"].sm-output-configured .sm-content .slide-video {
   height: var(--sm-output-image-max-height, 100vh);
   max-height: var(--sm-output-image-max-height, 100vh);
 }
@@ -135,16 +138,19 @@ body.sm-output-configured .sm-lowerthird-panel .sm-content,
 body.sm-output-configured .sm-lowerthird-panel .sm-footer {
   transition-duration: var(--sm-output-fade-ms, 240ms);
 }
-body.sm-output-configured.mode-image .sm-template {
+body.sm-output-configured.mode-image .sm-template,
+body.sm-output-configured.mode-video .sm-template {
   padding: 0;
 }
-body.sm-output-configured.mode-image .sm-lowerthird-panel {
+body.sm-output-configured.mode-image .sm-lowerthird-panel,
+body.sm-output-configured.mode-video .sm-lowerthird-panel {
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-body.sm-output-configured.mode-image .sm-footer {
+body.sm-output-configured.mode-image .sm-footer,
+body.sm-output-configured.mode-video .sm-footer {
   display: none;
 }
 

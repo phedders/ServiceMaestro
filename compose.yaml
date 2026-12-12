@@ -30,6 +30,7 @@ services:
       SM_SONGS_DIR: /library/songs
       SM_BIBLE_DIR: /library/bible
       SM_IMAGES_DIR: /library/images
+      SM_VIDEOS_DIR: /library/videos
       SM_SECRET_KEY: ${SM_SECRET_KEY:-}
       SM_SONGSELECT_WATCH_DIR: ${SM_SONGSELECT_WATCH_DIR:-/data/imports/songselect}
       SM_SONGSELECT_WATCH_ENABLED: ${SM_SONGSELECT_WATCH_ENABLED:-true}
@@ -70,6 +71,7 @@ services:
       - ./library/songs:/library/songs:ro
       - ./library/bible:/library/bible:ro
       - ./library/images:/library/images
+      - ./library/videos:/library/videos
       # Optional: mount a structured config and set SM_CONFIG_FILE=/config/config.yaml
       # - ./config.yaml:/config/config.yaml:ro
     read_only: true

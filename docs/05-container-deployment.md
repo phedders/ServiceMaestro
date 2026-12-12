@@ -68,6 +68,7 @@ Native modules (`better-sqlite3`, `sharp`) are installed in the builder; the run
 | `/library/songs` | ro (default) | OpenLP, ChordPro and text source directories |
 | `/library/bible` | ro | One SQLite file per translation |
 | `/library/images` | rw if uploads enabled, else ro | Slides, notices, logos, backgrounds |
+| `/library/videos` | rw if uploads enabled, else ro | Video files for set-list items and live outputs |
 | `/config` | ro | `config.json`, secrets, theme/branding overrides |
 | `/tmp` | tmpfs | Transient upload/zip extraction and render scratch |
 | `/backups` | rw (optional) | Database dumps and bundle archives |
@@ -77,7 +78,7 @@ Rules:
 - SQLite must live on a **local filesystem** (WAL does not work safely on NFS/SMB). If media is on a network share, keep `/data` local.
 - The cache is disposable; safe to delete at any time.
 - `/library/songs` is treated as source-of-truth and never written by the app; edits go to the app DB as versions.
-- File ownership: the runtime UID must be able to write `/data`, `/library/images` (if uploads) and `/backups`. Document `chown -R 10001:10001` for bind mounts, `:Z` for SELinux, and `shift=true`/`raw.idmap` for Incus/LXC.
+- File ownership: the runtime UID must be able to write `/data`, `/library/images` (if uploads) and `/backups`. Document `chown -R 10001:10001` for bind mounts (including `/library/videos`), `:Z` for SELinux, and `shift=true`/`raw.idmap` for Incus/LXC.
 
 ## 4. Configuration
 
@@ -105,6 +106,7 @@ Environment-first, with optional file values and `_FILE` secret support:
 | `SM_SONGS_DIR` | `/library/songs` | Song sources |
 | `SM_BIBLE_DIR` | `/library/bible` | Bible SQLite files |
 | `SM_IMAGES_DIR` | `/library/images` | Images and uploads |
+| `SM_VIDEOS_DIR` | `/library/videos` | Videos and uploads |
 | `SM_SONGSELECT_WATCH_DIR` | `/data/imports/songselect` | SongSelect drop folder for lyrics/text downloads |
 | `SM_SONGSELECT_WATCH_ENABLED` | `true` | Enable background drop-folder imports |
 | `SM_SONGSELECT_WATCH_INTERVAL` | `10` | Watched-folder poll interval in seconds |
@@ -332,6 +334,7 @@ services:
       - ./library/songs:/library/songs:ro
       - ./library/bible:/library/bible:ro
       - ./library/images:/library/images
+      - ./library/videos:/library/videos
       - ./config:/config:ro
     read_only: true
     tmpfs:

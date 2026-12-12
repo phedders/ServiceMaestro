@@ -14,6 +14,7 @@ import type {
   BackgroundInput,
   BibleBook,
   StingerAsset,
+  VideoAsset,
   StingerInput,
   BiblePassage,
   BibleTranslationInfo,
@@ -445,6 +446,31 @@ export const api = {
   },
   deleteImage: (path: string) =>
     request<{ ok: true }>(`/api/images?path=${encodeURIComponent(path)}`, { method: "DELETE" }),
+  videos: (q = "") =>
+    request<{ root: string; videos: VideoAsset[] }>(
+      `/api/videos${q ? `?q=${encodeURIComponent(q)}` : ""}`,
+    ),
+  uploadVideo: async (file: File, folder: string): Promise<{ video: VideoAsset }> => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("folder", folder);
+    const response = await fetch("/api/videos", {
+      method: "POST",
+      body: form,
+      credentials: "include",
+    });
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!response.ok) throw new ApiError(response.status, data?.error ?? response.statusText);
+    return data;
+  },
+  deleteVideo: (path: string) =>
+    request<{ ok: true }>(`/api/videos?path=${encodeURIComponent(path)}`, { method: "DELETE" }),
+  quickVideo: (path: string, title?: string) =>
+    request<{ state: LiveState }>("/api/live/quick-video", {
+      method: "POST",
+      body: JSON.stringify({ path, title }),
+    }),
   createVerseOrder: (songId: string, payload: { name: string; order: string }) =>
     request<{ verseOrder: SongVerseOrder }>(`/api/songs/${songId}/verse-orders`, {
       method: "POST",

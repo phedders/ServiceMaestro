@@ -14,7 +14,7 @@ import { OUTPUT_TOKEN } from "./config.js";
 import { bareSectionLabel, bracketedSectionLabel } from "./section-labels.js";
 
 export interface RenderItem {
-  kind: "song" | "text" | "image" | "image_list" | "tarp";
+  kind: "song" | "text" | "image" | "image_list" | "video" | "tarp";
   title: string;
   lyrics?: string | null;
   content?: string | null;
@@ -843,6 +843,22 @@ export function buildPages(
   if (item.kind === "tarp") {
     // Tarp display rendering is the next Tarp implementation section.
     return [];
+  }
+
+  if (item.kind === "video") {
+    const relative = (item.content ?? "").trim();
+    if (!relative) {
+      return [{ index: 0, section: null, html: "" }];
+    }
+    const url = `/display/videos/file?path=${encodeURIComponent(relative)}&token=${encodeURIComponent(OUTPUT_TOKEN)}`;
+    return [
+      {
+        index: 0,
+        section: null,
+        html: `<div class="slide-video fit-${item.imageFit ?? "scale"}"><video src="${escapeHtml(url)}" autoplay muted playsinline preload="auto"></video></div>`,
+        source: relative,
+      },
+    ];
   }
 
   if (item.kind === "image" || item.kind === "image_list") {

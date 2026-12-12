@@ -44,7 +44,7 @@ interface SetlistRow {
 interface ItemRow {
   id: string;
   position: number;
-  kind: "song" | "text" | "image" | "image_list" | "tarp";
+  kind: "song" | "text" | "image" | "image_list" | "video" | "tarp";
   song_id: string | null;
   title: string;
   content: string | null;
@@ -427,18 +427,25 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         }
         title = title || song.title;
         content = null;
-      } else if (data.kind === "image" || data.kind === "image_list") {
+      } else if (
+        data.kind === "image" ||
+        data.kind === "image_list" ||
+        data.kind === "video"
+      ) {
         if (!content) {
           return reply
             .code(400)
-            .send({ error: `content is required for ${data.kind === "image" ? "image" : "image list"} items` });
+            .send({ error: `content is required for ${data.kind} items` });
         }
         if (data.kind === "image_list") {
           const list = parseImageListContent(content);
           if (!list) return reply.code(400).send({ error: "Image list has no images" });
           title = title || list.folder.split("/").pop() || "Image list";
         } else {
-          title = title || content.split("/").pop() || "Image";
+          title =
+            title ||
+            content.split("/").pop() ||
+            (data.kind === "video" ? "Video" : "Image");
         }
       } else if (data.kind === "tarp") {
         if (!content) return reply.code(400).send({ error: "content is required for Tarp items" });
@@ -489,7 +496,7 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         data.contentSource ?? "text",
         format,
         data.kind === "text" ? data.textAlign ?? "left" : null,
-        data.kind === "image" || data.kind === "image_list" ? data.imageFit ?? "scale" : "scale",
+        data.kind === "image" || data.kind === "image_list" || data.kind === "video" ? data.imageFit ?? "scale" : "scale",
         data.backgroundId ?? null,
         data.stingerId ?? null,
         data.stingerPageOverrides ? JSON.stringify(data.stingerPageOverrides) : null,

@@ -43,7 +43,7 @@ const songSchema = z.object({
 
 const itemSchema = z.object({
   position: z.number().int().min(0),
-  kind: z.enum(["song", "text", "image", "image_list", "tarp"]),
+  kind: z.enum(["song", "text", "image", "image_list", "video", "tarp"]),
   title: z.string(),
   songId: z.string().optional().nullable(),
   keyOverride: z.string().nullable().optional(),
@@ -243,7 +243,7 @@ export function buildSetlistExport(
   const rows = db
     .prepare("SELECT * FROM setlist_items WHERE setlist_id = ? ORDER BY position ASC, rowid ASC")
     .all(setlistId) as Array<{
-    kind: "song" | "text" | "image" | "image_list" | "tarp";
+    kind: "song" | "text" | "image" | "image_list" | "video" | "tarp";
     song_id: string | null;
     title: string;
     content: string | null;
@@ -340,7 +340,7 @@ export function buildSetlistExport(
         assetIds,
       };
     }
-    if (row.kind === "image" || row.kind === "image_list" || row.kind === "tarp") {
+    if (row.kind === "image" || row.kind === "image_list" || row.kind === "video" || row.kind === "tarp") {
       return {
         position: index,
         kind: row.kind,
@@ -615,7 +615,7 @@ export function importSetlistFile(
       randomUUID(),
       setlistId,
       item.position,
-      item.kind === "image" || item.kind === "image_list" || item.kind === "tarp"
+      (item.kind === "image" || item.kind === "image_list" || item.kind === "video" || item.kind === "tarp")
         ? item.kind
         : songId
           ? "song"
@@ -626,7 +626,7 @@ export function importSetlistFile(
       item.contentSource ?? "text",
       item.kind === "text" ? item.format ?? null : null,
       item.kind === "text" ? item.textAlign ?? "left" : null,
-      item.kind === "image" || item.kind === "image_list" ? item.imageFit ?? "scale" : "scale",
+      item.kind === "image" || item.kind === "image_list" || item.kind === "video" ? item.imageFit ?? "scale" : "scale",
       item.backgroundId ?? null,
       item.stingerId ?? null,
       item.stingerPageOverrides ? JSON.stringify(item.stingerPageOverrides) : null,

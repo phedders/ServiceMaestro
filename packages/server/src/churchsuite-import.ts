@@ -84,7 +84,7 @@ interface ExistingSetlistRow {
 export interface ChurchsuiteSetlistItemRow {
   id: string;
   position: number;
-  kind: "song" | "text" | "image" | "image_list" | "tarp";
+  kind: "song" | "text" | "image" | "image_list" | "video" | "tarp";
   song_id: string | null;
   title: string;
   content: string | null;

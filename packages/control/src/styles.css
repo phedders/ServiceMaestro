@@ -5413,7 +5413,8 @@ body.resizing-live-queue {
     linear-gradient(45deg, #111923 25%, #17212d 25%) 10px -10px / 20px 20px;
 }
 
-.image-thumb img {
+.image-thumb img,
+.image-thumb video {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;

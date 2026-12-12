@@ -16,6 +16,7 @@ import {
 } from "./config.js";
 import { parseCookies, userForToken } from "./auth.js";
 import { imageMime, resolveImage } from "./images.js";
+import { resolveVideo, videoMime } from "./videos.js";
 import { live } from "./live.js";
 import { readPreview } from "./preview-store.js";
 import { listDisplayOutputs, resolveDisplayOutput } from "./display-outputs.js";
@@ -191,6 +192,46 @@ export async function registerDisplayRoutes(
       );
     }
     return reply.send(fs.createReadStream(absolute));
+  });
+
+  app.get("/display/videos/file", async (request, reply) => {
+    const query = request.query as { path?: string; token?: string };
+    const cookies = parseCookies(request.headers.cookie);
+    const user = options.allowSessionImages ? userForToken(cookies[COOKIE_NAME]) : null;
+    if (!user && requireToken && query.token !== OUTPUT_TOKEN) {
+      return reply.code(401).send({ error: "Unauthorized" });
+    }
+    const absolute = query.path ? resolveVideo(query.path) : null;
+    if (!absolute || !fs.existsSync(absolute)) {
+      return reply.code(404).send({ error: "Video not found" });
+    }
+    const stat = fs.statSync(absolute);
+    const mime = videoMime(query.path!);
+    const range = request.headers.range;
+    reply
+      .type(mime)
+      .header("accept-ranges", "bytes")
+      .header("cache-control", "private, max-age=300");
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (!match) return reply.code(416).send({ error: "Invalid range" });
+      const start = match[1] ? Number(match[1]) : 0;
+      const end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= stat.size) {
+        return reply
+          .code(416)
+          .header("content-range", `bytes */${stat.size}`)
+          .send({ error: "Range not satisfiable" });
+      }
+      return reply
+        .code(206)
+        .header("content-range", `bytes ${start}-${end}/${stat.size}`)
+        .header("content-length", String(end - start + 1))
+        .send(fs.createReadStream(absolute, { start, end }));
+    }
+    return reply
+      .header("content-length", String(stat.size))
+      .send(fs.createReadStream(absolute));
   });
 
   app.get("/display/song-files/:id", async (request, reply) => {

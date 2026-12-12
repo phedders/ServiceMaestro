@@ -13,6 +13,7 @@ import {
   DEFAULT_ADAPTER_PLACEMENTS,
   DEFAULT_LAYOUT_CONFIG,
   INTEGRATION_IDS,
+  LAYOUT_PAGE_IDS,
   MODULE_PERMISSIONS,
   type AdapterPlacements,
   type IntegrationId,
@@ -47,6 +48,7 @@ import SettingsPage from "./pages/SettingsPage";
 import HelpPage from "./pages/HelpPage";
 import ChurchsuitePage from "./pages/ChurchsuitePage";
 import ImagesPage from "./pages/ImagesPage";
+import VideosPage from "./pages/VideosPage";
 import BackgroundsPage from "./pages/BackgroundsPage";
 import StingersPage from "./pages/StingersPage";
 import UsersPage from "./pages/UsersPage";
@@ -79,6 +81,7 @@ type Page =
   | "setlists"
   | "songs"
   | "images"
+  | "videos"
   | "tarp"
   | "bible"
   | "reports"
@@ -115,6 +118,7 @@ const PAGE_MODULE: Partial<Record<Page, PermissionModule>> = {
   setlists: "setlists",
   songs: "songs",
   images: "images",
+  videos: "videos",
   tarp: "tarp",
   bible: "bible",
   reports: "reports",
@@ -193,6 +197,12 @@ const NAV_ITEMS: Array<{
     label: "Images",
     icon: "▣",
     title: "Browse, upload and add images to set lists",
+  },
+  {
+    id: "videos",
+    label: "Videos",
+    icon: "▶",
+    title: "Browse, upload and add videos to set lists",
   },
   {
     id: "bible",
@@ -777,6 +787,17 @@ export default function App() {
     }
   };
 
+  const quickVideo = async (path: string, title?: string) => {
+    if (!canWriteLive) return;
+    try {
+      const result = await api.quickVideo(path, title);
+      setLive(result.state);
+      notify("Video added to the live queue");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not display video", "error");
+    }
+  };
+
   const stopLive = async () => {
     try {
       const result = await api.stopLive();
@@ -871,6 +892,8 @@ export default function App() {
         return "Songs";
       case "images":
         return "Images";
+      case "videos":
+        return "Videos";
       case "tarp":
         return "Tarp";
       case "bible":
@@ -958,12 +981,17 @@ export default function App() {
     setlists: canReadModule("setlists"),
     songs: canReadModule("songs"),
     images: canReadModule("images"),
+    videos: canReadModule("videos"),
     bible: canReadModule("bible"),
     reports: canReadModule("reports"),
     churchsuite: churchSuiteAvailable,
     help: true,
   };
-  const activeNavOrder = (layoutDraft ?? layoutState.config).navOrder;
+  const savedNavOrder = (layoutDraft ?? layoutState.config).navOrder;
+  const activeNavOrder = [
+    ...savedNavOrder,
+    ...LAYOUT_PAGE_IDS.filter((id) => !savedNavOrder.includes(id)),
+  ];
   const visibleNavItems = activeNavOrder
     .map((id) => NAV_ITEMS.find((item) => item.id === id))
     .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item && navVisibility[item.id]));
@@ -1103,6 +1131,7 @@ export default function App() {
     "setlists",
     "songs",
     "images",
+    "videos",
     "bible",
     "reports",
     "churchsuite",
@@ -1996,6 +2025,9 @@ export default function App() {
           )}
           {page === "images" && (
             <ImagesPage live={live} notify={notify} onQuickImage={quickImage} />
+          )}
+          {page === "videos" && (
+            <VideosPage live={live} notify={notify} onQuickVideo={quickVideo} />
           )}
           {page === "tarp" && (
             <Suspense fallback={<div className="panel">Loading Tarp…</div>}>

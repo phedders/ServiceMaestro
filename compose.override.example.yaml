@@ -34,3 +34,4 @@ services:
     #   - /srv/service-maestro/songs:/library/songs:ro
     #   - /srv/service-maestro/bible:/library/bible:ro
     #   - /srv/service-maestro/images:/library/images
+    #   - /srv/service-maestro/videos:/library/videos

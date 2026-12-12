@@ -37,6 +37,7 @@ import { displayOutputsMap } from "./display-outputs.js";
 import { getDisplayConfig } from "./display-config.js";
 import { getAppSettings } from "./settings.js";
 import { resolveImage } from "./images.js";
+import { resolveVideo } from "./videos.js";
 import { getBackground } from "./backgrounds.js";
 import { renderDisplayBackground } from "./display-background.js";
 import { getStinger } from "./stingers.js";
@@ -235,7 +236,7 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
     .prepare("SELECT * FROM setlist_items WHERE setlist_id = ? ORDER BY position ASC, rowid ASC")
     .all(setlistId) as Array<{
     id: string;
-    kind: "song" | "text" | "image" | "image_list" | "tarp";
+    kind: "song" | "text" | "image" | "image_list" | "video" | "tarp";
     song_id: string | null;
     title: string;
     content: string | null;
@@ -311,7 +312,7 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
         notes: row.notes,
       };
     }
-    if (row.kind === "image" || row.kind === "image_list") {
+    if (row.kind === "image" || row.kind === "image_list" || row.kind === "video") {
       return {
         kind: row.kind,
         itemId: row.id,
@@ -1673,6 +1674,27 @@ class LiveService {
   ): LiveState {
     if (!this.active) throw new Error("Start a live session first");
     const item = this.songSnapshot(songId, options, this.active.state.maxLines);
+    return this.appendQuickItem(item);
+  }
+
+  quickVideo(videoPath: string, title?: string): LiveState {
+    if (!this.active) throw new Error("Start a live session first");
+    const content = videoPath.replace(/\\/g, "/").replace(/^\/+/, "");
+    const absolute = resolveVideo(content);
+    if (!absolute || !fs.existsSync(absolute)) throw new Error("Video not found");
+    const record = this.active;
+    const item: SnapshotItem = {
+      kind: "video",
+      itemId: null,
+      songId: null,
+      title: title?.trim() || content.split("/").pop() || "Video",
+      content,
+      imageFit: "scale",
+      transpose: 0,
+      maxLines: record.state.maxLines,
+      verseOrder: null,
+      notes: null,
+    };
     return this.appendQuickItem(item);
   }
 

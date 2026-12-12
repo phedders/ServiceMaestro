@@ -33,6 +33,7 @@ import {
   type SongAlternative,
   type SongLowercaseChordChange,
   type StingerAsset,
+  type VideoAsset,
   type TarpPresentationSummary,
   type TextFormat,
 } from "@sm/shared";
@@ -90,6 +91,7 @@ function imageFolderOptions(images: ImageAsset[]): string[] {
 function itemKindLabel(kind: SetlistItem["kind"]): string {
   if (kind === "song") return "Song";
   if (kind === "image") return "Image";
+  if (kind === "video") return "Video";
   if (kind === "image_list") return "Image list";
   if (kind === "tarp") return "Tarp";
   return "Text";
@@ -98,6 +100,7 @@ function itemKindLabel(kind: SetlistItem["kind"]): string {
 function itemIcon(kind: SetlistItem["kind"]): string {
   if (kind === "song") return "♫";
   if (kind === "image") return "▣";
+  if (kind === "video") return "▶";
   if (kind === "image_list") return "▦";
   if (kind === "tarp") return "✦";
   return "T";
@@ -247,6 +250,7 @@ function ItemRow({
   item,
   song,
   images,
+  videos,
   backgrounds,
   stingers,
   tarpPresentations,
@@ -254,6 +258,7 @@ function ItemRow({
   siteUpdatingSongId,
   onUpdateFromSite,
   onUploadImage,
+  onUploadVideo,
   first,
   last,
   dragging,
@@ -273,6 +278,7 @@ function ItemRow({
   item: SetlistItem;
   song: Song | undefined;
   images: ImageAsset[];
+  videos: VideoAsset[];
   backgrounds: BackgroundAsset[];
   stingers: StingerAsset[];
   tarpPresentations: TarpPresentationSummary[];
@@ -280,6 +286,7 @@ function ItemRow({
   siteUpdatingSongId: string | null;
   onUpdateFromSite: (song: Song) => Promise<void>;
   onUploadImage: (file: File) => Promise<ImageAsset>;
+  onUploadVideo: (file: File) => Promise<VideoAsset>;
   first: boolean;
   last: boolean;
   dragging: boolean;
@@ -514,9 +521,12 @@ function ItemRow({
   }
 
   function payload(): Record<string, unknown> {
-    if (item.kind === "image") {
+    if (item.kind === "image" || item.kind === "video") {
       return {
-        title: title.trim() || content.split("/").pop() || "Image",
+        title:
+          title.trim() ||
+          content.split("/").pop() ||
+          (item.kind === "video" ? "Video" : "Image"),
         content,
         imageFit,
         maxLinesOverride: maxLinesOverride ?? null,
@@ -915,6 +925,14 @@ function ItemRow({
               alt={displayTitle}
             />
           )}
+          {!editing && item.kind === "video" && content && (
+            <video
+              className="setlist-image-thumb"
+              src={`/display/videos/file?path=${encodeURIComponent(content)}`}
+              muted
+              preload="metadata"
+            />
+          )}
           {!editing && item.kind === "image_list" && imageListPreview?.images[0] && (
             <img
               className="setlist-image-thumb"
@@ -939,6 +957,7 @@ function ItemRow({
           {!editing &&
             preview &&
             item.kind !== "image" &&
+            item.kind !== "video" &&
             item.kind !== "image_list" &&
             item.kind !== "tarp" && (
               <span className="setlist-item-preview">{preview}</span>
@@ -1014,7 +1033,9 @@ function ItemRow({
                 ? "Edit song for this set list"
                 : item.kind === "image"
                   ? "Edit image"
-                  : item.kind === "image_list"
+                  : item.kind === "video"
+                    ? "Edit video"
+                    : item.kind === "image_list"
                     ? "Edit image list"
                     : item.kind === "tarp"
                       ? "Edit Tarp item"
@@ -1178,6 +1199,73 @@ function ItemRow({
                     } catch (error) {
                       notify(
                         error instanceof ApiError ? error.message : "Could not upload image",
+                        "error",
+                      );
+                    }
+                  }}
+                />
+              </label>
+              <label>
+                Notes
+                <input
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Optional"
+                />
+              </label>
+            </>
+          )}
+          {item.kind === "video" && (
+            <>
+              {content && (
+                <video
+                  className="image-edit-preview"
+                  src={`/display/videos/file?path=${encodeURIComponent(content)}`}
+                  controls
+                  preload="metadata"
+                />
+              )}
+              <label>
+                Video
+                <select value={content} onChange={(event) => setContent(event.target.value)}>
+                  <option value="">Choose a video…</option>
+                  {videos.map((video) => (
+                    <option key={video.path} value={video.path}>
+                      {video.path}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Video display
+                <select
+                  value={imageFit}
+                  onChange={(event) =>
+                    setImageFit(event.target.value as "scale" | "actual" | "crop" | "stretch")
+                  }
+                >
+                  <option value="scale">Scale to screen (default)</option>
+                  <option value="actual">1:1 actual size</option>
+                  <option value="crop">Crop to fill</option>
+                  <option value="stretch">Stretch to fill</option>
+                </select>
+              </label>
+              <label>
+                Upload replacement
+                <input
+                  type="file"
+                  accept="video/mp4,video/x-m4v,video/webm,video/ogg,video/quicktime"
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const uploaded = await onUploadVideo(file);
+                      setContent(uploaded.path);
+                      if (!title.trim()) setTitle(uploaded.name);
+                      notify("Video uploaded");
+                    } catch (error) {
+                      notify(
+                        error instanceof ApiError ? error.message : "Could not upload video",
                         "error",
                       );
                     }
@@ -1600,6 +1688,7 @@ export default function SetlistsPage({
   const [bulkArchiving, setBulkArchiving] = useState(false);
   const [songs, setSongs] = useState<Song[]>([]);
   const [images, setImages] = useState<ImageAsset[]>([]);
+  const [videos, setVideos] = useState<VideoAsset[]>([]);
   const [backgrounds, setBackgrounds] = useState<BackgroundAsset[]>([]);
   const [stingers, setStingers] = useState<StingerAsset[]>([]);
   const [revisions, setRevisions] = useState<SetlistRevisionInfo[]>([]);
@@ -1658,12 +1747,16 @@ export default function SetlistsPage({
   const [stingerId, setStingerId] = useState("");
 
   const [addKind, setAddKind] = useState<
-    "song" | "text" | "bible" | "image" | "image_list" | "tarp"
+    "song" | "text" | "bible" | "image" | "image_list" | "video" | "tarp"
   >("song");
   const [songToAdd, setSongToAdd] = useState("");
   const [imageToAdd, setImageToAdd] = useState("");
   const [imageTitle, setImageTitle] = useState("");
   const [imageFitAdd, setImageFitAdd] = useState<"scale" | "actual" | "crop" | "stretch">("scale");
+  const [videoToAdd, setVideoToAdd] = useState("");
+  const [videoTitle, setVideoTitle] = useState("");
+  const [videoFitAdd, setVideoFitAdd] = useState<"scale" | "actual" | "crop" | "stretch">("scale");
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [imageListFolder, setImageListFolder] = useState<string | null>(null);
   const [imageListTitle, setImageListTitle] = useState("");
   const [imageListAutoplay, setImageListAutoplay] = useState(false);
@@ -1911,6 +2004,7 @@ export default function SetlistsPage({
     });
     api.songs().then((result) => setSongs(result.songs)).catch(() => undefined);
     api.images().then((result) => setImages(result.images)).catch(() => undefined);
+    api.videos().then((result) => setVideos(result.videos)).catch(() => undefined);
     api
       .backgrounds()
       .then((result) => setBackgrounds(result.backgrounds))
@@ -1998,6 +2092,12 @@ export default function SetlistsPage({
     const result = await api.uploadImage(file, folder);
     setImages((current) => [...current, result.image].sort((a, b) => a.path.localeCompare(b.path)));
     return result.image;
+  }
+
+  async function uploadVideo(file: File, folder = "setlists"): Promise<VideoAsset> {
+    const result = await api.uploadVideo(file, folder);
+    setVideos((current) => [...current, result.video].sort((a, b) => a.path.localeCompare(b.path)));
+    return result.video;
   }
 
   async function createSetlist() {
@@ -2114,6 +2214,25 @@ export default function SetlistsPage({
     }
   }
 
+  async function addVideo() {
+    if (!detail || !videoToAdd) return;
+    try {
+      const result = await api.addItem(detail.id, {
+        kind: "video",
+        title: videoTitle.trim() || videoToAdd.split("/").pop() || "Video",
+        content: videoToAdd,
+        imageFit: videoFitAdd,
+      });
+      setDetail(result.setlist);
+      setVideoTitle("");
+      setVideoToAdd("");
+      setVideoFitAdd("scale");
+      await loadList(detail.id);
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not add video", "error");
+    }
+  }
+
   async function addImageList() {
     if (!detail || imageListFolder === null) return;
     const listImages = imagesForFolder(images, imageListFolder);
@@ -2213,6 +2332,7 @@ export default function SetlistsPage({
     else if (addKind === "text") void addText();
     else if (addKind === "bible") void addBible();
     else if (addKind === "image") void addImage();
+    else if (addKind === "video") void addVideo();
     else if (addKind === "image_list") void addImageList();
     else void addTarp();
   }
@@ -2496,6 +2616,7 @@ export default function SetlistsPage({
     text: "Add text",
     bible: "Add Bible passage",
     image: "Add image",
+    video: "Add video",
     image_list: "Add image list",
     tarp: "Add Tarp",
   };
@@ -2508,7 +2629,9 @@ export default function SetlistsPage({
           ? bibleVerses.length > 0
           : addKind === "image"
             ? Boolean(imageToAdd) && !uploadingImage
-            : addKind === "image_list"
+            : addKind === "video"
+              ? Boolean(videoToAdd) && !uploadingVideo
+              : addKind === "image_list"
               ? imageListFolderImages.length > 0
               : Boolean(tarpToAdd);
 
@@ -3178,6 +3301,7 @@ export default function SetlistsPage({
                 item={item}
                 song={songs.find((song) => song.id === item.songId)}
                 images={images}
+                videos={videos}
                 backgrounds={backgrounds}
                 stingers={stingers}
                 tarpPresentations={tarpPresentations}
@@ -3185,6 +3309,7 @@ export default function SetlistsPage({
                 siteUpdatingSongId={siteUpdatingSongId}
                 onUpdateFromSite={updateSongFromSelect}
                 onUploadImage={(file) => uploadImage(file)}
+                onUploadVideo={(file) => uploadVideo(file)}
                 first={index === 0}
                 last={index === detail.items.length - 1}
                 dragging={dragId === item.id}
@@ -3283,6 +3408,7 @@ export default function SetlistsPage({
                       ["text", "Text"],
                       ["bible", "Bible passage"],
                       ["image", "Image"],
+                      ["video", "Video"],
                       ["image_list", "Image list"],
                       ["tarp", "Tarp"],
                     ] as const
@@ -3560,6 +3686,63 @@ export default function SetlistsPage({
                       setImageFitAdd(event.target.value as "scale" | "actual" | "crop" | "stretch")
                     }
                     title="Image display"
+                  >
+                    <option value="scale">Scale to screen (default)</option>
+                    <option value="actual">1:1 actual size</option>
+                    <option value="crop">Crop to fill</option>
+                    <option value="stretch">Stretch to fill</option>
+                  </select>
+                </>
+              )}
+
+              {addKind === "video" && (
+                <>
+                  <select
+                    value={videoToAdd}
+                    onChange={(event) => setVideoToAdd(event.target.value)}
+                    title="Video to add"
+                  >
+                    <option value="">Choose a video…</option>
+                    {videos.map((video) => (
+                      <option key={video.path} value={video.path}>
+                        {video.path}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="file"
+                    accept="video/mp4,video/x-m4v,video/webm,video/ogg,video/quicktime"
+                    title="Choose a video file to upload"
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      setUploadingVideo(true);
+                      try {
+                        const uploaded = await uploadVideo(file);
+                        setVideoToAdd(uploaded.path);
+                        setVideoTitle(uploaded.name);
+                        notify("Video uploaded");
+                      } catch (error) {
+                        notify(
+                          error instanceof ApiError ? error.message : "Could not upload video",
+                          "error",
+                        );
+                      } finally {
+                        setUploadingVideo(false);
+                      }
+                    }}
+                  />
+                  <input
+                    value={videoTitle}
+                    onChange={(event) => setVideoTitle(event.target.value)}
+                    placeholder="Title (optional)"
+                  />
+                  <select
+                    value={videoFitAdd}
+                    onChange={(event) =>
+                      setVideoFitAdd(event.target.value as "scale" | "actual" | "crop" | "stretch")
+                    }
+                    title="Video display"
                   >
                     <option value="scale">Scale to screen (default)</option>
                     <option value="actual">1:1 actual size</option>

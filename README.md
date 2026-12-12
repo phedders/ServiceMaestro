@@ -35,6 +35,7 @@ grant model, iframe setup and nginx reverse-proxy recipe. Mixer Maestro packages
 ### Songs and service planning
 
 - Song library with chords, section labels, keys, alternative titles, CCLI and verse orders.
+- Image and video libraries, with videos usable as set-list items and live-output pages.
 - OpenLP/OpenLyrics, ChordPro and plain-text importers.
 - SongSelect search, lyric/ChordPro/lead/vocal downloads and automatic update checks.
 - Set lists with drag reordering, per-item edits, and printable Big Print song sheets (portrait, landscape or saddle-stitch booklet) and chord charts in PDF, Word (DOCX) or OpenDocument (ODF).
@@ -287,6 +288,7 @@ Git; see [Git-backed shared data](docs/11-git-data-sync.md).
 | ChurchSuite planning sync | [docs/10-churchsuite-sync.md](docs/10-churchsuite-sync.md) |
 | Git-backed shared data | [docs/11-git-data-sync.md](docs/11-git-data-sync.md) |
 | Display templates and text formats | [docs/13-display-templates.md](docs/13-display-templates.md) |
+| Image/video libraries and Syncthing | [docs/30-media-libraries.md](docs/30-media-libraries.md) |
 | Tarp presentations | [docs/14-tarp.md](docs/14-tarp.md) |
 | Transition stingers | [docs/15-stingers.md](docs/15-stingers.md) |
 | MQTT bridge | [docs/16-mqtt.md](docs/16-mqtt.md) |

@@ -721,7 +721,7 @@ function importSetlist(manifest: SetlistManifest): void {
       `git-item-${manifest.setlist.id}-${item.position}`,
       id,
       item.position,
-      item.kind === "image" || item.kind === "image_list" || item.kind === "tarp"
+      (item.kind === "image" || item.kind === "image_list" || item.kind === "video" || item.kind === "tarp")
         ? item.kind
         : songId
           ? "song"
@@ -732,7 +732,7 @@ function importSetlist(manifest: SetlistManifest): void {
       item.contentSource ?? "text",
       item.kind === "text" ? item.format ?? null : null,
       item.kind === "text" ? item.textAlign ?? "left" : null,
-      item.kind === "image" || item.kind === "image_list" ? item.imageFit ?? "scale" : "scale",
+      item.kind === "image" || item.kind === "image_list" || item.kind === "video" ? item.imageFit ?? "scale" : "scale",
       item.backgroundId ?? null,
       item.stingerId ?? null,
       item.stingerPageOverrides ? JSON.stringify(item.stingerPageOverrides) : null,

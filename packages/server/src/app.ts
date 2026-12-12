@@ -71,6 +71,7 @@ import { midiRoutes } from "./routes/midi.js";
 import { layoutRoutes } from "./routes/layout.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { imageRoutes } from "./routes/images.js";
+import { videoRoutes } from "./routes/videos.js";
 import { tarpRoutes } from "./routes/tarp.js";
 import { backgroundRoutes } from "./routes/backgrounds.js";
 import { brandingRoutes } from "./routes/branding.js";
@@ -105,6 +106,7 @@ const READ_RULES: Array<{ prefix: string; modules: PermissionModule[] }> = [
   { prefix: "/api/setlists", modules: ["setlists"] },
   { prefix: "/api/bible", modules: ["bible", "setlists"] },
   { prefix: "/api/images", modules: ["images", "setlists", "tarp"] },
+  { prefix: "/api/videos", modules: ["videos", "setlists", "live"] },
   { prefix: "/api/backgrounds", modules: ["backgrounds", "setlists", "tarp"] },
   { prefix: "/api/stingers", modules: ["stingers", "setlists"] },
   { prefix: "/api/tarp", modules: ["tarp"] },
@@ -201,6 +203,7 @@ export async function buildApp(
   await app.register(layoutRoutes);
   await app.register(settingsRoutes);
   await app.register(imageRoutes);
+  await app.register(videoRoutes);
   await app.register(tarpRoutes);
   await app.register(backgroundRoutes);
   await app.register(brandingRoutes);

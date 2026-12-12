@@ -7,6 +7,7 @@ export const MODULE_PERMISSIONS = [
   { id: "setlists", label: "Set lists", description: "Set lists, items, publishing and service plans" },
   { id: "bible", label: "Bible", description: "Reload Bible translations and Bible settings" },
   { id: "images", label: "Images", description: "Upload and delete images" },
+  { id: "videos", label: "Videos", description: "Browse, upload and delete videos" },
   { id: "tarp", label: "Tarp", description: "Tarp themes and presentations" },
   { id: "backgrounds", label: "Backgrounds", description: "Background library and global palette" },
   { id: "stingers", label: "Stingers", description: "Transition stinger library" },
@@ -44,6 +45,7 @@ export function defaultPermissionsForRole(role: Role): ModulePermissions {
   if (role === "operator") {
     permissions.setlists = true;
     permissions.images = true;
+    permissions.videos = true;
     permissions.live = true;
     return permissions;
   }
@@ -207,6 +209,7 @@ export const LAYOUT_PAGE_IDS = [
   "setlists",
   "songs",
   "images",
+  "videos",
   "bible",
   "reports",
   "churchsuite",
@@ -564,7 +567,7 @@ export function songLinesDifferingApartFromSplits(
   );
 }
 
-export type ItemKind = "song" | "text" | "image" | "image_list" | "tarp";
+export type ItemKind = "song" | "text" | "image" | "image_list" | "video" | "tarp";
 export type ImageFit = "scale" | "actual" | "crop" | "stretch";
 
 export type PlaybackMode = "single" | "loop" | "bounce";
@@ -2449,6 +2452,7 @@ export interface LiveState {
     | "text"
     | "image"
     | "image_list"
+    | "video"
     | "tarp"
     | "blank"
     | "idle";
@@ -3564,6 +3568,16 @@ export interface ImageAsset {
   url: string;
 }
 
+export interface VideoAsset {
+  path: string;
+  name: string;
+  folder: string;
+  mime: string;
+  bytes: number;
+  modifiedAt: string;
+  url: string;
+}
+
 /* ------------------------------------------------------------------ */
 /* Validation schemas                                                  */
 /* ------------------------------------------------------------------ */
@@ -3708,7 +3722,7 @@ export const setlistInputSchema = z.object({
 });
 
 export const setlistItemInputSchema = z.object({
-  kind: z.enum(["song", "text", "image", "image_list", "tarp"]),
+  kind: z.enum(["song", "text", "image", "image_list", "video", "tarp"]),
   songId: z.string().optional().nullable(),
   title: z.string().trim().max(300).optional(),
   content: z.string().max(200_000).optional().nullable(),
@@ -3812,6 +3826,8 @@ export const quickImageSchema = z.object({
   path: z.string().trim().min(1).max(2000),
   title: z.string().trim().max(300).optional(),
 });
+
+export const quickVideoSchema = quickImageSchema;
 
 export const startSessionSchema = z.object({
   setlistId: z.string().min(1),
