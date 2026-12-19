@@ -38,6 +38,10 @@ export function originAllowed(
   fallbackProtocol: "http" | "https",
 ): boolean {
   if (!origin) return true;
+  // Browsers set Sec-Fetch-Site and do not let page scripts forge it. When a
+  // reverse proxy rewrites Host/scheme, this still identifies a same-origin
+  // fetch from the SPA (for example the musicians listener behind Caddy).
+  if (firstHeader(headers["sec-fetch-site"]) === "same-origin") return true;
   const parsed = normaliseOrigin(origin);
   if (!parsed) return false;
   const configured = WEBAUTHN_ORIGIN ? normaliseOrigin(WEBAUTHN_ORIGIN) : null;

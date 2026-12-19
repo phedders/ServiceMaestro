@@ -154,7 +154,12 @@ export async function buildApp(
   if (options.musiciansOnly) {
     if (!tls) {
       app.addHook("onRequest", async (request) => {
-        markInsecureCookieRequest(request);
+        // A direct plain-HTTP musicians listener needs a non-Secure cookie so
+        // login works. Behind a TLS proxy with TRUST_PROXY, request.protocol
+        // is https and the cookie should stay Secure.
+        if (!(TRUST_PROXY && request.protocol === "https")) {
+          markInsecureCookieRequest(request);
+        }
       });
     }
     app.addHook("onRequest", async (request, reply) => {

@@ -208,6 +208,16 @@ service.example.org {
 
 Use your actual published control port in place of `6111`, and expose only the proxy to users.
 
+For the optional musicians listener behind the same kind of HTTPS proxy, set **Settings → Musicians listener → Protocol** to **HTTP** (Caddy terminates TLS), keep `SM_TRUST_PROXY=true`, and proxy to the published musicians port (`6113` in the default Compose mapping):
+
+```caddyfile
+musicians.example.org {
+  reverse_proxy 127.0.0.1:6113
+}
+```
+
+Caddy handles the browser-facing HTTPS and HTTP→HTTPS redirect automatically and forwards `X-Forwarded-Proto`, `X-Forwarded-Host` and the original `Host`. The musicians listener itself should not also use its own HTTPS redirect in this setup.
+
 ### 4.2 Local CA certificate setup
 
 A local CA is the practical option for a LAN hostname such as `brix.foo` or `service.church.local`. The public CA certificate is installed on each device; the CA private key stays on the server.
