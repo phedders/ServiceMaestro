@@ -44,6 +44,7 @@ import type {
   LiveState,
   ModulePermissions,
   MixerMaestroGrants,
+  MusiciansListenerStatus,
   MqttPublicControl,
   ObsPublicControl,
   ObsSceneList,
@@ -518,14 +519,20 @@ export const api = {
   },
   deleteBrandingLogo: () =>
     request<{ branding: BrandingSettings }>("/api/branding/logo", { method: "DELETE" }),
-  settings: () => request<{ settings: AppSettings }>("/api/settings"),
+  settings: () =>
+    request<{ settings: AppSettings; musiciansListener: MusiciansListenerStatus }>(
+      "/api/settings",
+    ),
   sslStatus: () => request<ControlTlsReport>("/api/ssl/status"),
   systemInfo: () => request<SystemInfo>("/api/system/info"),
   saveSettings: (settings: AppSettings) =>
-    request<{ settings: AppSettings }>("/api/settings", {
-      method: "PUT",
-      body: JSON.stringify(settings),
-    }),
+    request<{ settings: AppSettings; musiciansListener: MusiciansListenerStatus }>(
+      "/api/settings",
+      {
+        method: "PUT",
+        body: JSON.stringify(settings),
+      },
+    ),
   integrationSettings: () =>
     request<{
       settings: IntegrationSettings;

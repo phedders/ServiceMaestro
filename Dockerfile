@@ -43,7 +43,7 @@ ENV NODE_ENV=production \
 
 RUN mkdir -p /data /library/images && chown 10001:10001 /data /library/images
 USER 10001:10001
-EXPOSE 8080 8081
+EXPOSE 8080 8081 8082
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \

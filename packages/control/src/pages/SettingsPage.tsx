@@ -14,6 +14,7 @@ import {
   type GitStatus,
   type LayoutConfig,
   type LayoutState,
+  type MusiciansListenerStatus,
   type PublicUser,
   type SharedFontOption,
   type SongLowercaseChordFixScan,
@@ -57,6 +58,7 @@ const SETTINGS_QUICK_LINKS = [
   { id: "settings-openlp", label: "OpenLP" },
   { id: "settings-display", label: "Display & print" },
   { id: "settings-security", label: "Security" },
+  { id: "settings-musicians-listener", label: "Musicians listener" },
   { id: "settings-live", label: "Live controls" },
   { id: "settings-song-matching", label: "Song matching" },
   { id: "settings-bible", label: "Bible" },
@@ -123,6 +125,9 @@ export default function SettingsPage({
     songTitleFilter: "",
     songTitleFilterMode: "text",
     openLpRemoteUrl: null,
+    musiciansListenerEnabled: true,
+    musiciansListenerPort: 8082,
+    musiciansListenerProtocol: "https",
   });
   const [savedSettings, setSavedSettings] = useState<AppSettings>(settings);
   const [savedShortcuts, setSavedShortcuts] =
@@ -132,6 +137,8 @@ export default function SettingsPage({
   const [scanningSongselect, setScanningSongselect] = useState(false);
   const [sslEnabled, setSslEnabled] = useState<boolean | null>(null);
   const [sslStatus, setSslStatus] = useState<ControlTlsStatus | null>(null);
+  const [musiciansListener, setMusiciansListener] =
+    useState<MusiciansListenerStatus | null>(null);
   const [pageNames, setPageNames] = useState<string[]>([]);
   const [pageIdDraft, setPageIdDraft] = useState<Record<string, string>>({});
   const [newPageName, setNewPageName] = useState("");
@@ -184,6 +191,7 @@ export default function SettingsPage({
       .then((result) => {
         setSettings(result.settings);
         setSavedSettings(result.settings);
+        setMusiciansListener(result.musiciansListener);
         setOpenLpUrlDraft(result.settings.openLpRemoteUrl ?? "");
       })
       .catch(() => undefined);
@@ -686,6 +694,30 @@ export default function SettingsPage({
     } catch (error) {
       notify(
         error instanceof ApiError ? error.message : "Could not save the song title filter",
+        "error",
+      );
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  async function saveMusiciansListenerSettings() {
+    setSavingSettings(true);
+    try {
+      const result = await api.saveSettings(settings);
+      setSettings(result.settings);
+      setSavedSettings(result.settings);
+      setMusiciansListener(result.musiciansListener);
+      if (result.musiciansListener?.error) {
+        notify(`Saved, but the musicians listener failed: ${result.musiciansListener.error}`, "error");
+      } else {
+        notify("Musicians listener settings saved");
+      }
+    } catch (error) {
+      notify(
+        error instanceof ApiError
+          ? error.message
+          : "Could not save musicians listener settings",
         "error",
       );
     } finally {
@@ -1513,6 +1545,103 @@ export default function SettingsPage({
           )}
         </section>
       )}
+
+      <section className="panel" id="settings-musicians-listener">
+        <div className="panel-heading">
+          <div>
+            <h2>Musicians listener</h2>
+            <p className="muted">
+              Optional dedicated port that serves only the musicians view. Requests to{" "}
+              <code>/</code> redirect to <code>/musicians</code>; other control pages are not
+              available.
+            </p>
+          </div>
+          <SaveButton
+            label="Save listener"
+            savingLabel="Saving…"
+            onClick={() => void saveMusiciansListenerSettings()}
+            changes={changeList([
+              {
+                label: "Musicians listener enabled",
+                before: savedSettings.musiciansListenerEnabled,
+                after: settings.musiciansListenerEnabled,
+              },
+              {
+                label: "Musicians listener port",
+                before: savedSettings.musiciansListenerPort,
+                after: settings.musiciansListenerPort,
+              },
+              {
+                label: "Musicians listener protocol",
+                before: savedSettings.musiciansListenerProtocol,
+                after: settings.musiciansListenerProtocol,
+              },
+            ])}
+            saving={savingSettings}
+            title="Save the musicians listener options and apply them now"
+          />
+        </div>
+        <div className="output-form-grid">
+          <label className="checkbox output-checkbox">
+            <input
+              type="checkbox"
+              checked={settings.musiciansListenerEnabled}
+              onChange={(event) =>
+                setSettings({ ...settings, musiciansListenerEnabled: event.target.checked })
+              }
+            />
+            Enable musicians listener
+          </label>
+          <label>
+            Port
+            <input
+              type="number"
+              min={1}
+              max={65535}
+              value={settings.musiciansListenerPort}
+              onChange={(event) =>
+                setSettings({
+                  ...settings,
+                  musiciansListenerPort: Math.max(
+                    1,
+                    Math.min(65535, Number(event.target.value) || 1),
+                  ),
+                })
+              }
+            />
+          </label>
+          <label>
+            Protocol
+            <select
+              value={settings.musiciansListenerProtocol}
+              onChange={(event) =>
+                setSettings({
+                  ...settings,
+                  musiciansListenerProtocol: event.target
+                    .value as AppSettings["musiciansListenerProtocol"],
+                })
+              }
+            >
+              <option value="https">HTTPS (plain HTTP redirects to HTTPS)</option>
+              <option value="http">HTTP</option>
+            </select>
+          </label>
+        </div>
+        <p className="hint">
+          {musiciansListener?.running
+            ? `Running on ${musiciansListener.protocol}://<host>:${musiciansListener.port}/musicians.`
+            : musiciansListener?.error
+              ? `Not running: ${musiciansListener.error}`
+              : settings.musiciansListenerEnabled
+                ? "Not running yet."
+                : "Disabled."}{" "}
+          {settings.musiciansListenerProtocol === "https"
+            ? "On HTTPS, plain HTTP requests to the same port are permanently redirected to HTTPS. "
+            : "HTTP serves the page directly without a TLS redirect. "}
+          Changes apply immediately. With Docker Compose, publish the chosen port (the default maps
+          host 6113 to container 8082).
+        </p>
+      </section>
 
       <section className="panel" id="settings-live">
         <div className="panel-heading">

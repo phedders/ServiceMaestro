@@ -8,7 +8,7 @@ See [02-architecture.md](02-architecture.md) for the application design and [03-
 
 - **One process** (Node.js) owns HTTP, WebSockets, SQLite and background scans. No sidecars.
 - **One writable volume** (`/data`); library directories can be mounted read-only.
-- **Two TCP ports**: `8080` for control/login/API and `8081` for the read-only `/display/*` tree. Both use normal HTTP + WebSocket upgrades.
+- **Two standard TCP ports**: `8080` for control/login/API and `8081` for the read-only `/display/*` tree, plus an optional dedicated musicians listener (default `8082`). All use normal HTTP + WebSocket upgrades.
 - **No privileged operations**, no kernel modules, no FUSE, no Docker socket, no host PID/network namespaces.
 - **Runs as a non-root user** with a fixed UID/GID; no files created as root on bind mounts.
 - **Read-only root filesystem** is supported (`/tmp` as tmpfs, config read-only, data writable).
@@ -25,7 +25,7 @@ See [02-architecture.md](02-architecture.md) for the application design and [03-
 | Init | `tini` as PID 1 (reaps zombies, forwards signals) |
 | User | `sm` UID/GID **10001** (numeric, no login shell) |
 | Locale/TZ | `TZ` env, `tzdata` installed |
-| Ports | `8080` control, `8081` read-only displays (both unprivileged) |
+| Ports | `8080` control, `8081` read-only displays, optional `8082` musicians listener (all unprivileged) |
 | Healthcheck | `GET /api/health` |
 | Architectures | `linux/amd64`, `linux/arm64` |
 | Target size | ~200–300 MB compressed (fonts/media excluded — they live in `/data` or `/library`) |
@@ -130,6 +130,8 @@ Environment-first, with optional file values and `_FILE` secret support:
 | `SM_LOG_LEVEL` | `info` | `debug`/`info`/`warn`/`error` |
 
 `SM_PORT` and `SM_DISPLAY_PORT` are read at startup, must be different, and accept values from `1` to `65535`. The control interface on `SM_PORT` is HTTPS-only by default; a plain `http://` request to that same port is answered with a `308 Permanent Redirect` to the equivalent `https://` URL. The display listener on `SM_DISPLAY_PORT` remains plain HTTP for OBS and display devices. The display listener root `/` redirects to `/display/outputs`. Open `/display/outputs` on a display to choose an enabled output by its Outputs menu title; include `?token=…` when `SM_DISPLAY_REQUIRE_TOKEN` is enabled. The display listener does not require `?token=` by default, so a simple `http://host:8081/display/stage` URL is enough. Set `SM_DISPLAY_REQUIRE_TOKEN=true` to restore token enforcement on that listener; control-origin `/display/*` routes remain token-protected. Place `cert.pem` and `key.pem` in `SM_SSL_DIR` (default `/data/ssl`) or point `SM_SSL_CERT_FILE`/`SM_SSL_KEY_FILE` at a trusted certificate and key. If neither is present, a local self-signed certificate is generated and the Settings page shows a warning until it is replaced.
+
+The optional **musicians listener** is configured in **Settings → Musicians listener**. It can be enabled or disabled, assigned any free port, and set to HTTPS or HTTP. It serves only `/musicians` (plus the assets, API and display routes that page needs); `/` and `/login` redirect to `/musicians`, and other control pages are not available on that port. When HTTPS is selected, plain HTTP requests to the same port are redirected to HTTPS. With Docker Compose the default mapping is host `6113` to container `8082`; if you change the listener port, update the container port mapping to match.
 
 For a forward proxy that terminates TLS, set `SM_SSL_ENABLED=false` so the control server accepts plain HTTP from the proxy. Never expose that port directly. Secure cookies remain enabled by default because the browser still reaches the proxy over HTTPS; keep `SM_SECURE_COOKIES=true` unless testing directly over HTTP. Secrets are never printed; `_FILE` variants allow Docker/Podman secrets and Incus/LXC files. Git repositories use `SM_GIT_*` remotes (`ssh://` or `https://token@…`), SSH key/known-hosts secrets, and optional Git LFS for Bibles — see [11-git-data-sync.md](11-git-data-sync.md).
 

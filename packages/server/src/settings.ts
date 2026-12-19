@@ -24,6 +24,9 @@ const DEFAULTS: AppSettings = {
   songTitleFilter: "",
   songTitleFilterMode: "text",
   openLpRemoteUrl: null,
+  musiciansListenerEnabled: true,
+  musiciansListenerPort: 8082,
+  musiciansListenerProtocol: "https",
 };
 
 const GIT_DEFAULTS: GitSettings = {
@@ -137,6 +140,18 @@ export function getAppSettings(): AppSettings {
   const songTitleFilterMode =
     rawSongTitleFilterMode === "regex" ? "regex" : "text";
   const openLpRemoteUrl = sanitizeRemoteUrl(values.get("openlp_remote_url"));
+  const rawMusiciansEnabled = values.get("musicians_listener_enabled");
+  const musiciansListenerEnabled =
+    rawMusiciansEnabled === undefined
+      ? DEFAULTS.musiciansListenerEnabled
+      : !["0", "false", "no", "off"].includes(rawMusiciansEnabled.toLowerCase());
+  const rawMusiciansPort = Number(values.get("musicians_listener_port"));
+  const musiciansListenerPort =
+    Number.isFinite(rawMusiciansPort) && rawMusiciansPort >= 1 && rawMusiciansPort <= 65535
+      ? Math.round(rawMusiciansPort)
+      : DEFAULTS.musiciansListenerPort;
+  const musiciansListenerProtocol =
+    values.get("musicians_listener_protocol") === "http" ? "http" : "https";
   return {
     pageNavigation:
       pageNavigation === "next-item" ? "next-item" : DEFAULTS.pageNavigation,
@@ -152,6 +167,9 @@ export function getAppSettings(): AppSettings {
     songTitleFilter,
     songTitleFilterMode,
     openLpRemoteUrl,
+    musiciansListenerEnabled,
+    musiciansListenerPort,
+    musiciansListenerProtocol,
   };
 }
 
@@ -174,6 +192,9 @@ export function saveAppSettings(settings: AppSettings): AppSettings {
   write.run("song_title_filter", settings.songTitleFilter.trim(), now);
   write.run("song_title_filter_mode", settings.songTitleFilterMode, now);
   write.run("openlp_remote_url", sanitizeRemoteUrl(settings.openLpRemoteUrl) ?? "", now);
+  write.run("musicians_listener_enabled", settings.musiciansListenerEnabled ? "1" : "0", now);
+  write.run("musicians_listener_port", String(settings.musiciansListenerPort), now);
+  write.run("musicians_listener_protocol", settings.musiciansListenerProtocol, now);
   return getAppSettings();
 }
 

@@ -798,6 +798,10 @@ class LiveService {
     this.ios.add(io);
   }
 
+  detach(io: Server): void {
+    this.ios.delete(io);
+  }
+
   onChange(listener: (state: LiveState) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

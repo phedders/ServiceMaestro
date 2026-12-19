@@ -1721,6 +1721,16 @@ export type SongApprovalMode = (typeof SONG_APPROVAL_MODES)[number];
 
 export type SongTitleFilterMode = "text" | "regex";
 
+export type MusiciansListenerProtocol = "http" | "https";
+
+export interface MusiciansListenerStatus {
+  enabled: boolean;
+  port: number;
+  protocol: MusiciansListenerProtocol;
+  running: boolean;
+  error: string | null;
+}
+
 export interface AppSettings {
   pageNavigation: "stop" | "next-item";
   autoShowOnPageChange: boolean;
@@ -1735,6 +1745,9 @@ export interface AppSettings {
   songTitleFilter: string;
   songTitleFilterMode: SongTitleFilterMode;
   openLpRemoteUrl: string | null;
+  musiciansListenerEnabled: boolean;
+  musiciansListenerPort: number;
+  musiciansListenerProtocol: MusiciansListenerProtocol;
 }
 
 export type AdapterMode = "off" | "local" | "shared";
@@ -4299,6 +4312,9 @@ export const appSettingsSchema = z.object({
   songTitleFilter: z.string().trim().max(300).default(""),
   songTitleFilterMode: z.enum(["text", "regex"]).default("text"),
   openLpRemoteUrl: z.string().trim().url().max(2000).nullable().default(null),
+  musiciansListenerEnabled: z.boolean().default(true),
+  musiciansListenerPort: z.number().int().min(1).max(65535).default(8082),
+  musiciansListenerProtocol: z.enum(["http", "https"]).default("https"),
 }).superRefine((value, ctx) => {
   if (value.songTitleFilterMode !== "regex" || !value.songTitleFilter) return;
   try {

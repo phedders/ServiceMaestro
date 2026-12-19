@@ -34,6 +34,7 @@ import { getX32Settings, saveX32Settings } from "./x32-settings.js";
 import { resetX32Connection } from "./x32-control.js";
 import { getMidiSettings, saveMidiSettings } from "./midi-settings.js";
 import { resetMidiConnection } from "./midi-control.js";
+import { syncMusiciansListener } from "./musicians-lifecycle.js";
 
 export const SHARED_SETTINGS_RELATIVE_PATH = path.join("settings", "shared.json");
 export const LEGACY_FONT_SETTINGS_RELATIVE_PATH = path.join("settings", "fonts.json");
@@ -233,7 +234,10 @@ export function readSharedSettings(repoPath = GIT_REPOS.setlists.path): SharedSe
 }
 
 export function applySharedSettings(shared: SharedSettings): void {
-  if (shared.appSettings) saveAppSettings(shared.appSettings);
+  if (shared.appSettings) {
+    saveAppSettings(shared.appSettings);
+    void syncMusiciansListener();
+  }
   if (shared.displayConfig) saveDisplayConfig(shared.displayConfig);
   if (shared.backgroundColors) saveBackgroundColors(shared.backgroundColors);
   if (shared.outputs) {

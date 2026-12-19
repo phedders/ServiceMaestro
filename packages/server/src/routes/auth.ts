@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
   changePasswordSchema,
   loginSchema,
@@ -28,6 +28,7 @@ import {
 import { COOKIE_NAME } from "../config.js";
 import { logActivity } from "../activity.js";
 import { checkRateLimit, clearRateLimit, tooManyRequests } from "../rate-limit.js";
+import { insecureCookieRequest } from "../request-flags.js";
 import {
   getUserById,
   getUserByUsername,
@@ -45,6 +46,16 @@ import {
   toWebAuthnCredential,
   updatePasskeyUsage,
 } from "../passkeys.js";
+
+function sessionCookieOptions(
+  request: FastifyRequest,
+  cookie: ReturnType<typeof makeSessionCookie>,
+): ReturnType<typeof makeSessionCookie>["options"] {
+  return {
+    ...cookie.options,
+    secure: cookie.options.secure && !insecureCookieRequest(request),
+  };
+}
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post("/api/auth/login", async (request, reply) => {
@@ -74,7 +85,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     clearRateLimit(usernameKey);
     const session = createSession(row.id);
     const cookie = makeSessionCookie(session.token);
-    reply.setCookie(cookie.name, cookie.value, cookie.options);
+    reply.setCookie(cookie.name, cookie.value, sessionCookieOptions(request, cookie));
     const user = mapUser(row);
     logActivity({
       request,
@@ -211,7 +222,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     clearRateLimit(usernameKey);
     const session = createSession(row.id);
     const cookie = makeSessionCookie(session.token);
-    reply.setCookie(cookie.name, cookie.value, cookie.options);
+    reply.setCookie(cookie.name, cookie.value, sessionCookieOptions(request, cookie));
     const user = mapUser(row);
     logActivity({
       request,

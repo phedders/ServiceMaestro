@@ -21,6 +21,14 @@ import { startSongSelectWatcher } from "./songselect-watch.js";
 import { startStreamerSync } from "./streamer.js";
 import { prepareControlTls } from "./tls.js";
 import { installHttpToHttpsRedirect } from "./https-redirect.js";
+import {
+  registerMusiciansListenerSync,
+  syncMusiciansListener,
+} from "./musicians-lifecycle.js";
+import {
+  stopMusiciansListener,
+  syncMusiciansListener as applyMusiciansListener,
+} from "./musicians-listener.js";
 import type { Server as HttpsServer } from "node:https";
 
 if (PORT === DISPLAY_PORT) {
@@ -28,16 +36,22 @@ if (PORT === DISPLAY_PORT) {
   process.exit(1);
 }
 
-const tls = SSL_ENABLED
-  ? await prepareControlTls().catch((error: Error) => {
-      console.error(`[sm] Could not start HTTPS control interface: ${error.message}`);
-      process.exit(1);
-    })
-  : null;
+// Load stored settings before serving requests so Bible display names and
+// listener options are ready.
+const initialSettings = getAppSettings();
+const musiciansNeedsTls =
+  initialSettings.musiciansListenerEnabled &&
+  initialSettings.musiciansListenerProtocol === "https";
+const preparedTls =
+  SSL_ENABLED || musiciansNeedsTls
+    ? await prepareControlTls().catch((error: Error) => {
+        console.error(`[sm] Could not start HTTPS interface: ${error.message}`);
+        process.exit(1);
+      })
+    : null;
+const tls = SSL_ENABLED ? preparedTls : null;
 const { app, io, outputIo } = await buildApp(tls);
 if (tls) installHttpToHttpsRedirect(app.server as HttpsServer);
-// Load stored settings before serving requests so Bible display names are ready.
-getAppSettings();
 if (ADMIN_PASSWORD === "admin") {
   app.log.warn(
     "SM_ADMIN_PASSWORD is still the default value. Change the admin password before exposing this instance.",
@@ -60,6 +74,7 @@ startMqttBridge(app);
 startMidiController(app);
 startStreamerSync();
 startAvBridgeControl();
+registerMusiciansListenerSync(applyMusiciansListener);
 const stopHeartbeats = [
   startHeartbeat(io),
   startHeartbeat(outputIo),
@@ -75,6 +90,7 @@ try {
   );
   await display.app.listen({ host: HOST, port: DISPLAY_PORT });
   display.app.log.info(`Service Maestro displays listening on http://${HOST}:${DISPLAY_PORT}/display/`);
+  await syncMusiciansListener();
 } catch (error) {
   app.log.error(error);
   process.exit(1);
@@ -94,6 +110,7 @@ async function shutdown(signal: string): Promise<void> {
   stopSongSelectWatcher();
   stopActivityRetention();
   stopHeartbeats.forEach((stop) => stop());
+  await stopMusiciansListener();
   io.close();
   outputIo.close();
   display.io.close();

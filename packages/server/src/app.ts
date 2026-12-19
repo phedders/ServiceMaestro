@@ -47,6 +47,8 @@ import {
 } from "./security.js";
 import { hasPermission, hasReadPermission } from "./users.js";
 import { logActivity, logRequestActivity } from "./activity.js";
+import { musiciansPathDecision } from "./musicians-paths.js";
+import { markInsecureCookieRequest } from "./request-flags.js";
 import { archiveRoutes } from "./routes/archives.js";
 import { authRoutes } from "./routes/auth.js";
 import { mixerMaestroRoutes } from "./routes/mixer-maestro.js";
@@ -129,6 +131,7 @@ function readRuleForPath(pathname: string) {
 
 export async function buildApp(
   tls: { key: Buffer; cert: Buffer } | null,
+  options: { musiciansOnly?: boolean; initializeStorage?: boolean } = {},
 ): Promise<{
   app: FastifyInstance;
   io: Server;
@@ -139,6 +142,7 @@ export async function buildApp(
     trustProxy: TRUST_PROXY,
     ...(tls ? { https: tls } : {}),
   });
+  app.decorateRequest("smInsecureCookie", false);
 
   installSecurityHeaders(app, false, true);
   app.addHook("onRequest", async (request, reply) => {
@@ -147,6 +151,19 @@ export async function buildApp(
       return reply.code(403).send({ error: "Cross-origin request rejected" });
     }
   });
+  if (options.musiciansOnly) {
+    if (!tls) {
+      app.addHook("onRequest", async (request) => {
+        markInsecureCookieRequest(request);
+      });
+    }
+    app.addHook("onRequest", async (request, reply) => {
+      const pathname = request.url.split("?")[0] ?? request.url;
+      const decision = musiciansPathDecision(pathname);
+      if (decision.action === "redirect") return reply.redirect(decision.location);
+      if (decision.action === "reject") return reply.code(404).send({ error: "Not found" });
+    });
+  }
 
   app.addHook("onResponse", async (request, reply) => {
     logRequestActivity(request, reply.statusCode);
@@ -533,7 +550,7 @@ export async function buildApp(
 
   app.get("/api/live/state", { preHandler: requireAuth }, async () => ({ state: live.getState() }));
 
-  await initializeGitStorage();
+  if (options.initializeStorage !== false) await initializeGitStorage();
 
   return { app, io, outputIo };
 }
