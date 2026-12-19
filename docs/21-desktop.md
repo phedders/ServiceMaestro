@@ -125,6 +125,8 @@ By default the launcher:
 - picks the first free control/display port starting at `6111`/`6112`; and
 - uses HTTP on localhost to avoid self-signed certificate prompts.
 
+The optional musicians listener is configured separately under **Settings → Musicians listener** (default enabled on port `8082`, HTTPS or HTTP). It is not part of the launcher's automatic control/display port selection, so disable it or choose a free port when running several instances.
+
 Advanced users can set environment variables before launching:
 
 ```text

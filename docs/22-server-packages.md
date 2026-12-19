@@ -132,6 +132,7 @@ Default listeners:
 
 - Control UI and API: HTTPS port `8080`
 - Read-only display listener: HTTP port `8081`, path `/display/`
+- Optional musicians-only listener: configured in **Settings → Musicians listener** (default enabled on port `8082` over HTTPS; `/` redirects to `/musicians`; HTTP or a different port can be selected)
 
 After editing the environment file:
 

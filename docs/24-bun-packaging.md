@@ -38,7 +38,7 @@ installs `libstdc++`.
 ```sh
 docker build -f Dockerfile.bun -t service-maestro:0.11.2 .
 docker run -d --name service-maestro \
-  -p 8080:8080 -p 8081:8081 \
+  -p 8080:8080 -p 8081:8081 -p 8082:8082 \
   -v service-maestro-data:/data \
   -e SM_ADMIN_PASSWORD='change-me' \
   -e SM_OUTPUT_TOKEN='change-me-too' \

@@ -72,7 +72,7 @@ Run the published image:
 
 ```sh
 docker run -d --name service-maestro --restart unless-stopped \
-  -p 8080:8080 -p 8081:8081 \
+  -p 8080:8080 -p 8081:8081 -p 8082:8082 \
   -e SM_ADMIN_PASSWORD='replace-me' \
   -e SM_OUTPUT_TOKEN='replace-with-a-long-random-token' \
   -v "$PWD/data:/data" \
@@ -92,9 +92,10 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-`compose.yaml` publishes ports `6111` and `6112` by default; edit it if you need
-`8080`/`8081`. See [container deployment](docs/05-container-deployment.md) for Podman,
-Incus/LXC, backups, reverse proxies and hardening.
+`compose.yaml` publishes ports `6111`, `6112` and `6113` by default (mapped to
+`8080`, `8081` and the optional musicians listener on `8082`); edit it if you
+need different ports. See [container deployment](docs/05-container-deployment.md)
+for Podman, Incus/LXC, backups, reverse proxies and hardening.
 
 ### Debian / RPM server packages
 
@@ -184,7 +185,9 @@ SM_ADMIN_PASSWORD='change-me' npm start
 ```
 
 The control interface is at <https://localhost:8080>; displays are served at
-<http://localhost:8081/display/>.
+<http://localhost:8081/display/>. The optional musicians-only listener defaults
+to <https://localhost:8082/musicians> and can be enabled, disabled, or assigned
+a port/protocol under **Settings → Musicians listener**.
 
 ### Optional shell CLI
 
@@ -207,7 +210,9 @@ A Debian package can be built with `make deb`. See [shell CLI](docs/20-cli.md).
    - Desktop builds: the first-run dialog or `credentials.txt` in the data folder
 3. Change the password under **Settings → My account**.
 4. Open the **Outputs** icon in the menu bar and copy the display URLs into your projector browser or OBS.
-5. Open the musicians view at `/musicians` when needed.
+5. Open the musicians view at `/musicians` when needed. The optional dedicated
+   musicians listener (enabled by default) serves only that view at
+   `https://<server>:8082/musicians` and redirects `/` to `/musicians`.
 
 Default display URLs:
 
@@ -252,6 +257,8 @@ variables take precedence. Start from [`.env.example`](.env.example) and
 | `SM_MIXER_MAESTRO_SECRET` | empty | Shared HS256 secret for Mixer Maestro assertions; empty disables them |
 | `SM_MIXER_MAESTRO_TTL_SECONDS` | `60` | Mixer Maestro assertion lifetime, 10–300 seconds |
 | `SM_MIXER_MAESTRO_URL` | empty | Mixer Maestro base URL for the embedded workspace; empty hides the menu entry |
+
+The optional **musicians listener** is configured in **Settings → Musicians listener** rather than an environment variable. It defaults to enabled on port `8082` over HTTPS, with `/` redirecting to `/musicians`; HTTP is also selectable. Docker Compose maps host `6113` to container `8082`; if you change the listener port, update that mapping to match.
 
 For public or untrusted networks:
 

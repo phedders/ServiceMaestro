@@ -254,6 +254,8 @@ Rules:
 
 The control server listens on `SM_PORT` (default `8080`). A second listener on `SM_DISPLAY_PORT` (default `8081`) serves only the `/display/*` tree: views, assets, fonts, image files and the output-only Socket.IO endpoint. It has no login, control UI or `/api` routes, so a forward proxy can expose only `/display/*` to display operators and OBS hosts.
 
+An optional third listener (configured under **Settings → Musicians listener**, default enabled on port `8082` over HTTPS, or plainly over HTTP) serves only the musicians view: `/` and `/login` redirect to `/musicians`, and other control pages return 404. It still exposes the SPA assets, APIs and display routes that the musicians page needs; when HTTPS is enabled, plain HTTP requests to that port redirect to HTTPS.
+
 Set list export/import formats, conflict handling and the bundle layout are defined in [03-content-model.md §12](03-content-model.md#12-set-list-export--import).
 
 ChurchSuite planning-sync endpoints (`/api/integrations/churchsuite/...`) are designed in [10-churchsuite-sync.md](10-churchsuite-sync.md); they are not implemented yet.
