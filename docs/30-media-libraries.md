@@ -66,11 +66,49 @@ can be managed in the library, but Chromium cannot decode those codecs directly.
 They are marked **Not browser-playable** and are excluded from the video pickers
 until converted to MP4/H.264.
 
-Use **Convert to MP4** on an unplayable video card. Conversion runs in the
-background with a placeholder card showing progress; the converted MP4 appears
-alongside the original in the same folder. The server container includes
-`ffmpeg`; native/source installs need `ffmpeg` and `ffprobe` on `PATH` (or set
-`SM_FFMPEG_PATH` and `SM_FFPROBE_PATH`).
+Use **Convert to MP4** on an unplayable video card:
+
+- Conversion runs in the background; the request returns immediately.
+- A placeholder card appears in the Videos grid showing the target MP4 name,
+  folder, source file and live progress.
+- The placeholder is server-backed, so it reappears and keeps polling if the
+  Videos page is reloaded while conversion is running.
+- The converted H.264/AAC MP4 is written to a hidden temporary file in the same
+  folder and atomically renamed when complete, for example `clip.mpg` becomes
+  `clip.mp4` (or `clip-2.mp4` if the name already exists).
+- The original file is kept; delete it after checking the converted copy.
+- On failure the placeholder shows the FFmpeg error with a **Dismiss** button;
+  the source card can be retried.
+- Conversion jobs are held in server memory. Restarting Service Maestro cancels
+  any running job and removes its placeholder; hidden stale temporary files are
+  cleaned up later. Already converted files are unaffected.
+
+The server container includes `ffmpeg` and `ffprobe`. Native/source installs
+need both on `PATH`, or set `SM_FFMPEG_PATH` and `SM_FFPROBE_PATH`.
+
+### Adding media to backgrounds
+
+Every image and video card has a **`+bg`** button that creates a Background
+object directly from that library item:
+
+- images become image backgrounds
+- videos become looping video backgrounds
+- creating requires write access to the Backgrounds module
+- unplayable video formats are disabled until converted to MP4/H.264
+
+The original library file is not copied or changed.
+
+In **Backgrounds → Background library**, use **Rename** on a card to edit its
+name inline. **Save** or `Enter` persists the new name, while **Cancel** or
+`Escape` discards it.
+
+### Newly delivered videos
+
+Video list responses and `/display/videos/file` use `cache-control: no-store`
+(including 404 responses), so files delivered or replaced by Syncthing are read
+fresh. If a display had already tried a video URL before the file arrived, its
+`<video>` element retries with cache-busting and backoff instead of remaining
+stuck until Service Maestro is restarted.
 
 ### Rotating images and videos
 

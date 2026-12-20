@@ -49,7 +49,9 @@ The image contains one server executable plus the control and display assets.
 The effective runtime size is about 160 MB; roughly 110 MB is the Bun runtime
 and application, and the rest is Alpine, `libstdc++`, Git/OpenSSL and the web
 assets. Remove `git`, `git-lfs`, `openssh-client` and `openssl` from the
-`apk add` line if those integrations are not used.
+`apk add` line if those integrations are not used. Background **Convert to MP4**
+for legacy videos requires `ffmpeg`/`ffprobe` on `PATH` (or `SM_FFMPEG_PATH` /
+`SM_FFPROBE_PATH`); the Alpine image does not bundle them.
 
 The health check uses BusyBox `wget` against `/api/health`. It assumes
 `SM_SSL_ENABLED=false`; if TLS is enabled in the container, change or disable

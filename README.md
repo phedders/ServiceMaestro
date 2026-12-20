@@ -59,7 +59,7 @@ grant model, iframe setup and nginx reverse-proxy recipe. Mixer Maestro packages
 - Plain-HTML display pages for OBS Browser Sources and ordinary browsers.
 - Configurable templates, fonts, colours, backgrounds, fades, clocks, corner logos/watermarks and page limits.
 - Optional NDI, OBS Teleport and Chromecast/Google TV streaming companion, with per-output source name, resolutions, format and network hints.
-- Global and per-item backgrounds, transition stingers, images and image-sequence playback.
+- Global and per-item backgrounds, transition stingers, images and image-sequence playback, including `+bg` background creation, background renaming and background video conversion with progress placeholders.
 - Tarp presentations with independent normal and lower-third layouts.
 - External Canva/PowerPoint/Google Slides presentation embedding or window launching.
 - Standalone musicians view with Live views buttons, song search/dropdown, lyrics, notes, score PDFs and tabs on personal devices.
@@ -249,6 +249,7 @@ variables take precedence. Start from [`.env.example`](.env.example) and
 | `SM_SSL_ENABLED` | `true` | HTTPS on the control listener |
 | `SM_SSL_DIR` | `SM_DATA_DIR/ssl` | Generated/local certificate directory |
 | `SM_SSL_CERT_FILE` / `SM_SSL_KEY_FILE` | `cert.pem` / `key.pem` | Trusted certificate and key |
+| `SM_FFMPEG_PATH` / `SM_FFPROBE_PATH` | `ffmpeg` / `ffprobe` | Video-conversion binaries; bundled in the Docker image |
 | `SM_WEBAUTHN_RP_ID` | derived | Passkey relying-party hostname |
 | `SM_WEBAUTHN_ORIGIN` | derived | Exact browser URL for passkeys |
 | `SM_GIT_ENABLED` | `true` (`false` in desktop builds) | Git-backed song/set-list persistence |

@@ -145,7 +145,9 @@ a trusted certificate and set `SM_SSL_CERT_FILE` / `SM_SSL_KEY_FILE` for product
 use.
 
 The package depends on `git` and `openssl`; Git-backed song/set-list sync is enabled
-by default. Install `git-lfs` if you use LFS in the Bibles repository.
+by default. Install `git-lfs` if you use LFS in the Bibles repository. Install
+`ffmpeg` (including `ffprobe`) to enable background **Convert to MP4** for legacy
+video formats; it is not required for normal playback.
 
 ## Upgrade
 
