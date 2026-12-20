@@ -50,6 +50,56 @@
   let lastVideoSeekToken = 0;
   let lastReportedVideoPath = "";
 
+  // A video can be referenced before Syncthing has finished delivering it.
+  // Retry failed media elements with a fresh URL so the output recovers without
+  // restarting Service Maestro or reloading the display.
+  const videoRetryStates = new WeakMap();
+  function retryVideoElement(video) {
+    if (!video.isConnected) return;
+    if (!video.matches(".slide-video video, .sm-bg-video")) return;
+    const state = videoRetryStates.get(video) ?? { attempts: 0, timer: null };
+    if (state.timer || state.attempts >= 60) return;
+    state.attempts += 1;
+    const delay = Math.min(30_000, 2_000 * Math.pow(1.5, Math.min(state.attempts, 8)));
+    state.timer = window.setTimeout(() => {
+      state.timer = null;
+      if (!video.isConnected) {
+        videoRetryStates.delete(video);
+        return;
+      }
+      const raw = video.getAttribute("src");
+      if (!raw) return;
+      const shouldResume = video.autoplay || !video.paused;
+      try {
+        const url = new URL(raw, window.location.href);
+        url.searchParams.set("retry", String(Date.now()));
+        video.src = url.toString();
+        video.load();
+        if (shouldResume) video.play().catch(() => undefined);
+      } catch {
+        // Ignore malformed URLs; the next live snapshot can replace them.
+      }
+    }, delay);
+    videoRetryStates.set(video, state);
+  }
+  document.addEventListener(
+    "error",
+    (event) => {
+      if (event.target instanceof HTMLVideoElement) retryVideoElement(event.target);
+    },
+    true,
+  );
+  document.addEventListener(
+    "loadeddata",
+    (event) => {
+      if (!(event.target instanceof HTMLVideoElement)) return;
+      const state = videoRetryStates.get(event.target);
+      if (state?.timer) clearTimeout(state.timer);
+      videoRetryStates.delete(event.target);
+    },
+    true,
+  );
+
   document.addEventListener("load", applyRotations, true);
   document.addEventListener("loadedmetadata", applyRotations, true);
   window.addEventListener("resize", applyRotations);

@@ -30,6 +30,9 @@ export default function BackgroundsPage({
   const [videoPath, setVideoPath] = useState("");
   const [videoName, setVideoName] = useState("");
   const [addingVideo, setAddingVideo] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
 
   async function load() {
     const result = await api.backgrounds();
@@ -104,6 +107,38 @@ export default function BackgroundsPage({
       notify(error instanceof ApiError ? error.message : "Could not add background", "error");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function renameBackground(background: BackgroundAsset) {
+    if (!canWrite || renamingId) return;
+    const nextName = editingName.trim();
+    if (!nextName) {
+      notify("Enter a background name", "error");
+      return;
+    }
+    if (nextName === background.name) {
+      setEditingId(null);
+      return;
+    }
+    setRenamingId(background.id);
+    try {
+      await api.updateBackground(background.id, {
+        name: nextName,
+        kind: background.kind,
+        preset: background.preset,
+        imagePath: background.imagePath,
+        useGlobalColors: background.useGlobalColors,
+        colors: background.colors,
+      });
+      setEditingId(null);
+      setEditingName("");
+      await load();
+      notify(`Background renamed to “${nextName}”`);
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not rename background", "error");
+    } finally {
+      setRenamingId(null);
     }
   }
 
@@ -276,7 +311,51 @@ export default function BackgroundsPage({
               />
               <div className="background-card-body">
                 <div>
-                  <strong>{background.name}</strong>
+                  {editingId === background.id ? (
+                    <div className="background-name-edit">
+                      <input
+                        value={editingName}
+                        onChange={(event) => setEditingName(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void renameBackground(background);
+                          } else if (event.key === "Escape") {
+                            setEditingId(null);
+                            setEditingName("");
+                          }
+                        }}
+                        autoFocus
+                        maxLength={120}
+                        placeholder="Background name"
+                        disabled={renamingId === background.id}
+                        title="Edit the background name"
+                      />
+                      <button
+                        type="button"
+                        className="button primary small"
+                        onClick={() => void renameBackground(background)}
+                        disabled={renamingId === background.id || !editingName.trim()}
+                        title="Save the background name"
+                      >
+                        {renamingId === background.id ? "Saving…" : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        onClick={() => {
+                          setEditingId(null);
+                          setEditingName("");
+                        }}
+                        disabled={renamingId === background.id}
+                        title="Cancel renaming"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <strong>{background.name}</strong>
+                  )}
                   <span className="muted">
                     {background.kind.toUpperCase()}
                     {background.preset ? ` · ${background.preset}` : ""}
@@ -284,6 +363,21 @@ export default function BackgroundsPage({
                   </span>
                 </div>
                 <div className="button-row">
+                  <button
+                    className="button ghost small"
+                    onClick={() => {
+                      setEditingId(background.id);
+                      setEditingName(background.name);
+                    }}
+                    disabled={!canWrite || renamingId !== null}
+                    title={
+                      canWrite
+                        ? `Edit the name of “${background.name}”`
+                        : "Read-only access to backgrounds"
+                    }
+                  >
+                    Rename
+                  </button>
                   <button
                     className="button ghost small"
                     onClick={() => toggleGlobalColors(background)}

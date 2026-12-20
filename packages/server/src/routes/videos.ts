@@ -9,10 +9,13 @@ function fieldValue(fields: Record<string, unknown>, name: string): string | und
 }
 
 export async function videoRoutes(app: FastifyInstance): Promise<void> {
-  app.get("/api/videos", { preHandler: requireAuth }, async (request) => ({
-    root: "videos",
-    videos: listVideos((request.query as { q?: string }).q),
-  }));
+  app.get("/api/videos", { preHandler: requireAuth }, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    return {
+      root: "videos",
+      videos: listVideos((request.query as { q?: string }).q),
+    };
+  });
 
   app.post(
     "/api/videos",

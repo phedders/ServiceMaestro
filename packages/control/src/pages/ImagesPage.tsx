@@ -90,11 +90,12 @@ export default function ImagesPage({
   notify: (text: string, kind?: "info" | "error") => void;
   onQuickImage: (path: string, title?: string) => Promise<void>;
 }) {
-  const { canWrite } = usePageAccess();
+  const { canWrite, canWriteBackgrounds } = usePageAccess();
   const [images, setImages] = useState<ImageAsset[]>([]);
   const [setlists, setSetlists] = useState<SetlistSummary[]>([]);
   const [targetSetlist, setTargetSetlist] = useState("");
   const [addingPath, setAddingPath] = useState("");
+  const [backgroundPath, setBackgroundPath] = useState("");
   const [livePath, setLivePath] = useState("");
   const [search, setSearch] = useSessionState("images:search", "");
   const [folder, setFolder] = useSessionState("images:folder", "");
@@ -162,6 +163,30 @@ export default function ImagesPage({
       notify("Image deleted");
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not delete image", "error");
+    }
+  }
+
+  async function addBackground(image: ImageAsset) {
+    if (!canWriteBackgrounds || backgroundPath) return;
+    setBackgroundPath(image.path);
+    try {
+      await api.createBackground({
+        name: image.name,
+        kind: "image",
+        imagePath: image.path,
+        useGlobalColors: false,
+        colors: {
+          background: "#07111f",
+          primary: "#4cc2ff",
+          secondary: "#a78bfa",
+          accent: "#fb7185",
+        },
+      });
+      notify(`Background “${image.name}” added`);
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not add background", "error");
+    } finally {
+      setBackgroundPath("");
     }
   }
 
@@ -335,6 +360,18 @@ export default function ImagesPage({
                       }
                     >
                       {addingPath === image.path ? "Adding…" : "+ setlist"}
+                    </button>
+                    <button
+                      className="button ghost small"
+                      onClick={() => addBackground(image)}
+                      disabled={!canWriteBackgrounds || backgroundPath === image.path}
+                      title={
+                        canWriteBackgrounds
+                          ? `Create a background from “${image.name}”`
+                          : "Write access to Backgrounds is required"
+                      }
+                    >
+                      {backgroundPath === image.path ? "Adding…" : "+bg"}
                     </button>
                     <button
                       className="button ghost small"

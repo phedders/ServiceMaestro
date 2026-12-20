@@ -203,7 +203,10 @@ export async function registerDisplayRoutes(
     }
     const absolute = query.path ? resolveVideo(query.path) : null;
     if (!absolute || !fs.existsSync(absolute)) {
-      return reply.code(404).send({ error: "Video not found" });
+      return reply
+        .code(404)
+        .header("cache-control", "no-store")
+        .send({ error: "Video not found" });
     }
     const stat = fs.statSync(absolute);
     const mime = videoMime(query.path!);
@@ -211,7 +214,7 @@ export async function registerDisplayRoutes(
     reply
       .type(mime)
       .header("accept-ranges", "bytes")
-      .header("cache-control", "private, max-age=300");
+      .header("cache-control", "no-store");
     if (range) {
       const match = /^bytes=(\d*)-(\d*)$/.exec(range);
       if (!match) return reply.code(416).send({ error: "Invalid range" });

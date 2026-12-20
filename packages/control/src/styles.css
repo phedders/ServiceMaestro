@@ -3896,6 +3896,17 @@ body.resizing-live-queue {
   letter-spacing: 0.05em;
 }
 
+.background-name-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.background-name-edit input {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 @media (max-width: 900px) {
   .background-colors-grid,
   .background-upload,

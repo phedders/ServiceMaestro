@@ -1973,6 +1973,10 @@ export default function App() {
         <PageAccessProvider
           value={{
             canWrite: canWritePage,
+            canWriteBackgrounds:
+              user.role === "admin" ||
+              (user.readPermissions.backgrounds === true &&
+                user.permissions.backgrounds === true),
             canApproveSongs:
               user.role === "admin" || user.songApproval === true,
             moduleLabel: pageModuleLabel,

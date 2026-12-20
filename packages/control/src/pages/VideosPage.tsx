@@ -90,11 +90,12 @@ export default function VideosPage({
   notify: (text: string, kind?: "info" | "error") => void;
   onQuickVideo: (path: string, title?: string) => Promise<void>;
 }) {
-  const { canWrite } = usePageAccess();
+  const { canWrite, canWriteBackgrounds } = usePageAccess();
   const [videos, setVideos] = useState<VideoAsset[]>([]);
   const [setlists, setSetlists] = useState<SetlistSummary[]>([]);
   const [targetSetlist, setTargetSetlist] = useState("");
   const [addingPath, setAddingPath] = useState("");
+  const [backgroundPath, setBackgroundPath] = useState("");
   const [livePath, setLivePath] = useState("");
   const [search, setSearch] = useSessionState("videos:search", "");
   const [folder, setFolder] = useSessionState("videos:folder", "");
@@ -162,6 +163,34 @@ export default function VideosPage({
       notify("Video deleted");
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not delete video", "error");
+    }
+  }
+
+  async function addBackground(video: VideoAsset) {
+    if (!canWriteBackgrounds || backgroundPath) return;
+    if (video.playable === false) {
+      notify("Convert this video to MP4/H.264 before using it as a background", "error");
+      return;
+    }
+    setBackgroundPath(video.path);
+    try {
+      await api.createBackground({
+        name: video.name,
+        kind: "video",
+        imagePath: video.path,
+        useGlobalColors: false,
+        colors: {
+          background: "#07111f",
+          primary: "#4cc2ff",
+          secondary: "#a78bfa",
+          accent: "#fb7185",
+        },
+      });
+      notify(`Background “${video.name}” added`);
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not add background", "error");
+    } finally {
+      setBackgroundPath("");
     }
   }
 
@@ -383,6 +412,24 @@ export default function VideosPage({
                         }
                       >
                         {addingPath === video.path ? "Adding…" : "+ setlist"}
+                      </button>
+                      <button
+                        className="button ghost small"
+                        onClick={() => addBackground(video)}
+                        disabled={
+                          !canWriteBackgrounds ||
+                          video.playable === false ||
+                          backgroundPath === video.path
+                        }
+                        title={
+                          video.playable === false
+                            ? "Convert this file to MP4/H.264 before using it as a background"
+                            : !canWriteBackgrounds
+                              ? "Write access to Backgrounds is required"
+                              : `Create a background from “${video.name}”`
+                        }
+                      >
+                        {backgroundPath === video.path ? "Adding…" : "+bg"}
                       </button>
                       <button
                         className="button ghost small"

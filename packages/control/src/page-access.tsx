@@ -2,12 +2,14 @@ import { createContext, useContext, type ReactNode } from "react";
 
 export interface PageAccess {
   canWrite: boolean;
+  canWriteBackgrounds: boolean;
   canApproveSongs: boolean;
   moduleLabel: string | null;
 }
 
 const PageAccessContext = createContext<PageAccess>({
   canWrite: true,
+  canWriteBackgrounds: true,
   canApproveSongs: false,
   moduleLabel: null,
 });
