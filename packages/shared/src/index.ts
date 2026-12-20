@@ -3640,6 +3640,22 @@ export interface VideoAsset {
   playable?: boolean;
 }
 
+export type VideoConversionStatus = "queued" | "running" | "done" | "error";
+
+export interface VideoConversionJob {
+  id: string;
+  /** Source video library path. */
+  path: string;
+  /** Target MP4 library path; present while converting and after success. */
+  outputPath: string;
+  status: VideoConversionStatus;
+  /** 0-100 while running (approximate). */
+  progress: number;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /* ------------------------------------------------------------------ */
 /* Validation schemas                                                  */
 /* ------------------------------------------------------------------ */

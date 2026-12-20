@@ -20,7 +20,7 @@ RUN npm prune --omit=dev
 FROM node:24-trixie-slim
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends tini ca-certificates tzdata git git-lfs openssh-client openssl \
+  && apt-get install -y --no-install-recommends tini ca-certificates tzdata git git-lfs openssh-client openssl ffmpeg \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd -g 10001 sm \
   && useradd -u 10001 -g sm -M -s /usr/sbin/nologin sm

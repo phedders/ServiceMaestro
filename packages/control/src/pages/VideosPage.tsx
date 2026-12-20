@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   normalizeSearchText,
   type VideoAsset,
+  type VideoConversionJob,
   type LiveState,
   type SetlistSummary,
 } from "@sm/shared";
@@ -81,6 +82,15 @@ function FolderBranch({
   );
 }
 
+function fileNameFromPath(value: string): string {
+  return value.split("/").pop() || value;
+}
+
+function folderFromPath(value: string): string {
+  const index = value.lastIndexOf("/");
+  return index < 0 ? "" : value.slice(0, index);
+}
+
 export default function VideosPage({
   live,
   notify,
@@ -97,6 +107,8 @@ export default function VideosPage({
   const [addingPath, setAddingPath] = useState("");
   const [backgroundPath, setBackgroundPath] = useState("");
   const [livePath, setLivePath] = useState("");
+  const [conversions, setConversions] = useState<VideoConversionJob[]>([]);
+  const handledConversions = useRef(new Set<string>());
   const [search, setSearch] = useSessionState("videos:search", "");
   const [folder, setFolder] = useSessionState("videos:folder", "");
   const [uploadFolder, setUploadFolder] = useState("uploads");
@@ -109,6 +121,14 @@ export default function VideosPage({
     try {
       const result = await api.videos();
       setVideos(result.videos);
+      setConversions((current) => {
+        const active = result.conversions ?? [];
+        const activeIds = new Set(active.map((job) => job.id));
+        const localErrors = current.filter(
+          (job) => job.status === "error" && !activeIds.has(job.id),
+        );
+        return [...active, ...localErrors];
+      });
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not load videos", "error");
     } finally {
@@ -139,6 +159,87 @@ export default function VideosPage({
     }
     return folder === "" || video.folder === folder || video.folder.startsWith(`${folder}/`);
   });
+  const visibleConversions = conversions.filter((job) => {
+    if (job.status === "done") return false;
+    const jobFolder = folderFromPath(job.outputPath);
+    if (query) {
+      return normalizeSearchText(
+        `${fileNameFromPath(job.outputPath)} ${jobFolder} ${job.path}`,
+      ).includes(query);
+    }
+    return (
+      folder === "" ||
+      jobFolder === folder ||
+      jobFolder.startsWith(`${folder}/`)
+    );
+  });
+  const activeJobFor = (path: string) =>
+    conversions.find(
+      (job) =>
+        job.path === path && (job.status === "queued" || job.status === "running"),
+    );
+
+  const activeConversionKey = conversions
+    .filter((job) => job.status === "queued" || job.status === "running")
+    .map((job) => `${job.id}:${job.status}`)
+    .join(",");
+
+  useEffect(() => {
+    if (!activeConversionKey) return;
+    let cancelled = false;
+    async function poll() {
+      const activeJobs = conversions.filter(
+        (job) => job.status === "queued" || job.status === "running",
+      );
+      for (const job of activeJobs) {
+        try {
+          const result = await api.videoConversion(job.id);
+          if (cancelled) return;
+          const next = result.job;
+          setConversions((current) =>
+            current.map((entry) => (entry.id === next.id ? next : entry)),
+          );
+          if (next.status === "done" || next.status === "error") {
+            if (handledConversions.current.has(next.id)) continue;
+            handledConversions.current.add(next.id);
+            if (next.status === "done") {
+              notify(
+                `Converted “${fileNameFromPath(next.path)}” to “${fileNameFromPath(next.outputPath)}”`,
+              );
+              await load();
+              setConversions((current) =>
+                current.filter((entry) => entry.id !== next.id),
+              );
+            } else {
+              notify(next.error ?? "Video conversion failed", "error");
+            }
+          }
+        } catch (error) {
+          if (cancelled) return;
+          const message =
+            error instanceof ApiError ? error.message : "Could not check conversion progress";
+          if (!handledConversions.current.has(job.id)) {
+            handledConversions.current.add(job.id);
+            notify(message, "error");
+          }
+          setConversions((current) =>
+            current.map((entry) =>
+              entry.id === job.id &&
+              (entry.status === "queued" || entry.status === "running")
+                ? { ...entry, status: "error", error: message }
+                : entry,
+            ),
+          );
+        }
+      }
+    }
+    void poll();
+    const timer = window.setInterval(() => void poll(), 1500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [activeConversionKey]);
 
   async function upload() {
     if (!file || !canWrite) return;
@@ -191,6 +292,20 @@ export default function VideosPage({
       notify(error instanceof ApiError ? error.message : "Could not add background", "error");
     } finally {
       setBackgroundPath("");
+    }
+  }
+
+  async function convertVideo(video: VideoAsset) {
+    if (!canWrite || activeJobFor(video.path)) return;
+    try {
+      const result = await api.startVideoConversion(video.path);
+      setConversions((current) => [
+        ...current.filter((job) => job.id !== result.job.id),
+        result.job,
+      ]);
+      notify(`Converting “${video.name}” in the background`);
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not start conversion", "error");
     }
   }
 
@@ -296,9 +411,9 @@ export default function VideosPage({
         </div>
         <p className="hint">
           Search ignores the selected folder. MP4, M4V, WebM, OGV, MOV and MKV play directly;
-          MPEG, WMV, AVI and transport-stream files are listed for management but must be
-          converted to MP4/H.264 before a browser display can use them. Large files can also be
-          synced directly into the folder.
+          MPEG, WMV, AVI and transport-stream files are listed for management and can be
+          converted to MP4/H.264 in the background with their own placeholder card. Large files
+          can also be synced directly into the folder.
         </p>
         <div className="image-setlist-target">
           <label>
@@ -332,12 +447,81 @@ export default function VideosPage({
         <section className="panel image-results">
           <div className="panel-heading">
             <h3>{query ? `Search: “${search}”` : folder || "All videos"}</h3>
-            <span className="muted">{visible.length}</span>
+            <span className="muted">{visible.length + visibleConversions.length}</span>
           </div>
           {loading ? (
             <p className="muted">Loading videos…</p>
-          ) : visible.length ? (
+          ) : visible.length || visibleConversions.length ? (
             <div className="image-grid">
+              {visibleConversions.map((job) => {
+                const failed = job.status === "error";
+                const outputName = fileNameFromPath(job.outputPath);
+                const outputFolder = folderFromPath(job.outputPath);
+                const progress = Math.max(0, Math.min(100, Math.round(job.progress)));
+                return (
+                  <article
+                    key={`conversion-${job.id}`}
+                    className={`image-card conversion-card ${failed ? "failed" : ""}`}
+                  >
+                    <div className="image-thumb video-conversion-thumb" aria-live="polite">
+                      <span className="video-unsupported">
+                        <strong>{failed ? "Conversion failed" : "Converting…"}</strong>
+                        <small>{outputName}</small>
+                        {!failed && (
+                          <>
+                            <span
+                              className="video-progress-track"
+                              role="progressbar"
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              aria-valuenow={progress}
+                              aria-label={`Converting ${outputName}`}
+                            >
+                              <span
+                                className="video-progress-fill"
+                                style={{ width: `${progress}%` }}
+                              />
+                            </span>
+                            <small>{progress}%</small>
+                          </>
+                        )}
+                      </span>
+                    </div>
+                    <div className="image-card-meta">
+                      <strong>{outputName}</strong>
+                      <span className="muted">
+                        {outputFolder || "root"} · placeholder · converting {job.path}
+                      </span>
+                      {failed && (
+                        <span className="badge error" title={job.error ?? "Conversion failed"}>
+                          {job.error ?? "Conversion failed"}
+                        </span>
+                      )}
+                    </div>
+                    <div className="button-row">
+                      {failed ? (
+                        <button
+                          type="button"
+                          className="button ghost small"
+                          onClick={() => {
+                            handledConversions.current.delete(job.id);
+                            setConversions((current) =>
+                              current.filter((entry) => entry.id !== job.id),
+                            );
+                          }}
+                          title="Remove this failed conversion placeholder"
+                        >
+                          Dismiss
+                        </button>
+                      ) : (
+                        <span className="muted">
+                          Runs in the background; you can leave this page.
+                        </span>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
               {visible.map((video) => {
                 const unplayable = video.playable === false;
                 return (
@@ -374,6 +558,26 @@ export default function VideosPage({
                       )}
                     </div>
                     <div className="button-row">
+                      {unplayable && (
+                        <button
+                          className="button primary small"
+                          onClick={() => void convertVideo(video)}
+                          disabled={!canWrite || Boolean(activeJobFor(video.path))}
+                          title={
+                            !canWrite
+                              ? "Read-only access to videos"
+                              : activeJobFor(video.path)
+                                ? "Conversion is already running in the background"
+                                : `Convert “${video.name}” to MP4/H.264 in the background`
+                          }
+                        >
+                          {activeJobFor(video.path)
+                            ? activeJobFor(video.path)?.progress
+                              ? `Converting ${Math.round(activeJobFor(video.path)?.progress ?? 0)}%…`
+                              : "Converting…"
+                            : "Convert to MP4"}
+                        </button>
+                      )}
                       <button
                         className="button danger small"
                         onClick={() => showLive(video)}

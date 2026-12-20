@@ -1,6 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { requireAuth, requirePermission } from "../auth.js";
 import { deleteVideo, listVideos, saveVideo } from "../videos.js";
+import {
+  getVideoConversion,
+  listActiveVideoConversions,
+  startVideoConversion,
+} from "../video-conversion.js";
 
 function fieldValue(fields: Record<string, unknown>, name: string): string | undefined {
   const value = fields[name] as { value?: unknown } | { value?: unknown }[] | undefined;
@@ -14,8 +19,40 @@ export async function videoRoutes(app: FastifyInstance): Promise<void> {
     return {
       root: "videos",
       videos: listVideos((request.query as { q?: string }).q),
+      conversions: listActiveVideoConversions(),
     };
   });
+
+  app.post(
+    "/api/videos/convert",
+    { preHandler: [requireAuth, requirePermission("videos")] },
+    async (request, reply) => {
+      const body = request.body as { path?: unknown } | undefined;
+      const relative = typeof body?.path === "string" ? body.path.trim() : "";
+      if (!relative) {
+        return reply.code(400).send({ error: "Choose a video to convert" });
+      }
+      try {
+        const job = startVideoConversion(relative);
+        return reply.code(202).send({ job });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Could not start conversion";
+        const status = message.includes("already running") ? 409 : message.includes("not found") ? 404 : 400;
+        return reply.code(status).send({ error: message });
+      }
+    },
+  );
+
+  app.get(
+    "/api/videos/convert/:id",
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const job = getVideoConversion((request.params as { id: string }).id);
+      if (!job) return reply.code(404).send({ error: "Conversion not found" });
+      reply.header("cache-control", "no-store");
+      return { job };
+    },
+  );
 
   app.post(
     "/api/videos",

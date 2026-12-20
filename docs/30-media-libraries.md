@@ -64,7 +64,13 @@ videos muted by default so browser autoplay rules do not block them.
 The Videos page also lists MPEG/MPG, WMV, AVI and transport-stream files so they
 can be managed in the library, but Chromium cannot decode those codecs directly.
 They are marked **Not browser-playable** and are excluded from the video pickers
-until they are converted to MP4/H.264 (for example with `ffmpeg`).
+until converted to MP4/H.264.
+
+Use **Convert to MP4** on an unplayable video card. Conversion runs in the
+background with a placeholder card showing progress; the converted MP4 appears
+alongside the original in the same folder. The server container includes
+`ffmpeg`; native/source installs need `ffmpeg` and `ffprobe` on `PATH` (or set
+`SM_FFMPEG_PATH` and `SM_FFPROBE_PATH`).
 
 ### Rotating images and videos
 

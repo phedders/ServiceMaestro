@@ -15,6 +15,7 @@ import type {
   BibleBook,
   StingerAsset,
   VideoAsset,
+  VideoConversionJob,
   StingerInput,
   BiblePassage,
   BibleTranslationInfo,
@@ -448,9 +449,16 @@ export const api = {
   deleteImage: (path: string) =>
     request<{ ok: true }>(`/api/images?path=${encodeURIComponent(path)}`, { method: "DELETE" }),
   videos: (q = "") =>
-    request<{ root: string; videos: VideoAsset[] }>(
+    request<{ root: string; videos: VideoAsset[]; conversions: VideoConversionJob[] }>(
       `/api/videos${q ? `?q=${encodeURIComponent(q)}` : ""}`,
     ),
+  startVideoConversion: (path: string) =>
+    request<{ job: VideoConversionJob }>("/api/videos/convert", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    }),
+  videoConversion: (id: string) =>
+    request<{ job: VideoConversionJob }>(`/api/videos/convert/${encodeURIComponent(id)}`),
   uploadVideo: async (file: File, folder: string): Promise<{ video: VideoAsset }> => {
     const form = new FormData();
     form.append("file", file);
