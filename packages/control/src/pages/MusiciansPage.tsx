@@ -457,6 +457,78 @@ export default function MusiciansPage({
   return (
     <div className="musicians-page musicians-standalone-page">
       <div className="musicians-top-grid">
+        <section className="panel musicians-toolbar">
+          <div>
+            <h2>Search by {viewMode === "setlist" ? "Setlist" : "Song"}</h2>
+            <p className="muted">
+              {viewMode === "setlist"
+                ? "Open a service to view its songs, lyrics, scores and tabs."
+                : "Browse the song library for lyrics, scores and tabs."}{" "}
+              This view is read-only and never changes the live session.
+            </p>
+            <div className="segmented-buttons musicians-view-toggle" role="group" aria-label="Search by">
+              <button
+                type="button"
+                className={`button ghost small ${viewMode === "setlist" ? "active" : ""}`}
+                aria-pressed={viewMode === "setlist"}
+                onClick={() => setViewMode("setlist")}
+              >
+                Setlist
+              </button>
+              <button
+                type="button"
+                className={`button ghost small ${viewMode === "songs" ? "active" : ""}`}
+                aria-pressed={viewMode === "songs"}
+                onClick={() => setViewMode("songs")}
+              >
+                Song
+              </button>
+            </div>
+          </div>
+          {viewMode === "setlist" && (
+            <div className="musicians-service-controls">
+              <label>
+                Service
+                <select value={selectedSetlist} onChange={(event) => setSelectedSetlist(event.target.value)}>
+                  {setlists.map((setlist) => (
+                    <option key={setlist.id} value={setlist.id}>
+                      {setlist.name} — {serviceLabel(setlist)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="musicians-media-types" role="group" aria-label="Set-list media type">
+                {availableMediaTypes.map((type) => (
+                  <div
+                    key={type}
+                    className={`musicians-media-type ${mediaType === type ? "active" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className="button small"
+                      aria-pressed={mediaType === type}
+                      onClick={() => setMediaType(type)}
+                      title={`Show ${MEDIA_LABELS[type]} for every song, falling back to lyrics`}
+                    >
+                      {MEDIA_LABELS[type]}
+                    </button>
+                    <button
+                      type="button"
+                      className="button small musicians-media-download"
+                      onClick={() => void downloadMedia(type)}
+                      disabled={!selectedSetlist || downloadingMedia !== null}
+                      title={`Download ${MEDIA_LABELS[type]} PDF for the whole set list, with lyrics fallback`}
+                      aria-label={`Download ${MEDIA_LABELS[type]} PDF`}
+                    >
+                      {downloadingMedia === type ? "…" : "↓"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
         <section className="panel musicians-live-views">
           <div className="panel-heading">
             <div>
@@ -483,129 +555,7 @@ export default function MusiciansPage({
             <p className="muted">No live views are configured.</p>
           )}
         </section>
-
-        <section className="panel musicians-song-picker">
-          <div className="panel-heading">
-            <div>
-              <h2>Find a song</h2>
-              <p className="muted">Open a song without choosing a set list.</p>
-            </div>
-          </div>
-          <label>
-            Search songs
-            <input
-              type="search"
-              value={songSearch}
-              onChange={(event) => setSongSearch(event.target.value)}
-              placeholder="Title, author, CCLI…"
-            />
-          </label>
-          <label>
-            Song
-            <select
-              value={viewMode === "songs" ? selectedSongId : ""}
-              onChange={(event) => openSongFromPicker(event.target.value)}
-              disabled={allSongsLoading || !filteredAllSongs.length}
-            >
-              <option value="">
-                {allSongsLoading
-                  ? "Loading songs…"
-                  : filteredAllSongs.length
-                    ? "Choose a song…"
-                    : "No songs match"}
-              </option>
-              {filteredAllSongs.map((song) => (
-                <option key={song.id} value={song.id}>
-                  {song.title}
-                  {song.author ? ` — ${song.author}` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        </section>
       </div>
-
-      <section className="panel musicians-toolbar">
-        <div>
-          <h2>{viewMode === "setlist" ? "Service set lists" : "All songs"}</h2>
-          <p className="muted">
-            {viewMode === "setlist"
-              ? "Open a service to view its songs, lyrics, scores and tabs."
-              : "Browse the song library for lyrics, scores and tabs."}{" "}
-            This view is read-only and never changes the live session.
-          </p>
-          <div className="segmented-buttons musicians-view-toggle" role="group" aria-label="Musicians view">
-            <button
-              type="button"
-              className={`button ghost small ${viewMode === "setlist" ? "active" : ""}`}
-              aria-pressed={viewMode === "setlist"}
-              onClick={() => setViewMode("setlist")}
-            >
-              By setlist
-            </button>
-            <button
-              type="button"
-              className={`button ghost small ${viewMode === "songs" ? "active" : ""}`}
-              aria-pressed={viewMode === "songs"}
-              onClick={() => setViewMode("songs")}
-            >
-              All songs
-            </button>
-          </div>
-        </div>
-        {viewMode === "setlist" ? (
-          <div className="musicians-service-controls">
-            <label>
-              Service
-              <select value={selectedSetlist} onChange={(event) => setSelectedSetlist(event.target.value)}>
-                {setlists.map((setlist) => (
-                  <option key={setlist.id} value={setlist.id}>
-                    {setlist.name} — {serviceLabel(setlist)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="musicians-media-types" role="group" aria-label="Set-list media type">
-              {availableMediaTypes.map((type) => (
-                <div
-                  key={type}
-                  className={`musicians-media-type ${mediaType === type ? "active" : ""}`}
-                >
-                  <button
-                    type="button"
-                    className="button small"
-                    aria-pressed={mediaType === type}
-                    onClick={() => setMediaType(type)}
-                    title={`Show ${MEDIA_LABELS[type]} for every song, falling back to lyrics`}
-                  >
-                    {MEDIA_LABELS[type]}
-                  </button>
-                  <button
-                    type="button"
-                    className="button small musicians-media-download"
-                    onClick={() => void downloadMedia(type)}
-                    disabled={!selectedSetlist || downloadingMedia !== null}
-                    title={`Download ${MEDIA_LABELS[type]} PDF for the whole set list, with lyrics fallback`}
-                    aria-label={`Download ${MEDIA_LABELS[type]} PDF`}
-                  >
-                    {downloadingMedia === type ? "…" : "↓"}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <label>
-            Search songs
-            <input
-              type="search"
-              value={songSearch}
-              onChange={(event) => setSongSearch(event.target.value)}
-              placeholder="Title, author, CCLI…"
-            />
-          </label>
-        )}
-      </section>
 
       {viewMode === "setlist" ? (
         <section className={`panel musicians-viewer ${expandAll ? "musicians-expanded" : ""}`} ref={viewerRef}>
@@ -766,6 +716,39 @@ export default function MusiciansPage({
               <span className="muted">
                 {songSearch ? `${filteredAllSongs.length} / ${allSongs.length}` : allSongs.length}
               </span>
+            </div>
+            <div className="musicians-song-picker">
+              <label>
+                Search songs
+                <input
+                  type="search"
+                  value={songSearch}
+                  onChange={(event) => setSongSearch(event.target.value)}
+                  placeholder="Title, author, CCLI…"
+                />
+              </label>
+              <label>
+                Song
+                <select
+                  value={selectedSongId}
+                  onChange={(event) => openSongFromPicker(event.target.value)}
+                  disabled={allSongsLoading || !filteredAllSongs.length}
+                >
+                  <option value="">
+                    {allSongsLoading
+                      ? "Loading songs…"
+                      : filteredAllSongs.length
+                        ? "Choose a song…"
+                        : "No songs match"}
+                  </option>
+                  {filteredAllSongs.map((song) => (
+                    <option key={song.id} value={song.id}>
+                      {song.title}
+                      {song.author ? ` — ${song.author}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
             {allSongsLoading || !allSongsLoaded ? (
               <p className="muted">Loading songs…</p>
