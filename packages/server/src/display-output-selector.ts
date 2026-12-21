@@ -13,6 +13,19 @@ function displayName(output: DisplayOutputEntry): string {
   return output.friendlyName.trim();
 }
 
+function displaySelectorLogo(logoUrl: string | null | undefined, token?: string | null): string {
+  const raw = logoUrl?.trim();
+  if (!raw) return "/display/icon.svg";
+  let logo = raw;
+  if (raw.startsWith("/branding/logo")) {
+    logo = `/display/branding/logo${raw.slice("/branding/logo".length)}`;
+  }
+  if (token && logo.startsWith("/display/branding/logo")) {
+    logo += `${logo.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}`;
+  }
+  return logo;
+}
+
 /**
  * A standalone display page for choosing an output. It intentionally has no
  * socket or live state; choosing an option navigates to the normal output.
@@ -26,7 +39,7 @@ export function outputSelectorDocument(
   const background = /^#[0-9a-f]{6}$/i.test(navBackground?.trim() ?? "")
     ? navBackground!.trim()
     : "#05080d";
-  const logo = logoUrl?.trim() || "/display/icon.svg";
+  const logo = displaySelectorLogo(logoUrl, token);
   const enabled = outputs
     .filter(
       (output) => output.enabled && output.showIn.outputsMenu && displayName(output),

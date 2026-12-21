@@ -16,6 +16,7 @@ test("musicians listener serves only the musicians view and its required resourc
     "/api/health",
     "/api/songs",
     "/display/full",
+    "/branding/logo",
     "/icon.svg",
   ]) {
     assert.deepEqual(musiciansPathDecision(allowed), { action: "allow" }, allowed);

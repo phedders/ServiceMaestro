@@ -9,6 +9,7 @@ const ALLOWED_EXACT = new Set([
   "/icon.svg",
   "/favicon.ico",
   "/display",
+  "/branding/logo",
 ]);
 
 const ALLOWED_PREFIXES = ["/assets/", "/api/", "/display/"];

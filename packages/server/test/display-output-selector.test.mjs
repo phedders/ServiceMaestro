@@ -58,7 +58,18 @@ test("uses the branding navigation background and logo", () => {
     "/branding/logo?v=1",
   );
   assert.match(html, /background: #123456/);
-  assert.match(html, /<img class="chooser-logo" src="\/branding\/logo\?v=1"/);
+  assert.match(html, /<img class="chooser-logo" src="\/display\/branding\/logo\?v=1"/);
+  assert.doesNotMatch(html, /src="\/branding\/logo/);
+  const withToken = outputSelectorDocument(
+    entries(),
+    "secret-token",
+    "#123456",
+    "/branding/logo?v=1",
+  );
+  assert.match(
+    withToken,
+    /<img class="chooser-logo" src="\/display\/branding\/logo\?v=1&amp;token=secret-token"/,
+  );
   const fallback = outputSelectorDocument(entries());
   assert.match(fallback, /<img class="chooser-logo" src="\/display\/icon.svg"/);
 });
