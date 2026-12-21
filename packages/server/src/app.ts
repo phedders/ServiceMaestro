@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import multipart from "@fastify/multipart";
@@ -129,6 +129,15 @@ function readRuleForPath(pathname: string) {
   );
 }
 
+function sendMusiciansIndex(reply: FastifyReply, musiciansOnly: boolean): FastifyReply {
+  const file = path.join(CONTROL_DIST, "index.html");
+  if (!musiciansOnly || !fs.existsSync(file)) return sendHtmlFile(reply, file);
+  const html = fs
+    .readFileSync(file, "utf8")
+    .replace("</head>", '<meta name="sm-musicians-only" content="true" /></head>');
+  return reply.type("text/html; charset=utf-8").send(html);
+}
+
 export async function buildApp(
   tls: { key: Buffer; cert: Buffer } | null,
   options: { musiciansOnly?: boolean; initializeStorage?: boolean } = {},
@@ -238,8 +247,12 @@ export async function buildApp(
 
   app.get("/", async (_request, reply) => sendHtmlFile(reply, path.join(CONTROL_DIST, "index.html")));
   app.get("/login", async (_request, reply) => sendHtmlFile(reply, path.join(CONTROL_DIST, "index.html")));
-  app.get("/musicians", async (_request, reply) => sendHtmlFile(reply, path.join(CONTROL_DIST, "index.html")));
-  app.get("/musicians/", async (_request, reply) => sendHtmlFile(reply, path.join(CONTROL_DIST, "index.html")));
+  app.get("/musicians", async (_request, reply) =>
+    sendMusiciansIndex(reply, options.musiciansOnly === true),
+  );
+  app.get("/musicians/", async (_request, reply) =>
+    sendMusiciansIndex(reply, options.musiciansOnly === true),
+  );
   app.get("/icon.svg", async (_request, reply) => {
     const file = path.join(CONTROL_DIST, "icon.svg");
     if (!fs.existsSync(file)) return reply.code(204).send();

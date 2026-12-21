@@ -233,6 +233,9 @@ const NAV_ITEMS: Array<{
 export default function App() {
   const standaloneMusicians =
     typeof window !== "undefined" && /^\/musicians\/?$/.test(window.location.pathname);
+  const musiciansOnlyListener =
+    typeof document !== "undefined" &&
+    Boolean(document.querySelector('meta[name="sm-musicians-only"]'));
   const [user, setUser] = useState<PublicUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState<Page>("live");
@@ -1612,9 +1615,15 @@ export default function App() {
             <span className="muted">
               {user.username} · {user.role}
             </span>
-            <a className="button ghost" href="/" title="Open the main Service Maestro control window">
-              Control
-            </a>
+            {!musiciansOnlyListener && canWriteLive && (
+              <a
+                className="button ghost"
+                href="/"
+                title="Open the main Service Maestro control window"
+              >
+                Control
+              </a>
+            )}
             <button className="button ghost" onClick={logout} title="Sign out of Service Maestro">
               Sign out
             </button>
