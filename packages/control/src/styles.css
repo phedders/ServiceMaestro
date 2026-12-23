@@ -2050,9 +2050,33 @@ body.resizing-live-queue {
   background: var(--panel-2);
 }
 
-.page-split-expand > span {
+.page-split-expand > span,
+.page-split-mode > span {
   display: grid;
   gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.page-split-expand input[type="checkbox"],
+.page-split-mode input[type="radio"] {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 3px 0 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.page-split-expand strong,
+.page-split-mode strong {
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.page-split-expand .hint,
+.page-split-mode .hint {
+  font-size: 0.74rem;
+  line-height: 1.45;
 }
 
 .page-split-modes {
@@ -2074,11 +2098,6 @@ body.resizing-live-queue {
 .page-split-mode.active {
   border-color: rgba(76, 194, 255, 0.65);
   background: var(--accent-soft);
-}
-
-.page-split-mode > span {
-  display: grid;
-  gap: 3px;
 }
 
 .page-number {
