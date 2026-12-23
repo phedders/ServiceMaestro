@@ -28,7 +28,7 @@ function sources(pages) {
   return pages.map((page) => page.source);
 }
 
-test("split pages carry split metadata and default to fill first", () => {
+test("split pages carry split metadata and default to logical", () => {
   const lines = Array.from({ length: 6 }, (_, index) => `line ${index + 1}`);
   const pages = buildPages(textItem(lines), 0, options);
   assert.deepEqual(sources(pages), [
@@ -44,14 +44,36 @@ test("split pages carry split metadata and default to fill first", () => {
       maxLines: page.split?.maxLines,
     })),
     [
-      { pageNumber: 1, pageCount: 2, mode: "fill", expanded: false, maxLines: 4 },
-      { pageNumber: 2, pageCount: 2, mode: "fill", expanded: false, maxLines: 4 },
+      { pageNumber: 1, pageCount: 2, mode: "logical", expanded: false, maxLines: 4 },
+      { pageNumber: 2, pageCount: 2, mode: "logical", expanded: false, maxLines: 4 },
     ],
   );
+
+  const withSentence = ["One", "Two", "Three.", "Four", "Five", "Six"];
+  const logicalDefault = buildPages(textItem(withSentence), 0, options);
+  assert.deepEqual(sources(logicalDefault), [
+    "One\nTwo\nThree.",
+    "Four\nFive\nSix",
+  ]);
+  assert.equal(logicalDefault[0].split?.mode, "logical");
 
   const single = buildPages(textItem(["line 1", "line 2"]), 0, options);
   assert.equal(single.length, 1);
   assert.equal(single[0].split, undefined);
+});
+
+test("fill first can still be selected explicitly", () => {
+  const lines = ["One", "Two", "Three.", "Four", "Five", "Six"];
+  const pages = buildPages(
+    textItem(lines, { 0: { mode: "fill" } }),
+    0,
+    options,
+  );
+  assert.deepEqual(sources(pages), [
+    "One\nTwo\nThree.\nFour",
+    "Five\nSix",
+  ]);
+  assert.ok(pages.every((page) => page.split?.mode === "fill"));
 });
 
 test("balanced split mode balances the split pages", () => {

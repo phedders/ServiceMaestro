@@ -523,7 +523,7 @@ function ItemRow({
         split: {
           ...current.split,
           ...(changes.mode !== undefined
-            ? { mode: changes.mode ?? "fill" }
+            ? { mode: changes.mode ?? "logical" }
             : {}),
           ...(changes.expanded !== undefined
             ? { expanded: changes.expanded }

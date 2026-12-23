@@ -130,7 +130,7 @@ test("set-list page split controls persist and re-render live pages", () => {
     "line 1\nline 2\nline 3\nline 4",
     "line 5\nline 6",
   ]);
-  assert.equal(data.initial.split[0].mode, "fill");
+  assert.equal(data.initial.split[0].mode, "logical");
   assert.equal(data.initial.split[0].pageCount, 2);
   assert.equal(data.initial.split[1].pageNumber, 2);
 

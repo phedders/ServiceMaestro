@@ -7,9 +7,10 @@ const MODE_OPTIONS: Array<{
   description: string;
 }> = [
   {
-    value: "fill",
-    label: "Fill first",
-    description: "Put as many lines as fit into the first page, then fill the pages that follow.",
+    value: "logical",
+    label: "Logical (default)",
+    description:
+      "Prefer breaks after full stops, commas or semicolons, before capitalised lines or joining words such as And, So and Then.",
   },
   {
     value: "balanced",
@@ -17,10 +18,9 @@ const MODE_OPTIONS: Array<{
     description: "Balance the size of the split pages.",
   },
   {
-    value: "logical",
-    label: "Logical",
-    description:
-      "Prefer breaks after full stops, commas or semicolons, before capitalised lines or joining words such as And, So and Then.",
+    value: "fill",
+    label: "Fill first",
+    description: "Put as many lines as fit into the first page, then fill the pages that follow.",
   },
 ];
 

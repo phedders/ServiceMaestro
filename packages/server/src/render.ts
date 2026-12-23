@@ -671,7 +671,7 @@ const WEAK_LINE_ENDINGS = new Set([
 function splitMode(value: unknown): PageSplitMode {
   return typeof value === "string" && (PAGE_SPLIT_MODES as readonly string[]).includes(value)
     ? (value as PageSplitMode)
-    : "fill";
+    : "logical";
 }
 
 function stripLineMarkup(text: string): string {
@@ -1086,7 +1086,7 @@ function paginateBlock(
   }
 
   let pageBlocks: Block[];
-  if (smart && shouldSmartWrap && options.smartWrapModule === "bible" && mode === "fill") {
+  if (smart && shouldSmartWrap && options.smartWrapModule === "bible" && mode !== "balanced") {
     pageBlocks = paginateSentenceBlock(
       workingBlock,
       metrics,
