@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   NO_BACKGROUND_ID,
   NO_STINGER_ID,
@@ -21,6 +21,9 @@ import {
   type ChurchSuiteSyncPreview,
   type ImageAsset,
   type LiveState,
+  type PageSplitInfo,
+  type PageSplitMode,
+  type PageSplitSettings,
   type PlaybackMode,
   type SetlistDetail,
   type SetlistImportPreview,
@@ -45,6 +48,7 @@ import { ChurchSuiteSyncDialog } from "../components/ChurchSuiteSyncDialog";
 import { IsoDateInput } from "../components/IsoDateInput";
 import { LowercaseChordFixDialog } from "../components/LowercaseChordFixDialog";
 import { PageContentEditor } from "../components/PageContentEditor";
+import { PageSplitDialog } from "../components/PageSplitDialog";
 import { RevisionDialog } from "../components/RevisionDialog";
 import { SaveButton } from "../components/SaveButton";
 import { VerseOrderEditor } from "../components/VerseOrderEditor";
@@ -190,6 +194,41 @@ function stingerPageRows(overrides: Record<string, string>) {
     .sort((a, b) => a.page - b.page);
 }
 
+function splitModeLabel(mode: PageSplitMode): string {
+  return mode === "balanced" ? "Balanced" : mode === "logical" ? "Logical" : "Fill first";
+}
+
+function updatePageSplitSettings(
+  settings: PageSplitSettings,
+  changes: {
+    groupIndex?: number;
+    pageIndex?: number;
+    mode?: PageSplitMode | null;
+    expanded?: boolean;
+  },
+): PageSplitSettings {
+  const next: PageSplitSettings = Object.fromEntries(
+    Object.entries(settings).map(([key, value]) => [key, { ...value }]),
+  );
+  if (changes.groupIndex != null && changes.mode !== undefined) {
+    const key = String(changes.groupIndex);
+    const entry = { ...(next[key] ?? {}) };
+    if (changes.mode === null) delete entry.mode;
+    else entry.mode = changes.mode;
+    if (entry.mode !== undefined || entry.expanded !== undefined) next[key] = entry;
+    else delete next[key];
+  }
+  if (changes.pageIndex != null && changes.expanded !== undefined) {
+    const key = String(changes.pageIndex);
+    const entry = { ...(next[key] ?? {}) };
+    if (changes.expanded) entry.expanded = true;
+    else delete entry.expanded;
+    if (entry.mode !== undefined || entry.expanded !== undefined) next[key] = entry;
+    else delete next[key];
+  }
+  return next;
+}
+
 interface ItemDraft {
   title: string;
   content: string;
@@ -249,6 +288,7 @@ function itemDraftFrom(item: SetlistItem, song: Song | undefined): ItemDraft {
 }
 
 function ItemRow({
+  setlistId,
   item,
   song,
   images,
@@ -269,6 +309,7 @@ function ItemRow({
   onDelete,
   onSave,
   onSaveInventory,
+  onSavePageSplits,
   onSongReplaced,
   onUpdateVersion,
   onDragStart,
@@ -277,6 +318,7 @@ function ItemRow({
   onDrop,
   notify,
 }: {
+  setlistId: string;
   item: SetlistItem;
   song: Song | undefined;
   images: ImageAsset[];
@@ -297,6 +339,7 @@ function ItemRow({
   onDelete: () => void;
   onSave: (payload: Record<string, unknown>) => Promise<void>;
   onSaveInventory: (payload: Record<string, unknown>) => Promise<void>;
+  onSavePageSplits: (pageSplits: PageSplitSettings) => Promise<void>;
   onSongReplaced: (songId: string) => Promise<void>;
   onUpdateVersion: (versionId: string) => Promise<void>;
   onDragStart: () => void;
@@ -308,6 +351,26 @@ function ItemRow({
   const { canWrite } = usePageAccess();
   const { songSelectEnabled } = useAdapters();
   const [editing, setEditing] = useState(false);
+  const [pageSplits, setPageSplits] = useState<PageSplitSettings>(
+    item.pageSplits ?? {},
+  );
+  const [splitDialog, setSplitDialog] = useState<{
+    pageNumber: number;
+    pageIndex: number;
+    split: PageSplitInfo;
+  } | null>(null);
+  const [savingSplit, setSavingSplit] = useState(false);
+  const [pagesPreview, setPagesPreview] = useState<
+    Array<{
+      index: number;
+      section: string | null;
+      html: string;
+      split?: PageSplitInfo;
+    }>
+  >([]);
+  const [pagesPreviewLoading, setPagesPreviewLoading] = useState(false);
+  const [pagesPreviewError, setPagesPreviewError] = useState<string | null>(null);
+  const skipItemReset = useRef(false);
   const [title, setTitle] = useState(item.title);
   const initial = initialTextState(item);
   const [content, setContent] = useState(
@@ -356,6 +419,11 @@ function ItemRow({
   const [replacingAltId, setReplacingAltId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (skipItemReset.current) {
+      skipItemReset.current = false;
+      setPageSplits(item.pageSplits ?? {});
+      return;
+    }
     const next = initialTextState(item);
     setTitle(item.title);
     setFormat(next.format);
@@ -385,8 +453,100 @@ function ItemRow({
       song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
     );
     setNotes(item.notes ?? "");
+    setPageSplits(item.pageSplits ?? {});
     setSavedDraft(itemDraftFrom(item, song));
   }, [item, song]);
+
+  const pageSplitsKey = JSON.stringify(pageSplits);
+  useEffect(() => {
+    if (!editing || (item.kind !== "song" && item.kind !== "text")) {
+      setPagesPreview([]);
+      setPagesPreviewError(null);
+      setPagesPreviewLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setPagesPreviewLoading(true);
+    const timer = window.setTimeout(() => {
+      api
+        .setlistItemPagesPreview(setlistId, item.id, {
+          content,
+          format,
+          textAlign,
+          maxLinesOverride,
+          pageSplits,
+        })
+        .then((result) => {
+          if (cancelled) return;
+          setPagesPreview(result.pages);
+          setPagesPreviewError(null);
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          setPagesPreviewError(
+            error instanceof ApiError ? error.message : "Could not preview pages",
+          );
+        })
+        .finally(() => {
+          if (!cancelled) setPagesPreviewLoading(false);
+        });
+    }, 220);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    editing,
+    item.id,
+    item.kind,
+    content,
+    format,
+    textAlign,
+    maxLinesOverride,
+    pageSplitsKey,
+    setlistId,
+  ]);
+
+  async function applyPageSplitChange(changes: {
+    groupIndex?: number;
+    pageIndex?: number;
+    mode?: PageSplitMode | null;
+    expanded?: boolean;
+  }) {
+    const previous = pageSplits;
+    const next = updatePageSplitSettings(pageSplits, changes);
+    setPageSplits(next);
+    setSplitDialog((current) => {
+      if (!current) return current;
+      return {
+        ...current,
+        split: {
+          ...current.split,
+          ...(changes.mode !== undefined
+            ? { mode: changes.mode ?? "fill" }
+            : {}),
+          ...(changes.expanded !== undefined
+            ? { expanded: changes.expanded }
+            : {}),
+        },
+      };
+    });
+    setSavingSplit(true);
+    skipItemReset.current = true;
+    try {
+      await onSavePageSplits(next);
+    } catch (error) {
+      skipItemReset.current = false;
+      setPageSplits(previous);
+      setSplitDialog(null);
+      notify(
+        error instanceof ApiError ? error.message : "Could not save page split controls",
+        "error",
+      );
+    } finally {
+      setSavingSplit(false);
+    }
+  }
 
   const displayTitle = item.title || song?.title || "Untitled";
   const generatedVerseOrder =
@@ -471,6 +631,7 @@ function ItemRow({
 
   function resetDraft() {
     const next = initialTextState(item);
+    setPageSplits(item.pageSplits ?? {});
     setTitle(item.title);
     setFormat(next.format);
     setTextAlign(item.textAlign ?? "left");
@@ -1557,6 +1718,62 @@ function ItemRow({
               placeholder={item.kind === "song" ? "Song lyrics and chords…" : "Text or rich text…"}
             />
           </div>
+          <div className="setlist-pages-preview">
+            <div className="setlist-pages-preview-heading">
+              <span className="field-label">Pages</span>
+              {pagesPreviewLoading && <span className="muted">Rendering…</span>}
+              {!pagesPreviewLoading && pagesPreview.length > 0 && (
+                <span className="muted">
+                  {pagesPreview.length} page{pagesPreview.length === 1 ? "" : "s"}
+                </span>
+              )}
+            </div>
+            {pagesPreviewError && <p className="error-text">{pagesPreviewError}</p>}
+            {!pagesPreviewError && !pagesPreviewLoading && pagesPreview.length === 0 && (
+              <p className="hint">No pages to preview.</p>
+            )}
+            {pagesPreview.length > 0 && (
+              <div className="page-list setlist-page-list">
+                {pagesPreview.map((previewPage) => (
+                  <div className="page-row-wrap" key={previewPage.index}>
+                    <div
+                      className={`page-row ${previewPage.split ? "has-split" : ""}`}
+                    >
+                      <span className="page-meta">
+                        <span className="page-number">{previewPage.index + 1}</span>
+                        {previewPage.section && (
+                          <strong className="page-section">{previewPage.section}</strong>
+                        )}
+                      </span>
+                      <span
+                        className="page-text"
+                        dangerouslySetInnerHTML={{ __html: previewPage.html }}
+                      />
+                    </div>
+                    {previewPage.split && (
+                      <button
+                        type="button"
+                        className="page-split"
+                        onClick={() =>
+                          setSplitDialog({
+                            pageNumber: previewPage.index + 1,
+                            pageIndex: previewPage.index,
+                            split: previewPage.split!,
+                          })
+                        }
+                        title={`Split page controls for page ${previewPage.index + 1} (${splitModeLabel(
+                          previewPage.split.mode,
+                        )})`}
+                        aria-label={`Split page controls for page ${previewPage.index + 1}`}
+                      >
+                        ⧉
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="setlist-item-settings">
             <label>
               Key
@@ -1670,6 +1887,27 @@ function ItemRow({
             )}
           </div>
         </div>
+      )}
+
+      {splitDialog && (
+        <PageSplitDialog
+          pageNumber={splitDialog.pageNumber}
+          split={splitDialog.split}
+          busy={savingSplit}
+          onClose={() => setSplitDialog(null)}
+          onModeChange={(mode) =>
+            void applyPageSplitChange({
+              groupIndex: splitDialog.split.groupIndex,
+              mode,
+            })
+          }
+          onExpandedChange={(expanded) =>
+            void applyPageSplitChange({
+              pageIndex: splitDialog.pageIndex,
+              expanded,
+            })
+          }
+        />
       )}
 
       {altOpen && (
@@ -3395,6 +3633,7 @@ export default function SetlistsPage({
             {detail.items.map((item, index) => (
               <ItemRow
                 key={item.id}
+                setlistId={detail.id}
                 item={item}
                 song={songs.find((song) => song.id === item.songId)}
                 images={images}
@@ -3443,6 +3682,12 @@ export default function SetlistsPage({
                     .then((songResult) => setSongs(songResult.songs))
                     .catch(() => undefined);
                   notify("Song library updated");
+                }}
+                onSavePageSplits={async (pageSplits) => {
+                  const result = await api.patchItem(detail.id, item.id, { pageSplits });
+                  setDetail(result.setlist);
+                  await loadList(detail.id);
+                  notify("Page split controls saved");
                 }}
                 onUpdateVersion={async (versionId) => {
                   try {

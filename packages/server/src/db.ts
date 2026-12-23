@@ -376,6 +376,7 @@ ensureColumn("setlist_items", "background_id", "TEXT");
 ensureColumn("setlist_items", "stinger_id", "TEXT");
 ensureColumn("setlist_items", "stinger_overrides_json", "TEXT");
 ensureColumn("setlist_items", "max_lines_override", "INTEGER");
+ensureColumn("setlist_items", "page_splits_json", "TEXT");
 db.prepare(
   "UPDATE setlist_items SET max_lines_override = max_lines WHERE max_lines_override IS NULL AND max_lines <> 4",
 ).run();

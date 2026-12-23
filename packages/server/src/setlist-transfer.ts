@@ -8,8 +8,9 @@ import type {
   SetlistImportReport,
   SongAssetKind,
 } from "@sm/shared";
-import { parseTarpItemContent } from "@sm/shared";
+import { PAGE_SPLIT_MODES, parseTarpItemContent } from "@sm/shared";
 import { db } from "./db.js";
+import { parsePageSplits } from "./page-splits.js";
 import { getAsset, listAssets, saveAsset } from "./assets.js";
 import { addDefaultVerseTags } from "./lyrics.js";
 import { exportTarpBundle, importTarpBundle, tarpBundleSchema } from "./tarp-export.js";
@@ -62,6 +63,15 @@ const itemSchema = z.object({
   backgroundId: z.string().nullable().optional(),
   stingerId: z.string().nullable().optional(),
   stingerPageOverrides: z.record(z.string(), z.string()).optional(),
+  pageSplits: z
+    .record(
+      z.string().regex(/^\d+$/),
+      z.object({
+        mode: z.enum(PAGE_SPLIT_MODES).optional(),
+        expanded: z.boolean().optional(),
+      }),
+    )
+    .optional(),
   churchsuiteItemId: z.number().int().positive().nullable().optional(),
   churchsuiteSnapshot: z.string().max(2000).nullable().optional(),
   song: songSchema.nullable().optional(),
@@ -124,6 +134,11 @@ function parseStingerOverrides(value: string | null): Record<string, string> {
   } catch {
     return {};
   }
+}
+
+function pageSplitsForExport(value: string | null): SetlistManifest["items"][number]["pageSplits"] {
+  const settings = parsePageSplits(value);
+  return Object.keys(settings).length ? settings : undefined;
 }
 
 function safeName(value: string): string {
@@ -269,6 +284,7 @@ export function buildSetlistExport(
     notes: string | null;
     churchsuite_item_id: number | null;
     churchsuite_snapshot: string | null;
+    page_splits_json: string | null;
   }>;
 
   const assets: NonNullable<SetlistManifest["assets"]> = [];
@@ -320,6 +336,7 @@ export function buildSetlistExport(
         backgroundId: row.background_id,
         stingerId: row.stinger_id,
         stingerPageOverrides: parseStingerOverrides(row.stinger_overrides_json),
+        pageSplits: pageSplitsForExport(row.page_splits_json),
         churchsuiteItemId: row.churchsuite_item_id ?? null,
         churchsuiteSnapshot: row.churchsuite_snapshot ?? null,
         song: song
@@ -366,6 +383,7 @@ export function buildSetlistExport(
         backgroundId: row.background_id,
         stingerId: row.stinger_id,
         stingerPageOverrides: parseStingerOverrides(row.stinger_overrides_json),
+        pageSplits: pageSplitsForExport(row.page_splits_json),
         churchsuiteItemId: row.churchsuite_item_id ?? null,
         churchsuiteSnapshot: row.churchsuite_snapshot ?? null,
       };
@@ -390,6 +408,7 @@ export function buildSetlistExport(
       backgroundId: row.background_id,
       stingerId: row.stinger_id,
       stingerPageOverrides: parseStingerOverrides(row.stinger_overrides_json),
+      pageSplits: pageSplitsForExport(row.page_splits_json),
       churchsuiteItemId: row.churchsuite_item_id ?? null,
       churchsuiteSnapshot: row.churchsuite_snapshot ?? null,
     };
@@ -558,8 +577,9 @@ export function importSetlistFile(
      (id, setlist_id, position, kind, song_id, title, content, content_source,
       text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-      verse_order, song_version_id, notes, churchsuite_item_id, churchsuite_snapshot)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      page_splits_json, verse_order, song_version_id, notes, churchsuite_item_id,
+      churchsuite_snapshot)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   let importedItems = 0;
@@ -656,6 +676,9 @@ export function importSetlistFile(
       item.transpose ?? 0,
       maxLinesOverride ?? 4,
       maxLinesOverride,
+      item.pageSplits && Object.keys(item.pageSplits).length
+        ? JSON.stringify(item.pageSplits)
+        : null,
       item.verseOrder ?? null,
       songId &&
       item.songVersionId &&

@@ -4,6 +4,7 @@ import type { Server } from "socket.io";
 import {
   NO_BACKGROUND_ID,
   NO_STINGER_ID,
+  PAGE_SPLIT_MODES,
   formatVerseOrder,
   nextPlaybackPage,
   parseImageListContent,
@@ -19,7 +20,10 @@ import type {
   LiveAutoplaySettings,
   LiveAutoplayState,
   LiveState,
+  LivePage,
   PageOverride,
+  PageSplitMode,
+  PageSplitSettings,
   SetlistRevisionDiffEntry,
   SetlistRevisionDetail,
   SetlistRevisionInfo,
@@ -43,6 +47,7 @@ import { renderDisplayBackground } from "./display-background.js";
 import { getStinger } from "./stingers.js";
 import { renderTarpPages } from "./tarp-render.js";
 import { parsePageOverrides } from "./page-overrides.js";
+import { parsePageSplits, updatePageSplitSettings } from "./page-splits.js";
 import { getSongVersion, songVersionExists } from "./song-versions.js";
 import { listAssets } from "./assets.js";
 
@@ -56,6 +61,7 @@ interface SnapshotItem extends RenderItem {
   stingerId?: string | null;
   stingerPageOverrides?: Record<string, string>;
   pageOverrides?: Record<string, PageOverride>;
+  pageSplits?: PageSplitSettings;
   sourcePageOverrides?: Record<string, PageOverride>;
   notes: string | null;
 }
@@ -84,6 +90,71 @@ interface SessionRecord {
 
 function now(): string {
   return new Date().toISOString();
+}
+
+/**
+ * Find where a page moved after re-pagination. Pages carry a locator tied to
+ * the source block and line range, so a line that used to start a page still
+ * points at the page that now contains it.
+ */
+function mappedPageIndex(
+  oldPage: LivePage | undefined,
+  newPages: LivePage[],
+  fallbackIndex: number,
+): number {
+  const clampIndex = () =>
+    Math.max(0, Math.min(fallbackIndex, Math.max(0, newPages.length - 1)));
+  if (!oldPage || !newPages.length) return clampIndex();
+  const candidates = newPages
+    .map((page, index) => ({ page, index }))
+    .filter(({ page }) =>
+      oldPage.itemIndex != null
+        ? page.itemIndex === oldPage.itemIndex
+        : page.itemIndex == null,
+    );
+  if (!candidates.length) return clampIndex();
+  const nearest = (matches: Array<{ page: LivePage; index: number }>) => {
+    const sorted = [...matches].sort(
+      (a, b) =>
+        Math.abs(a.index - fallbackIndex) - Math.abs(b.index - fallbackIndex),
+    );
+    return sorted[0].index;
+  };
+  const oldLocator = oldPage.locator;
+  if (oldLocator) {
+    const containsStart = candidates.filter(({ page }) => {
+      const locator = page.locator;
+      if (!locator) return false;
+      if (
+        locator.blockIndex !== oldLocator.blockIndex ||
+        locator.segmentIndex !== oldLocator.segmentIndex
+      ) {
+        return false;
+      }
+      return locator.lineStart <= oldLocator.lineStart && oldLocator.lineStart < locator.lineEnd;
+    });
+    if (containsStart.length) return nearest(containsStart);
+    const overlaps = candidates.filter(({ page }) => {
+      const locator = page.locator;
+      if (!locator) return false;
+      return (
+        locator.blockIndex === oldLocator.blockIndex &&
+        locator.segmentIndex === oldLocator.segmentIndex &&
+        locator.lineStart < oldLocator.lineEnd &&
+        oldLocator.lineStart < locator.lineEnd
+      );
+    });
+    if (overlaps.length) return nearest(overlaps);
+  }
+  if (oldPage.source) {
+    const exactSource = candidates.filter(({ page }) => page.source === oldPage.source);
+    if (exactSource.length) return nearest(exactSource);
+  }
+  const sameItem = candidates.filter(({ page }) => page.itemKind === oldPage.itemKind);
+  if (sameItem.length === candidates.length) {
+    return nearest(candidates);
+  }
+  return clampIndex();
 }
 
 function resolveItemMaxLines(
@@ -256,6 +327,7 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
     song_version_id: string | null;
     notes: string | null;
     page_overrides_json: string | null;
+    page_splits_json: string | null;
   }>;
 
   const items: SnapshotItem[] = rows.map((row) => {
@@ -367,6 +439,7 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
         ? null
         : stingerOverride ?? setlist.stinger_id ?? null;
     item.stingerPageOverrides = parseStingerOverrides(row?.stinger_overrides_json ?? null);
+    item.pageSplits = parsePageSplits(row?.page_splits_json ?? null);
   }
 
   if (!items.length) throw new Error("Set list is empty");
@@ -521,6 +594,12 @@ function revisionItemFields(
   ) {
     fields.push("page edits");
   }
+  if (
+    JSON.stringify(revision.pageSplits ?? {}) !==
+    JSON.stringify(current.pageSplits ?? {})
+  ) {
+    fields.push("page splits");
+  }
   return fields;
 }
 
@@ -647,8 +726,8 @@ export function revertSetlistToRevision(
      (id, setlist_id, position, kind, song_id, title, content, content_source,
       text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-      verse_order, song_version_id, notes, page_overrides_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      page_splits_json, verse_order, song_version_id, notes, page_overrides_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   const restore = db.transaction(() => {
@@ -702,6 +781,7 @@ export function revertSetlistToRevision(
           : item.stingerId ?? (setlist.stinger_id ? NO_STINGER_ID : null);
       const stingerOverrides = item.stingerPageOverrides ?? {};
       const pageOverrides = item.pageOverrides ?? {};
+      const pageSplits = item.pageSplits ?? {};
 
       insert.run(
         itemId,
@@ -727,6 +807,7 @@ export function revertSetlistToRevision(
         item.transpose ?? 0,
         Math.max(1, Math.min(30, Number(item.maxLines) || 4)),
         item.maxLinesOverride ?? null,
+        Object.keys(pageSplits).length ? JSON.stringify(pageSplits) : null,
         item.verseOrder ?? null,
         songVersionId,
         item.notes ?? null,
@@ -1324,6 +1405,7 @@ class LiveService {
       }
       case "page": {
         const delta = Number(command.delta ?? 0);
+        if (state.pagesOutOfDate) this.renderCurrent();
         if (delta > 0 && this.commitQueuedItem()) {
           break;
         }
@@ -1357,12 +1439,19 @@ class LiveService {
       case "goto": {
         let selected = false;
         if (typeof command.pageIndex === "number") {
+          const clickedIndex = command.pageIndex;
+          const queuedPreview = state.queuedItemIndex != null;
+          const oldClickedPage = queuedPreview
+            ? state.queuedPages?.[clickedIndex]
+            : state.pages?.[clickedIndex];
           if (state.pagesOutOfDate) this.renderCurrent();
-          else if (state.queuedItemIndex == null) this.reloadPage(command.pageIndex);
-          if (state.queuedItemIndex != null) {
-            this.setItem(state.queuedItemIndex);
+          else if (!queuedPreview) this.reloadPage(clickedIndex);
+          if (queuedPreview) {
+            this.setItem(state.queuedItemIndex!);
           }
-          this.setPage(command.pageIndex);
+          this.setPage(
+            mappedPageIndex(oldClickedPage, state.pages, clickedIndex),
+          );
           selected = true;
         }
         if (typeof command.itemIndex === "number") {
@@ -1505,6 +1594,23 @@ class LiveService {
           Number(command.itemIndex),
           Number(command.pageIndex),
           command.target === "setlist" ? "setlist" : "queue",
+        );
+        break;
+      }
+      case "setPageSplit": {
+        const mode =
+          command.mode === null
+            ? null
+            : typeof command.mode === "string" &&
+                (PAGE_SPLIT_MODES as readonly string[]).includes(command.mode)
+              ? (command.mode as PageSplitMode)
+              : undefined;
+        this.setPageSplit(
+          Number(command.itemIndex),
+          Number(command.groupIndex),
+          Number(command.pageIndex),
+          mode,
+          typeof command.expanded === "boolean" ? command.expanded : undefined,
         );
         break;
       }
@@ -2033,6 +2139,8 @@ class LiveService {
   private renderCurrent(): void {
     if (!this.active) return;
     const record = this.active;
+    const previousPage = record.state.pages[record.state.pageIndex];
+    const previousPageIndex = record.state.pageIndex;
     const item = record.transient ?? record.items[record.state.itemIndex];
     if (!item) {
       record.state.pages = [];
@@ -2070,9 +2178,10 @@ class LiveService {
       }),
     );
     record.state.pageCount = record.state.pages.length;
-    record.state.pageIndex = Math.max(
-      0,
-      Math.min(record.state.pageIndex, record.state.pages.length - 1),
+    record.state.pageIndex = mappedPageIndex(
+      previousPage,
+      record.state.pages,
+      previousPageIndex,
     );
     if (record.state.halfPageMode && record.state.pageIndex + 1 >= record.state.pages.length) {
       record.state.halfPageOffset = 0;
@@ -2251,6 +2360,64 @@ class LiveService {
     }
 
     this.renderCurrent();
+  }
+
+  private setPageSplit(
+    itemIndex: number,
+    groupIndex: number,
+    pageIndex: number,
+    mode: PageSplitMode | null | undefined,
+    expanded: boolean | undefined,
+  ): void {
+    const record = this.active;
+    if (!record) return;
+    if (!Number.isInteger(itemIndex) || itemIndex < 0) return;
+    const item = record.items[itemIndex];
+    if (!item) return;
+    if (item.kind !== "song" && item.kind !== "text") return;
+    item.pageSplits = updatePageSplitSettings(item.pageSplits ?? {}, {
+      ...(mode !== undefined
+        ? { groupIndex: Math.max(0, Math.trunc(groupIndex)), mode }
+        : {}),
+      ...(expanded !== undefined
+        ? { pageIndex: Math.max(0, Math.trunc(pageIndex)), expanded }
+        : {}),
+    });
+    this.persistItemPageSplits(item);
+    this.persistSnapshotItems();
+    const queuedOnly =
+      record.state.queuedItemIndex != null &&
+      record.state.queuedItemIndex === itemIndex &&
+      record.state.queuedItemIndex !== record.state.itemIndex;
+    if (queuedOnly) {
+      const displayConfig = record.state.displayConfig ?? getDisplayConfig();
+      record.state.queuedMaxLines =
+        record.state.queuedMaxLines ?? resolveItemMaxLines(item, displayConfig);
+      record.state.queuedPages = this.pagesFor(
+        item,
+        record.state.queuedMaxLines ?? resolveItemMaxLines(item, displayConfig),
+        itemIndex,
+      );
+      record.state.queuedOutOfDatePages = [];
+      return;
+    }
+    this.renderCurrent();
+  }
+
+  private persistItemPageSplits(item: SnapshotItem): void {
+    const record = this.active;
+    if (!record || !item.itemId) return;
+    const settings = item.pageSplits ?? {};
+    db.prepare("UPDATE setlist_items SET page_splits_json = ? WHERE id = ?").run(
+      Object.keys(settings).length ? JSON.stringify(settings) : null,
+      item.itemId,
+    );
+    if (record.setlistId) {
+      db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(
+        now(),
+        record.setlistId,
+      );
+    }
   }
 
   private persistItemPageOverrides(item: SnapshotItem): void {

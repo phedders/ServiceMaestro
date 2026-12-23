@@ -686,8 +686,8 @@ function importSetlist(manifest: SetlistManifest): void {
      (id, setlist_id, position, kind, song_id, title, content, content_source,
       text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-      verse_order, song_version_id, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      page_splits_json, verse_order, song_version_id, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   for (const item of manifest.items) {
@@ -758,6 +758,9 @@ function importSetlist(manifest: SetlistManifest): void {
       item.transpose ?? 0,
       maxLinesOverride ?? 4,
       maxLinesOverride,
+      item.pageSplits && Object.keys(item.pageSplits).length
+        ? JSON.stringify(item.pageSplits)
+        : null,
       item.verseOrder ?? null,
       songId &&
       item.songVersionId &&

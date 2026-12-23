@@ -1,9 +1,14 @@
 import {
+  PAGE_SPLIT_MODES,
   SMART_WRAP_MODULES,
   parseImageListContent,
   parseVerseOrder,
   suggestSongPageId,
   type LivePage,
+  type LivePageLocator,
+  type PageSplitInfo,
+  type PageSplitMode,
+  type PageSplitSettings,
   type SmartWrapModule,
 } from "@sm/shared";
 import { marked } from "marked";
@@ -29,6 +34,7 @@ export interface RenderItem {
   transpose: number;
   maxLines: number;
   verseOrder?: string | null;
+  pageSplits?: PageSplitSettings;
 }
 
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];const NOTE_INDEX: Record<string, number> = {
@@ -82,6 +88,8 @@ interface Block {
   section: string | null;
   lines: Line[];
   hardBreakAfter?: boolean;
+  locator?: LivePageLocator;
+  split?: PageSplitInfo;
 }
 
 function parseSong(lyrics: string): Block[] {
@@ -494,6 +502,7 @@ export interface RenderOptions {
   smartWrapModules?: SmartWrapModule[];
   smartWrapModule?: SmartWrapModule;
   textScale?: number;
+  pageSplits?: PageSplitSettings;
 }
 
 interface PaginationMetrics {
@@ -623,6 +632,262 @@ function splitSentences(text: string): string[] {
   return sentences.length ? sentences : [text];
 }
 
+interface PageSegment {
+  text: string;
+  words: number;
+  sourceLine: number;
+}
+
+interface PackedPage {
+  segments: PageSegment[];
+}
+
+interface PaginateContext {
+  pageOffset: number;
+  blockIndex: number;
+  segmentIndex: number;
+  maxLinesLimit: number;
+  splitControls: PageSplitSettings;
+}
+
+interface LocatorBase {
+  blockIndex: number;
+  segmentIndex: number;
+}
+
+const CONJUNCTION_WORDS = new Set([
+  "and", "so", "then", "but", "for", "yet", "or", "nor", "now", "when",
+  "while", "because", "therefore", "also", "however", "though", "although",
+  "since", "as", "if", "else", "until", "unless", "after", "before", "once",
+  "where", "what", "who", "why", "how", "this", "that", "these", "those",
+  "there", "here", "let", "may", "might", "oh", "yeah", "amen",
+]);
+
+const WEAK_LINE_ENDINGS = new Set([
+  "a", "an", "the", "and", "or", "but", "of", "to", "in", "on", "at", "for",
+  "with", "from", "by", "as", "is", "are", "was", "were", "be", "been",
+]);
+
+function splitMode(value: unknown): PageSplitMode {
+  return typeof value === "string" && (PAGE_SPLIT_MODES as readonly string[]).includes(value)
+    ? (value as PageSplitMode)
+    : "fill";
+}
+
+function stripLineMarkup(text: string): string {
+  return text
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/[*_=~`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Score a preferred break between two output lines. Punctuation at the end of
+ * the previous line and a capitalised or conjunction-like next line are better
+ * places to turn a page than an arbitrary line boundary.
+ */
+function pageBreakScore(segments: PageSegment[], breakIndex: number): number {
+  const previous = stripLineMarkup(segments[breakIndex - 1]?.text ?? "");
+  const next = stripLineMarkup(segments[breakIndex]?.text ?? "");
+  if (!previous || !next) return 0;
+  let score = 0;
+  if (/[.!?…]["'”’)\]]*$/.test(previous)) score += 10;
+  else if (/;["'”’)\]]*$/.test(previous)) score += 7;
+  else if (/,["'”’)\]]*$/.test(previous)) score += 6;
+  else if (/:["'”’)\]]*$/.test(previous)) score += 4;
+
+  const previousWord = previous.split(/\s+/).pop()?.toLowerCase() ?? "";
+  if (WEAK_LINE_ENDINGS.has(previousWord)) score -= 3;
+
+  const firstWordRaw = next.split(/\s+/)[0] ?? "";
+  const firstWord = firstWordRaw.replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, "");
+  if (/^[A-Z]/.test(firstWord)) score += 3;
+  if (CONJUNCTION_WORDS.has(firstWord.toLowerCase())) score += 6;
+  return score;
+}
+
+function packFill(
+  segments: PageSegment[],
+  metrics: PaginationMetrics,
+  maxWords: number,
+  isExpanded: (pageOrdinal: number) => boolean,
+): PackedPage[] {
+  const pages: PackedPage[] = [];
+  let current: PageSegment[] = [];
+  let words = 0;
+
+  const flush = () => {
+    if (!current.length) return;
+    pages.push({ segments: current });
+    current = [];
+    words = 0;
+  };
+
+  for (const segment of segments) {
+    if (words > 0 && words + segment.words > maxWords) flush();
+    if (!isExpanded(pages.length) && current.length >= metrics.maxLines) flush();
+    current.push(segment);
+    words += segment.words;
+    if (words >= maxWords) flush();
+  }
+  flush();
+  return pages;
+}
+
+function packBalanced(
+  segments: PageSegment[],
+  metrics: PaginationMetrics,
+  maxWords: number,
+  isExpanded: (pageOrdinal: number) => boolean,
+): PackedPage[] {
+  if (!segments.length) return [];
+  const totalPages = packFill(segments, metrics, maxWords, isExpanded).length;
+  if (totalPages <= 1) return packFill(segments, metrics, maxWords, isExpanded);
+  const pages: PackedPage[] = [];
+  let index = 0;
+  for (let pageOrdinal = 0; pageOrdinal < totalPages && index < segments.length; pageOrdinal += 1) {
+    const remainingPages = totalPages - pageOrdinal;
+    const remainingSegments = segments.length - index;
+    const expanded = isExpanded(pageOrdinal);
+    let target = Math.ceil(remainingSegments / remainingPages);
+    if (!expanded) target = Math.min(target, metrics.maxLines);
+    const current: PageSegment[] = [];
+    let words = 0;
+    while (index < segments.length && current.length < target) {
+      const segment = segments[index];
+      if (!expanded && current.length > 0 && words + segment.words > maxWords) break;
+      current.push(segment);
+      words += segment.words;
+      index += 1;
+    }
+    if (current.length) pages.push({ segments: current });
+  }
+  if (index < segments.length) {
+    const base = pages.length;
+    pages.push(
+      ...packFill(segments.slice(index), metrics, maxWords, (ordinal) =>
+        isExpanded(base + ordinal),
+      ),
+    );
+  }
+  return pages;
+}
+
+interface LogicalState {
+  score: number;
+  sizes: number[];
+}
+
+function compareLogicalState(a: LogicalState, b: LogicalState): number {
+  if (a.score !== b.score) return a.score - b.score;
+  const length = Math.min(a.sizes.length, b.sizes.length);
+  for (let index = 0; index < length; index += 1) {
+    if (a.sizes[index] !== b.sizes[index]) return a.sizes[index] - b.sizes[index];
+  }
+  return 0;
+}
+
+function packLogical(
+  segments: PageSegment[],
+  metrics: PaginationMetrics,
+  maxWords: number,
+  isExpanded: (pageOrdinal: number) => boolean,
+): PackedPage[] {
+  const count = segments.length;
+  if (!count) return [];
+  const prefixWords = new Array<number>(count + 1).fill(0);
+  for (let index = 0; index < count; index += 1) {
+    prefixWords[index + 1] = prefixWords[index] + segments[index].words;
+  }
+  const states: Array<Array<LogicalState | undefined>> = Array.from(
+    { length: count + 1 },
+    () => new Array<LogicalState | undefined>(count + 1).fill(undefined),
+  );
+  states[0][0] = { score: 0, sizes: [] };
+  let best: LogicalState | null = null;
+  for (let pageOrdinal = 0; pageOrdinal < count; pageOrdinal += 1) {
+    const expanded = isExpanded(pageOrdinal);
+    for (let start = 0; start < count; start += 1) {
+      const state = states[pageOrdinal][start];
+      if (!state) continue;
+      for (let end = start + 1; end <= count; end += 1) {
+        const lines = end - start;
+        if (!expanded && lines > metrics.maxLines) break;
+        const words = prefixWords[end] - prefixWords[start];
+        if (lines > 1 && words > maxWords) break;
+        const scoreAdd = end < count ? pageBreakScore(segments, end) : 0;
+        const next: LogicalState = {
+          score: state.score + scoreAdd,
+          sizes: [...state.sizes, lines],
+        };
+        const existing = states[pageOrdinal + 1][end];
+        if (!existing || compareLogicalState(next, existing) > 0) {
+          states[pageOrdinal + 1][end] = next;
+        }
+      }
+    }
+    if (states[pageOrdinal + 1][count]) {
+      best = states[pageOrdinal + 1][count]!;
+      break;
+    }
+  }
+  const sizes = best?.sizes ?? [1];
+  const pages: PackedPage[] = [];
+  let index = 0;
+  for (const size of sizes) {
+    const slice = segments.slice(index, index + size);
+    if (slice.length) pages.push({ segments: slice });
+    index += size;
+  }
+  if (index < segments.length) {
+    const base = pages.length;
+    pages.push(
+      ...packFill(segments.slice(index), metrics, maxWords, (ordinal) =>
+        isExpanded(base + ordinal),
+      ),
+    );
+  }
+  return pages;
+}
+
+function segmentsForBlock(
+  block: Block,
+  metrics: PaginationMetrics,
+  shouldSmartWrap: boolean,
+  smartWrapMinWords: number,
+): PageSegment[] {
+  const segments: PageSegment[] = [];
+  for (const [sourceLine, line] of block.lines.entries()) {
+    const parts =
+      shouldSmartWrap && countWrapWords(line.text) >= smartWrapMinWords
+        ? wrapWords(line.text, metrics.charsPerLine)
+        : [line.text];
+    for (const text of parts) {
+      segments.push({ text, words: countWords(text), sourceLine });
+    }
+  }
+  return segments;
+}
+
+function packedToBlocks(
+  packed: PackedPage[],
+  locatorBase: LocatorBase,
+): Block[] {
+  return packed.map((page) => {
+    const sourceLines = page.segments.map((segment) => segment.sourceLine);
+    const lineStart = sourceLines.length ? Math.min(...sourceLines) : 0;
+    const lineEnd = sourceLines.length ? Math.max(...sourceLines) + 1 : lineStart + 1;
+    return {
+      section: null,
+      lines: page.segments.map((segment) => ({ text: segment.text })),
+      hardBreakAfter: false,
+      locator: { ...locatorBase, lineStart, lineEnd },
+    };
+  });
+}
+
 /**
  * Pack Bible text a sentence at a time. The page is flushed before a sentence
  * only when the whole sentence would not fit, so a page boundary normally lands
@@ -632,44 +897,57 @@ function paginateSentenceBlock(
   block: Block,
   metrics: PaginationMetrics,
   maxWords: number,
+  isExpanded: (pageOrdinal: number) => boolean,
+  locatorBase: LocatorBase,
 ): Block[] {
   const pages: Block[] = [];
   let pageLines: string[] = [];
+  let pageSources: number[] = [];
   let pageWords = 0;
   let section = block.section;
   let currentLine = "";
   let currentWidth = 0;
+  let currentSource = 0;
+  let currentLineSource: number | null = null;
 
   const pushLine = () => {
     if (!currentLine) return;
     pageLines.push(currentLine);
+    pageSources.push(currentLineSource ?? currentSource);
     currentLine = "";
     currentWidth = 0;
+    currentLineSource = null;
   };
 
   const flush = () => {
     pushLine();
     if (!pageLines.length) return;
+    const lineStart = Math.min(...pageSources);
+    const lineEnd = Math.max(...pageSources) + 1;
     pages.push({
       section,
       lines: pageLines.map((text) => ({ text })),
       hardBreakAfter: false,
+      locator: { ...locatorBase, lineStart, lineEnd },
     });
     section = null;
     pageLines = [];
+    pageSources = [];
     pageWords = 0;
   };
 
-  const addSegment = (segment: string) => {
+  const addSegment = (segment: string, sourceLine: number) => {
     const words = countWords(segment);
     if (pageWords > 0 && pageWords + words > maxWords) flush();
-    if (pageLines.length >= metrics.maxLines) flush();
+    if (!isExpanded(pages.length) && pageLines.length >= metrics.maxLines) flush();
     pageLines.push(segment);
+    pageSources.push(sourceLine);
     pageWords += words;
     if (pageWords >= maxWords) flush();
   };
 
-  for (const sourceLine of block.lines) {
+  for (const [sourceIndex, sourceLine] of block.lines.entries()) {
+    currentSource = sourceIndex;
     if (!sourceLine.text.trim()) {
       pushLine();
       continue;
@@ -686,34 +964,41 @@ function paginateSentenceBlock(
         pageLines.length + simulated.lines.length + (simulated.line ? 1 : 0);
       if (
         (pageLines.length > 0 || currentLine) &&
-        (resultingLines > metrics.maxLines || pageWords + words > maxWords)
+        ((!isExpanded(pages.length) && resultingLines > metrics.maxLines) ||
+          pageWords + words > maxWords)
       ) {
         flush();
       }
 
-      let wrapped = wrapIntoLine(
+      const wrapped = wrapIntoLine(
         sentence,
         currentLine,
         currentWidth,
         metrics.charsPerLine,
       );
-      let resultingAfterFlush =
+      const resultingAfterFlush =
         pageLines.length + wrapped.lines.length + (wrapped.line ? 1 : 0);
       if (
-        resultingAfterFlush > metrics.maxLines ||
+        (!isExpanded(pages.length) && resultingAfterFlush > metrics.maxLines) ||
         pageWords + words > maxWords
       ) {
         // The sentence cannot fit on an empty page. Fall back to splitting its
         // wrapped lines so a very long sentence cannot overflow the output.
         for (const line of wrapWords(sentence, metrics.charsPerLine)) {
-          addSegment(line);
+          addSegment(line, sourceIndex);
         }
         continue;
       }
 
-      pageLines.push(...wrapped.lines);
-      currentLine = wrapped.line;
-      currentWidth = wrapped.width;
+      for (const line of wrapped.lines) {
+        pageLines.push(line);
+        pageSources.push(sourceIndex);
+      }
+      if (wrapped.line) {
+        if (!currentLine) currentLineSource = sourceIndex;
+        currentLine = wrapped.line;
+        currentWidth = wrapped.width;
+      }
       pageWords += words;
       if (pageWords >= maxWords) flush();
     }
@@ -723,7 +1008,11 @@ function paginateSentenceBlock(
   return pages;
 }
 
-function paginateBlock(block: Block, options: RenderOptions): Block[] {
+function paginateBlock(
+  block: Block,
+  options: RenderOptions,
+  context: PaginateContext,
+): Block[] {
   const maxLines = Math.max(1, options.maxLines ?? 4);
   const maxWords = Math.max(1, options.maxWords ?? 90);
   const smart = options.smartPageSplits !== false;
@@ -732,6 +1021,14 @@ function paginateBlock(block: Block, options: RenderOptions): Block[] {
   const smartWrapModules = options.smartWrapModules ?? [...SMART_WRAP_MODULES];
   const shouldSmartWrap =
     smartWrapModules.includes(options.smartWrapModule ?? "text");
+  const splitControls = context.splitControls;
+  const mode = splitMode(splitControls[String(context.pageOffset)]?.mode);
+  const isExpanded = (pageOrdinal: number) =>
+    splitControls[String(context.pageOffset + pageOrdinal)]?.expanded === true;
+  const locatorBase: LocatorBase = {
+    blockIndex: context.blockIndex,
+    segmentIndex: context.segmentIndex,
+  };
 
   // A line containing exactly [---] is a preferred split point. It only takes
   // effect when the block is longer than the effective lines/page limit.
@@ -769,51 +1066,74 @@ function paginateBlock(block: Block, options: RenderOptions): Block[] {
         });
       }
       if (segments.length > 1) {
-        return segments.flatMap((segment) => paginateBlock(segment, options));
+        const combined: Block[] = [];
+        let offset = context.pageOffset;
+        let segmentIndex = context.segmentIndex;
+        for (const segment of segments) {
+          const pages = paginateBlock(segment, options, {
+            ...context,
+            pageOffset: offset,
+            segmentIndex,
+          });
+          combined.push(...pages);
+          offset += pages.length;
+          segmentIndex += 1;
+        }
+        return combined;
       }
     }
     workingBlock = { ...block, lines: contentLines };
   }
 
-  if (smart && shouldSmartWrap && options.smartWrapModule === "bible") {
-    return paginateSentenceBlock(workingBlock, metrics, maxWords);
+  let pageBlocks: Block[];
+  if (smart && shouldSmartWrap && options.smartWrapModule === "bible" && mode === "fill") {
+    pageBlocks = paginateSentenceBlock(
+      workingBlock,
+      metrics,
+      maxWords,
+      isExpanded,
+      locatorBase,
+    );
+    if (pageBlocks.length && workingBlock.section) pageBlocks[0].section = workingBlock.section;
+  } else {
+    const segments = segmentsForBlock(
+      workingBlock,
+      metrics,
+      shouldSmartWrap,
+      smartWrapMinWords,
+    );
+    const packed =
+      mode === "balanced"
+        ? packBalanced(segments, metrics, maxWords, isExpanded)
+        : mode === "logical"
+          ? packLogical(segments, metrics, maxWords, isExpanded)
+          : packFill(segments, metrics, maxWords, isExpanded);
+    pageBlocks = packedToBlocks(packed, locatorBase);
+    if (pageBlocks.length) {
+      pageBlocks[0].section = workingBlock.section;
+    }
   }
 
-  const pages: Block[] = [];
-  let pageLines: string[] = [];
-  let pageWords = 0;
-  let section = block.section;
-
-  const flush = () => {
-    if (!pageLines.length) return;
-    pages.push({
-      section,
-      lines: pageLines.map((text) => ({ text })),
-      hardBreakAfter: false,
-    });
-    section = null;
-    pageLines = [];
-    pageWords = 0;
-  };
-
-  const addSegment = (segment: string) => {
-    const words = countWords(segment);
-    if (pageWords > 0 && pageWords + words > maxWords) flush();
-    if (pageLines.length >= metrics.maxLines) flush();
-    pageLines.push(segment);
-    pageWords += words;
-    if (pageWords >= maxWords) flush();
-  };
-
-  for (const line of workingBlock.lines) {
-    const segments =
-      shouldSmartWrap && countWrapWords(line.text) >= smartWrapMinWords
-        ? wrapWords(line.text, metrics.charsPerLine)
-        : [line.text];
-    for (const segment of segments) addSegment(segment);
+  const controlsInRange = Object.keys(splitControls).some((key) => {
+    if (!/^\d+$/.test(key)) return false;
+    const index = Number(key);
+    return index >= context.pageOffset && index < context.pageOffset + pageBlocks.length;
+  });
+  if (pageBlocks.length > 1 || controlsInRange) {
+    const pageCount = pageBlocks.length;
+    pageBlocks = pageBlocks.map((page, pageIndex) => ({
+      ...page,
+      split: {
+        groupIndex: context.pageOffset,
+        pageNumber: pageIndex + 1,
+        pageCount,
+        mode,
+        expanded: isExpanded(pageIndex),
+        maxLines: context.maxLinesLimit,
+      },
+    }));
   }
-  flush();
-  return pages;
+  return pageBlocks;
 }
 
 export function buildPages(
@@ -839,6 +1159,7 @@ export function buildPages(
           ? "bible"
           : "text",
     textScale: options.textScale ?? 1,
+    pageSplits: options.pageSplits ?? item.pageSplits ?? {},
   };
 
   if (item.kind === "tarp") {
@@ -920,7 +1241,20 @@ export function buildPages(
       .flatMap((segment) => orderBlocks(parseSong(segment), item.verseOrder));
   }
 
-  const pages = blocks.flatMap((block) => paginateBlock(block, renderOptions));
+  const splitControls = renderOptions.pageSplits ?? {};
+  const pages: Block[] = [];
+  let pageOffset = 0;
+  for (const [blockIndex, block] of blocks.entries()) {
+    const result = paginateBlock(block, renderOptions, {
+      pageOffset,
+      blockIndex,
+      segmentIndex: 0,
+      maxLinesLimit: maxLines,
+      splitControls,
+    });
+    pages.push(...result);
+    pageOffset += result.length;
+  }
 
   return pages.map((block, index) => {
     const lines = block.lines
@@ -950,6 +1284,8 @@ export function buildPages(
       section: block.section,
       html: `<div class="slide-inner"${alignStyle}>${label}${lines}</div>`,
       source,
+      ...(block.locator ? { locator: block.locator } : {}),
+      ...(block.split ? { split: block.split } : {}),
     };
   });
 }

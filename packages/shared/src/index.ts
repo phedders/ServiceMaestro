@@ -678,6 +678,38 @@ export function serializeTarpItemContent(value: TarpItemContent): string {
   });
 }
 
+export const PAGE_SPLIT_MODES = ["fill", "balanced", "logical"] as const;
+export type PageSplitMode = (typeof PAGE_SPLIT_MODES)[number];
+
+export interface PageSplitSetting {
+  /** How the pages of this split section are distributed. */
+  mode?: PageSplitMode;
+  /** Allow this page to exceed the current lines/page limit. */
+  expanded?: boolean;
+}
+
+export type PageSplitSettings = Record<string, PageSplitSetting>;
+
+export interface PageSplitInfo {
+  /** Source page index of the first page in the split section. */
+  groupIndex: number;
+  /** 1-based position of this page within the split section. */
+  pageNumber: number;
+  /** Number of pages in the split section. */
+  pageCount: number;
+  mode: PageSplitMode;
+  expanded: boolean;
+  /** Effective lines/page limit for this item. */
+  maxLines: number;
+}
+
+export interface LivePageLocator {
+  blockIndex: number;
+  segmentIndex: number;
+  lineStart: number;
+  lineEnd: number;
+}
+
 export interface SetlistItem {
   id: string;
   position: number;
@@ -703,6 +735,7 @@ export interface SetlistItem {
   songHeadVersionId?: string | null;
   notes: string | null;
   pageOverrides?: Record<string, PageOverride>;
+  pageSplits?: PageSplitSettings;
 }
 
 export type SetlistSource = "manual" | "churchsuite";
@@ -861,6 +894,10 @@ export interface LivePage {
   itemTitle?: string;
   /** True when this page is showing an operator page override. */
   edited?: boolean;
+  /** Split-section metadata when this page came from automatic pagination. */
+  split?: PageSplitInfo;
+  /** Stable source position used to follow a page across re-pagination. */
+  locator?: LivePageLocator;
 }
 
 export interface DisplayTemplate {
@@ -3819,6 +3856,15 @@ export const setlistItemInputSchema = z.object({
   transpose: z.number().int().min(-24).max(24).optional(),
   maxLines: z.number().int().min(1).max(30).optional(),
   maxLinesOverride: z.number().int().min(1).max(30).nullable().optional(),
+  pageSplits: z
+    .record(
+      z.string().regex(/^\d+$/),
+      z.object({
+        mode: z.enum(PAGE_SPLIT_MODES).optional(),
+        expanded: z.boolean().optional(),
+      }),
+    )
+    .optional(),
   verseOrder: z.string().trim().max(1000).optional().nullable(),
   songVersionId: z.string().trim().max(100).optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
@@ -3875,6 +3921,14 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
     itemIndex: z.number().int().min(0),
     pageIndex: z.number().int().min(0),
     target: z.enum(["queue", "setlist"]),
+  }),
+  z.object({
+    type: z.literal("setPageSplit"),
+    itemIndex: z.number().int().min(0),
+    groupIndex: z.number().int().min(0),
+    pageIndex: z.number().int().min(0),
+    mode: z.enum(PAGE_SPLIT_MODES).nullable().optional(),
+    expanded: z.boolean().optional(),
   }),
   z.object({ type: z.literal("footer"), text: z.string().max(500) }),
   z.object({ type: z.literal("bibleVerseNumbers"), value: z.boolean().optional() }),

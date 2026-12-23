@@ -5,6 +5,7 @@ import {
   parseImageListContent,
   parseTarpItemContent,
   reorderSchema,
+  songPageOrder,
   setlistInputSchema,
   setlistItemInputSchema,
   setlistItemPatchSchema,
@@ -14,7 +15,7 @@ import {
   type SetlistSummary,
 } from "@sm/shared";
 import { db } from "../db.js";
-import { ensureSongVersion, songVersionExists } from "../song-versions.js";
+import { ensureSongVersion, getSongVersion, songVersionExists } from "../song-versions.js";
 import { requireAuth, requirePermission } from "../auth.js";
 import {
   live,
@@ -25,6 +26,7 @@ import { saveSetlistToGit, deleteSetlistFromGit, saveSongToGit } from "../git-st
 import { buildPages, extractTextFormat } from "../render.js";
 import { getDisplayConfig } from "../display-config.js";
 import { parsePageOverrides } from "../page-overrides.js";
+import { parsePageSplits } from "../page-splits.js";
 import { checkSongApproval, songApprovalErrorBody } from "../song-approval.js";
 
 interface SetlistRow {
@@ -66,6 +68,7 @@ interface ItemRow {
   song_version_id: string | null;
   notes: string | null;
   page_overrides_json: string | null;
+  page_splits_json: string | null;
 }
 
 interface SongRow {
@@ -128,6 +131,7 @@ function mapItem(row: ItemRow): SetlistItem {
     songHeadVersionId: songHeadVersionId(row.song_id),
     notes: row.notes,
     pageOverrides: parsePageOverrides(row.page_overrides_json),
+    pageSplits: parsePageSplits(row.page_splits_json),
   };
 }
 
@@ -250,6 +254,126 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       );
       return {
         pages: pages.map(({ index, section, html }) => ({ index, section, html })),
+      };
+    },
+  );
+
+  app.post(
+    "/api/setlists/:id/items/:itemId/pages-preview",
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const { id, itemId } = request.params as { id: string; itemId: string };
+      const row = db
+        .prepare("SELECT * FROM setlist_items WHERE id = ? AND setlist_id = ?")
+        .get(itemId, id) as ItemRow | undefined;
+      if (!row) return reply.code(404).send({ error: "Set list item not found" });
+      if (row.kind !== "song" && row.kind !== "text") {
+        return reply.code(400).send({ error: "Only song and text items have page previews" });
+      }
+      const item = mapItem(row);
+      const body = (request.body ?? {}) as {
+        content?: unknown;
+        format?: unknown;
+        textAlign?: unknown;
+        transpose?: unknown;
+        maxLinesOverride?: unknown;
+        pageSplits?: unknown;
+      };
+      const song =
+        row.kind === "song" && row.song_id
+          ? (db.prepare("SELECT * FROM songs WHERE id = ?").get(row.song_id) as
+              | {
+                  lyrics: string;
+                  lyrics_markdown: number;
+                  verse_order: string | null;
+                  key: string | null;
+                }
+              | undefined)
+          : undefined;
+      const version =
+        row.kind === "song" && row.song_id && row.song_version_id
+          ? getSongVersion(row.song_id, row.song_version_id)
+          : null;
+      const content =
+        typeof body.content === "string"
+          ? body.content
+          : row.kind === "song"
+            ? row.content ?? version?.lyrics ?? song?.lyrics ?? ""
+            : row.content ?? "";
+      const textSource =
+        row.kind === "song"
+          ? row.content ?? version?.lyrics ?? song?.lyrics ?? ""
+          : row.content ?? "";
+      const resolvedVerseOrder =
+        item.verseOrder ??
+        version?.verseOrder ??
+        song?.verse_order ??
+        (row.kind === "song" ? songPageOrder(textSource) : null);
+      const requestedFormat =
+        body.format === "text" ||
+        body.format === "markdown" ||
+        body.format === "html" ||
+        body.format === "rst"
+          ? body.format
+          : item.format;
+      const requestedAlign =
+        body.textAlign === "left" || body.textAlign === "center"
+          ? body.textAlign
+          : item.textAlign;
+      const requestedTranspose = Number(body.transpose);
+      const transpose = Number.isFinite(requestedTranspose)
+        ? Math.max(-24, Math.min(24, Math.trunc(requestedTranspose)))
+        : item.transpose;
+      const config = getDisplayConfig();
+      const requestedMaxLines =
+        body.maxLinesOverride === null
+          ? null
+          : Number.isInteger(body.maxLinesOverride)
+            ? Math.max(1, Math.min(30, body.maxLinesOverride as number))
+            : item.maxLinesOverride;
+      const maxLines = requestedMaxLines ?? config.maxLines;
+      const pageSplits =
+        body.pageSplits && typeof body.pageSplits === "object"
+          ? parsePageSplits(JSON.stringify(body.pageSplits))
+          : item.pageSplits ?? {};
+      const pages = buildPages(
+        {
+          kind: row.kind,
+          title: item.title,
+          lyrics: row.kind === "song" ? content : undefined,
+          content: row.kind === "text" ? content : item.content,
+          format: row.kind === "text" ? requestedFormat : null,
+          textAlign: requestedAlign,
+          contentSource: item.contentSource,
+          key: version?.key ?? song?.key ?? null,
+          keyOverride: item.keyOverride,
+          transpose,
+          maxLines,
+          verseOrder: resolvedVerseOrder,
+          lyricsMarkdown: version ? version.lyricsMarkdown : Boolean(song?.lyrics_markdown),
+          pageSplits,
+        },
+        0,
+        {
+          maxLines,
+          maxWords: config.maxWords,
+          smartPageSplits: config.smartPageSplits,
+          smartWrapMinWords: config.smartWrapMinWords,
+          smartWrapModules: config.smartWrapModules,
+          textScale: config.textScale,
+        },
+      );
+      return {
+        maxLines,
+        pageSplits,
+        pages: pages.map(({ index, section, html, source, split, locator }) => ({
+          index,
+          section,
+          html,
+          source,
+          split,
+          locator,
+        })),
       };
     },
   );
@@ -500,8 +624,8 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
          (id, setlist_id, position, kind, song_id, title, content, content_source,
           text_format, text_align, image_fit, rotation, background_id, stinger_id,
           stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-          verse_order, song_version_id, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          page_splits_json, verse_order, song_version_id, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         itemId,
         id,
@@ -526,6 +650,9 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         data.transpose ?? 0,
         maxLinesOverride ?? 4,
         maxLinesOverride,
+        data.pageSplits && Object.keys(data.pageSplits).length
+          ? JSON.stringify(data.pageSplits)
+          : null,
         data.verseOrder ?? null,
         songVersionId,
         data.notes ?? null,
@@ -628,7 +755,8 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         `UPDATE setlist_items SET title = ?, content = ?, content_source = ?, text_format = ?,
          text_align = ?, image_fit = ?, rotation = ?, background_id = ?, stinger_id = ?,
          stinger_overrides_json = ?, key_override = ?, transpose = ?, max_lines = ?,
-         max_lines_override = ?, verse_order = ?, song_version_id = ?, notes = ? WHERE id = ?`,
+         max_lines_override = ?, page_splits_json = ?, verse_order = ?, song_version_id = ?,
+         notes = ? WHERE id = ?`,
       ).run(
         data.title ?? existing.title,
         nextContent,
@@ -648,6 +776,11 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         data.transpose ?? existing.transpose,
         nextMaxLinesOverride ?? 4,
         nextMaxLinesOverride,
+        data.pageSplits !== undefined
+          ? Object.keys(data.pageSplits).length
+            ? JSON.stringify(data.pageSplits)
+            : null
+          : existing.page_splits_json,
         data.verseOrder !== undefined ? data.verseOrder : existing.verse_order,
         nextSongVersionId,
         data.notes !== undefined ? data.notes : existing.notes,

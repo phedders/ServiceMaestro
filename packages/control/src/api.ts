@@ -850,6 +850,32 @@ export const api = {
       `/api/setlists/${encodeURIComponent(setlistId)}/items/${encodeURIComponent(itemId)}/fullscreen-preview`,
       { method: "POST", body: JSON.stringify({ transpose }) },
     ),
+  setlistItemPagesPreview: (
+    setlistId: string,
+    itemId: string,
+    payload: Record<string, unknown>,
+  ) =>
+    request<{
+      maxLines: number;
+      pageSplits: Record<string, { mode?: string; expanded?: boolean }>;
+      pages: Array<{
+        index: number;
+        section: string | null;
+        html: string;
+        source?: string | null;
+        split?: {
+          groupIndex: number;
+          pageNumber: number;
+          pageCount: number;
+          mode: "fill" | "balanced" | "logical";
+          expanded: boolean;
+          maxLines: number;
+        };
+      }>;
+    }>(
+      `/api/setlists/${encodeURIComponent(setlistId)}/items/${encodeURIComponent(itemId)}/pages-preview`,
+      { method: "POST", body: JSON.stringify(payload) },
+    ),
   scanSongselectWatch: (force = false) =>
     request<{ report: SongSelectWatchReport; status: SongSelectWatchStatus }>(
       "/api/integrations/songselect/watch/scan",

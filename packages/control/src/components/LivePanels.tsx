@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { LivePage, LiveState } from "@sm/shared";
+import type { LivePage, LiveState, PageSplitInfo } from "@sm/shared";
 import { PageEditDialog } from "./PageEditDialog";
+import { PageSplitDialog } from "./PageSplitDialog";
 
 export function PageList({
   live,
@@ -12,6 +13,12 @@ export function PageList({
   fullscreen?: boolean;
 }) {
   const [editing, setEditing] = useState<LivePage | null>(null);
+  const [splitEditing, setSplitEditing] = useState<{
+    pageNumber: number;
+    itemIndex: number;
+    pageIndex: number;
+    split: PageSplitInfo;
+  } | null>(null);
   const queued = live.queuedItemIndex != null;
   const pages = queued ? live.queuedPages ?? [] : live.pages;
   const currentPage = queued ? 0 : live.pageIndex;
@@ -42,12 +49,18 @@ export function PageList({
           const itemKind =
             page.itemKind ?? live.items[page.itemIndex ?? -1]?.kind ?? null;
           const editPage = { ...page, itemKind: itemKind ?? page.itemKind };
+          const canSplit = Boolean(
+            page.split && page.itemIndex != null && page.itemIndex >= 0,
+          );
           return (
-            <div className="page-row-wrap" key={page.index}>
+            <div
+              className={`page-row-wrap ${canSplit ? "has-split" : ""}`}
+              key={page.index}
+            >
               <button
                 className={`page-row ${page.index === currentPage ? "current" : ""} ${
                   stale ? "stale" : ""
-                } ${editable ? "has-edit" : ""}`}
+                } ${editable ? "has-edit" : ""} ${canSplit ? "has-split" : ""}`}
                 onClick={() => onCommand({ type: "goto", pageIndex: page.index })}
                 title={
                   stale
@@ -70,6 +83,25 @@ export function PageList({
                   </span>
                 )}
               </button>
+              {canSplit && page.split && page.itemIndex != null && page.itemIndex >= 0 && (
+                <button
+                  type="button"
+                  className="page-split"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setSplitEditing({
+                      pageNumber: (page.sourcePageIndex ?? page.index) + 1,
+                      itemIndex: page.itemIndex!,
+                      pageIndex: page.sourcePageIndex ?? page.index,
+                      split: page.split!,
+                    });
+                  }}
+                  title={`Split page controls for page ${page.index + 1}`}
+                  aria-label={`Split page controls for page ${page.index + 1}`}
+                >
+                  ⧉
+                </button>
+              )}
               <button
                 type="button"
                 className="page-edit"
@@ -90,6 +122,39 @@ export function PageList({
           );
         })}
       </div>
+      {splitEditing && (
+        <PageSplitDialog
+          pageNumber={splitEditing.pageNumber}
+          split={splitEditing.split}
+          onClose={() => setSplitEditing(null)}
+          onExpandedChange={(expanded) => {
+            setSplitEditing((current) =>
+              current
+                ? { ...current, split: { ...current.split, expanded } }
+                : current,
+            );
+            onCommand({
+              type: "setPageSplit",
+              itemIndex: splitEditing.itemIndex,
+              groupIndex: splitEditing.split.groupIndex,
+              pageIndex: splitEditing.pageIndex,
+              expanded,
+            });
+          }}
+          onModeChange={(mode) => {
+            setSplitEditing((current) =>
+              current ? { ...current, split: { ...current.split, mode } } : current,
+            );
+            onCommand({
+              type: "setPageSplit",
+              itemIndex: splitEditing.itemIndex,
+              groupIndex: splitEditing.split.groupIndex,
+              pageIndex: splitEditing.pageIndex,
+              mode,
+            });
+          }}
+        />
+      )}
       {editing && (
         <PageEditDialog
           page={editing}
