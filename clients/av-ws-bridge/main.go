@@ -16,7 +16,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-var version = "0.12.1"
+var version = "0.12.2"
 
 type Bridge struct {
 	id              string
