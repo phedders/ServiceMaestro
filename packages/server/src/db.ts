@@ -92,6 +92,7 @@ db.exec(`
     source_format TEXT,
     source_path TEXT,
     songselect_info TEXT,
+    external_links_json TEXT,
     approved_by TEXT,
     approved_at TEXT,
     archived_at TEXT,
@@ -115,6 +116,7 @@ db.exec(`
     service_date TEXT NOT NULL,
     service_time TEXT,
     notes TEXT,
+    external_links_json TEXT,
     background_id TEXT,
     stinger_id TEXT,
     archived_at TEXT,
@@ -139,6 +141,7 @@ db.exec(`
     max_lines INTEGER NOT NULL DEFAULT 4,
     max_lines_override INTEGER,
     verse_order TEXT,
+    external_links_override_json TEXT,
     notes TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_setlist_items_setlist ON setlist_items(setlist_id, position);
@@ -358,6 +361,7 @@ ensureColumn("songs", "source_ref", "TEXT");
 ensureColumn("songs", "source_format", "TEXT");
 ensureColumn("songs", "source_path", "TEXT");
 ensureColumn("songs", "songselect_info", "TEXT");
+ensureColumn("songs", "external_links_json", "TEXT");
 ensureColumn("songs", "approved_by", "TEXT");
 ensureColumn("songs", "approved_at", "TEXT");
 ensureColumn("songs", "verse_order", "TEXT");
@@ -366,6 +370,7 @@ ensureColumn("songs", "lyrics_markdown", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("songs", "archived_at", "TEXT");
 ensureColumn("songs", "page_overrides_json", "TEXT");
 ensureColumn("setlist_items", "verse_order", "TEXT");
+ensureColumn("setlist_items", "external_links_override_json", "TEXT");
 ensureColumn("setlist_items", "page_overrides_json", "TEXT");
 ensureColumn("setlist_items", "text_format", "TEXT");
 ensureColumn("setlist_items", "text_align", "TEXT");
@@ -380,6 +385,7 @@ ensureColumn("setlist_items", "page_splits_json", "TEXT");
 db.prepare(
   "UPDATE setlist_items SET max_lines_override = max_lines WHERE max_lines_override IS NULL AND max_lines <> 4",
 ).run();
+ensureColumn("setlists", "external_links_json", "TEXT");
 ensureColumn("setlists", "background_id", "TEXT");
 ensureColumn("setlists", "stinger_id", "TEXT");
 ensureColumn("setlists", "archived_at", "TEXT");

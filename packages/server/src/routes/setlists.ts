@@ -28,6 +28,12 @@ import { getDisplayConfig } from "../display-config.js";
 import { parsePageOverrides } from "../page-overrides.js";
 import { parsePageSplits } from "../page-splits.js";
 import { checkSongApproval, songApprovalErrorBody } from "../song-approval.js";
+import {
+  parseSongExternalLinkOverride,
+  parseSongExternalLinks,
+  serializeSongExternalLinkOverride,
+  serializeSongExternalLinks,
+} from "../external-links.js";
 
 interface SetlistRow {
   id: string;
@@ -35,6 +41,7 @@ interface SetlistRow {
   service_date: string;
   service_time: string | null;
   notes: string | null;
+  external_links_json?: string | null;
   background_id: string | null;
   stinger_id: string | null;
   churchsuite_plan_id: number | null;
@@ -66,6 +73,7 @@ interface ItemRow {
   max_lines_override: number | null;
   verse_order: string | null;
   song_version_id: string | null;
+  external_links_override_json?: string | null;
   notes: string | null;
   page_overrides_json: string | null;
   page_splits_json: string | null;
@@ -129,6 +137,7 @@ function mapItem(row: ItemRow): SetlistItem {
     verseOrder: row.verse_order,
     songVersionId: row.song_version_id ?? null,
     songHeadVersionId: songHeadVersionId(row.song_id),
+    externalLinksOverride: parseSongExternalLinkOverride(row.external_links_override_json),
     notes: row.notes,
     pageOverrides: parsePageOverrides(row.page_overrides_json),
     pageSplits: parsePageSplits(row.page_splits_json),
@@ -142,6 +151,7 @@ function mapSetlist(row: SetlistRow): SetlistSummary {
     serviceDate: row.service_date,
     serviceTime: row.service_time,
     notes: row.notes,
+    externalLinks: parseSongExternalLinks(row.external_links_json),
     backgroundId: row.background_id,
     stingerId: row.stinger_id,
     churchsuitePlanId: row.churchsuite_plan_id ?? null,
@@ -153,6 +163,7 @@ function mapSetlist(row: SetlistRow): SetlistSummary {
 }
 
 async function persistGit(id: string, request: FastifyRequest): Promise<void> {
+  live.notifySetlistChanged(id);
   await saveSetlistToGit(id).catch((error) => request.log.warn({ err: error }, "git set list save failed"));
 }
 
@@ -390,15 +401,16 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       const now = new Date().toISOString();
       db.prepare(
         `INSERT INTO setlists
-         (id, name, service_date, service_time, notes, background_id, stinger_id,
-          source, churchsuite_sync, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 0, ?, ?)`,
+         (id, name, service_date, service_time, notes, external_links_json,
+          background_id, stinger_id, source, churchsuite_sync, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual', 0, ?, ?)`,
       ).run(
         id,
         parsed.data.name,
         parsed.data.serviceDate,
         parsed.data.serviceTime ?? null,
         parsed.data.notes ?? null,
+        serializeSongExternalLinks(parsed.data.externalLinks),
         parsed.data.backgroundId ?? null,
         parsed.data.stingerId ?? null,
         now,
@@ -430,13 +442,16 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       }
       db.prepare(
         `UPDATE setlists SET name = ?, service_date = ?, service_time = ?, notes = ?,
-         background_id = ?, stinger_id = ?, churchsuite_sync = ?, updated_at = ?
-         WHERE id = ?`,
+         external_links_json = ?, background_id = ?, stinger_id = ?,
+         churchsuite_sync = ?, updated_at = ? WHERE id = ?`,
       ).run(
         data.name ?? existing.name,
         data.serviceDate ?? existing.service_date,
         data.serviceTime !== undefined ? data.serviceTime : existing.service_time,
         data.notes !== undefined ? data.notes : existing.notes,
+        data.externalLinks !== undefined
+          ? serializeSongExternalLinks(data.externalLinks)
+          : existing.external_links_json ?? null,
         data.backgroundId !== undefined ? data.backgroundId : existing.background_id,
         data.stingerId !== undefined ? data.stingerId : existing.stinger_id,
         data.syncChurchSuite !== undefined
@@ -515,6 +530,7 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       });
       removeTx();
       for (const id of removed) {
+        live.notifySetlistChanged(id);
         await deleteSetlistFromGit(id).catch((error) =>
           request.log.warn({ err: error }, "git bulk set list delete failed"),
         );
@@ -530,6 +546,7 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       const id = (request.params as { id: string }).id;
       const result = db.prepare("DELETE FROM setlists WHERE id = ?").run(id);
       if (!result.changes) return reply.code(404).send({ error: "Set list not found" });
+      live.notifySetlistChanged(id);
       await deleteSetlistFromGit(id).catch((error) => request.log.warn({ err: error }, "git delete failed"));
       return { ok: true };
     },
@@ -624,8 +641,9 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
          (id, setlist_id, position, kind, song_id, title, content, content_source,
           text_format, text_align, image_fit, rotation, background_id, stinger_id,
           stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-          page_splits_json, verse_order, song_version_id, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          page_splits_json, verse_order, song_version_id, external_links_override_json,
+          notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         itemId,
         id,
@@ -655,6 +673,7 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
           : null,
         data.verseOrder ?? null,
         songVersionId,
+        serializeSongExternalLinkOverride(data.externalLinksOverride),
         data.notes ?? null,
       );
       db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(new Date().toISOString(), id);
@@ -696,7 +715,8 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       const headVersion = ensureSongVersion(song.id, request.user!.username);
       db.prepare(
         `UPDATE setlist_items SET song_id = ?, title = ?, content = NULL,
-         verse_order = NULL, song_version_id = ? WHERE id = ? AND setlist_id = ?`,
+         verse_order = NULL, song_version_id = ?, external_links_override_json = NULL
+         WHERE id = ? AND setlist_id = ?`,
       ).run(song.id, song.title, headVersion?.id ?? null, itemId, id);
       db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(
         new Date().toISOString(),
@@ -756,7 +776,7 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
          text_align = ?, image_fit = ?, rotation = ?, background_id = ?, stinger_id = ?,
          stinger_overrides_json = ?, key_override = ?, transpose = ?, max_lines = ?,
          max_lines_override = ?, page_splits_json = ?, verse_order = ?, song_version_id = ?,
-         notes = ? WHERE id = ?`,
+         external_links_override_json = ?, notes = ? WHERE id = ?`,
       ).run(
         data.title ?? existing.title,
         nextContent,
@@ -783,6 +803,9 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
           : existing.page_splits_json,
         data.verseOrder !== undefined ? data.verseOrder : existing.verse_order,
         nextSongVersionId,
+        data.externalLinksOverride !== undefined
+          ? serializeSongExternalLinkOverride(data.externalLinksOverride)
+          : existing.external_links_override_json ?? null,
         data.notes !== undefined ? data.notes : existing.notes,
         itemId,
       );

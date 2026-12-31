@@ -216,4 +216,18 @@ export async function liveRoutes(app: FastifyInstance): Promise<void> {
       return { state: live.stop() };
     },
   );
+
+  app.post(
+    "/api/live/refresh",
+    { preHandler: [requireAuth, requirePermission("live")] },
+    async (_request, reply) => {
+      try {
+        return { state: live.refreshItems() };
+      } catch (error) {
+        return reply.code(400).send({
+          error: error instanceof Error ? error.message : "Could not refresh live items",
+        });
+      }
+    },
+  );
 }

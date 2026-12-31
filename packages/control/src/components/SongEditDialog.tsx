@@ -1,10 +1,16 @@
 import { useEffect, useState } from "react";
-import { formatVerseOrder, parseVerseOrder, type Song } from "@sm/shared";
+import {
+  formatVerseOrder,
+  parseVerseOrder,
+  type Song,
+  type SongExternalLink,
+} from "@sm/shared";
 import { api, ApiError } from "../api";
 import { changeList } from "../form-changes";
 import { usePageAccess } from "../page-access";
 import { PageContentEditor } from "./PageContentEditor";
 import { SaveButton } from "./SaveButton";
+import { SongExternalLinksEditor } from "./SongExternalLinksEditor";
 import { VerseOrderEditor } from "./VerseOrderEditor";
 
 const EMPTY = {
@@ -18,6 +24,7 @@ const EMPTY = {
   lyricsMarkdown: false,
   lyrics: "",
   songSelectInfo: "",
+  externalLinks: [] as SongExternalLink[],
   approved: false,
   approvedBy: "",
   approvedAt: null as string | null,
@@ -37,6 +44,7 @@ function formFromSong(song: Song) {
     lyricsMarkdown: song.lyricsMarkdown,
     lyrics: song.lyrics,
     songSelectInfo: song.songSelectInfo ?? "",
+    externalLinks: song.externalLinks ?? [],
     approved: Boolean(song.approvedBy),
     approvedBy: song.approvedBy ?? "",
     approvedAt: song.approvedAt,
@@ -109,6 +117,13 @@ export function SongEditDialog({
         lyricsMarkdown: form.lyricsMarkdown,
         lyrics: form.lyrics,
         songSelectInfo: form.songSelectInfo.trim() || null,
+        externalLinks: form.externalLinks
+          .map((link) => ({
+            url: link.url.trim(),
+            label: link.label?.trim() || null,
+            provider: link.provider?.trim() || null,
+          }))
+          .filter((link) => link.url),
         ...(canApproveSongs && form.approved !== baseline.approved
           ? { approved: form.approved }
           : {}),
@@ -147,6 +162,11 @@ export function SongEditDialog({
       label: "SongSelect info",
       before: baseline.songSelectInfo,
       after: form.songSelectInfo,
+    },
+    {
+      label: "External links",
+      before: baseline.externalLinks.map((link) => link.url).join(", "),
+      after: form.externalLinks.map((link) => link.url).join(", "),
     },
     {
       label: "Approved",
@@ -285,6 +305,13 @@ export function SongEditDialog({
                 />
               </div>
             </div>
+
+            <SongExternalLinksEditor
+              value={form.externalLinks}
+              onChange={(externalLinks) => setForm({ ...form, externalLinks })}
+              songTitle={form.title}
+              songAuthor={form.author}
+            />
 
             <label className="songselect-info-field">
               SongSelect info

@@ -30,6 +30,7 @@ import type {
   SetlistRevisionRevertReport,
   SetlistRevisionStats,
   Song,
+  SongExternalLink,
   SongVerseOrder,
   TextFormat,
   VerseOrderSource,
@@ -50,6 +51,10 @@ import { parsePageOverrides } from "./page-overrides.js";
 import { parsePageSplits, updatePageSplitSettings } from "./page-splits.js";
 import { getSongVersion, songVersionExists } from "./song-versions.js";
 import { listAssets } from "./assets.js";
+import {
+  parseSongExternalLinkOverride,
+  serializeSongExternalLinkOverride,
+} from "./external-links.js";
 
 interface SnapshotItem extends RenderItem {
   itemId: string | null;
@@ -57,6 +62,7 @@ interface SnapshotItem extends RenderItem {
   songVersionId?: string | null;
   verseOrderSource?: VerseOrderSource;
   maxLinesOverride?: number | null;
+  externalLinksOverride?: SongExternalLink[] | null;
   backgroundId?: string | null;
   stingerId?: string | null;
   stingerPageOverrides?: Record<string, string>;
@@ -207,7 +213,80 @@ export function idleState(): LiveState {
     updatedAt: now(),
     pendingUpdate: false,
     pendingRevision: null,
+    refreshChangeCount: 0,
   };
+}
+
+function snapshotItemSignature(item: SnapshotItem): string {
+  return JSON.stringify(item);
+}
+
+function lcsIds(first: string[], second: string[]): Set<string> {
+  const rows = first.length;
+  const cols = second.length;
+  const table: number[][] = Array.from({ length: rows + 1 }, () =>
+    new Array<number>(cols + 1).fill(0),
+  );
+  for (let row = rows - 1; row >= 0; row -= 1) {
+    for (let col = cols - 1; col >= 0; col -= 1) {
+      table[row][col] =
+        first[row] === second[col]
+          ? table[row + 1][col + 1] + 1
+          : Math.max(table[row + 1][col], table[row][col + 1]);
+    }
+  }
+  const kept = new Set<string>();
+  let row = 0;
+  let col = 0;
+  while (row < rows && col < cols) {
+    if (first[row] === second[col]) {
+      kept.add(first[row]);
+      row += 1;
+      col += 1;
+    } else if (table[row + 1][col] >= table[row][col + 1]) {
+      row += 1;
+    } else {
+      col += 1;
+    }
+  }
+  return kept;
+}
+
+function countRefreshChanges(
+  liveItems: SnapshotItem[],
+  freshItems: SnapshotItem[],
+): number {
+  const liveById = new Map<string, SnapshotItem>();
+  const freshById = new Map<string, SnapshotItem>();
+  for (const item of liveItems) {
+    if (item.itemId) liveById.set(item.itemId, item);
+  }
+  for (const item of freshItems) {
+    if (item.itemId) freshById.set(item.itemId, item);
+  }
+  const changed = new Set<string>();
+  for (const [id, item] of freshById) {
+    const existing = liveById.get(id);
+    if (!existing || snapshotItemSignature(existing) !== snapshotItemSignature(item)) {
+      changed.add(id);
+    }
+  }
+  for (const id of liveById.keys()) {
+    if (!freshById.has(id)) changed.add(id);
+  }
+  const liveOrder = liveItems
+    .map((item) => item.itemId)
+    .filter((id): id is string => Boolean(id && freshById.has(id)));
+  const freshOrder = freshItems
+    .map((item) => item.itemId)
+    .filter((id): id is string => Boolean(id && liveById.has(id)));
+  if (liveOrder.join("\u0000") !== freshOrder.join("\u0000")) {
+    const kept = lcsIds(liveOrder, freshOrder);
+    for (const id of freshOrder) {
+      if (!kept.has(id)) changed.add(id);
+    }
+  }
+  return changed.size;
 }
 
 function summaries(items: SnapshotItem[]): LiveState["items"] {
@@ -325,6 +404,7 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
     max_lines_override: number | null;
     verse_order: string | null;
     song_version_id: string | null;
+    external_links_override_json?: string | null;
     notes: string | null;
     page_overrides_json: string | null;
     page_splits_json: string | null;
@@ -440,6 +520,9 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
         : stingerOverride ?? setlist.stinger_id ?? null;
     item.stingerPageOverrides = parseStingerOverrides(row?.stinger_overrides_json ?? null);
     item.pageSplits = parsePageSplits(row?.page_splits_json ?? null);
+    item.externalLinksOverride = parseSongExternalLinkOverride(
+      row?.external_links_override_json ?? null,
+    );
   }
 
   if (!items.length) throw new Error("Set list is empty");
@@ -582,6 +665,12 @@ function revisionItemFields(
     fields.push("stinger");
   }
   if ((revision.notes ?? "") !== (current.notes ?? "")) fields.push("notes");
+  if (
+    JSON.stringify(revision.externalLinksOverride ?? null) !==
+    JSON.stringify(current.externalLinksOverride ?? null)
+  ) {
+    fields.push("external media links");
+  }
   if (
     JSON.stringify(revision.stingerPageOverrides ?? {}) !==
     JSON.stringify(current.stingerPageOverrides ?? {})
@@ -726,8 +815,9 @@ export function revertSetlistToRevision(
      (id, setlist_id, position, kind, song_id, title, content, content_source,
       text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-      page_splits_json, verse_order, song_version_id, notes, page_overrides_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      page_splits_json, verse_order, song_version_id, external_links_override_json,
+      notes, page_overrides_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   const restore = db.transaction(() => {
@@ -810,6 +900,7 @@ export function revertSetlistToRevision(
         Object.keys(pageSplits).length ? JSON.stringify(pageSplits) : null,
         item.verseOrder ?? null,
         songVersionId,
+        serializeSongExternalLinkOverride(item.externalLinksOverride),
         item.notes ?? null,
         Object.keys(pageOverrides).length ? JSON.stringify(pageOverrides) : null,
       );
@@ -946,6 +1037,7 @@ class LiveService {
     const state = this.active.state;
     state.pendingUpdate = Boolean(this.active.pending);
     state.pendingRevision = this.active.pending?.revisionNo ?? null;
+    state.refreshChangeCount = this.setlistRefreshChangeCount(this.active);
     state.displayConfig = config;
     const item = this.active.transient ?? this.active.items[state.itemIndex];
     const queuedItem =
@@ -1121,6 +1213,7 @@ class LiveService {
       updatedAt: now(),
       pendingUpdate: false,
       pendingRevision: null,
+      refreshChangeCount: 0,
       queuedItemIndex: null,
       queuedTitle: null,
       queuedPages: [],
@@ -1189,6 +1282,98 @@ class LiveService {
       created_by: string | null;
     }>;
     return rows.map(mapRevision);
+  }
+
+  private setlistRefreshChangeCount(record: SessionRecord): number {
+    if (!record.setlistId) return 0;
+    try {
+      const { items } = resolveSetlistItems(record.setlistId);
+      return countRefreshChanges(record.items, items);
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Re-broadcast the live state after the active set list is edited. */
+  notifySetlistChanged(setlistId: string): void {
+    if (!this.active || this.active.setlistId !== setlistId) return;
+    this.emit("control", this.getState());
+  }
+
+  /**
+   * Refresh the session's items list from the current set list without
+   * changing the live page queue, current page, or queued item pages.
+   */
+  refreshItems(): LiveState {
+    if (!this.active) throw new Error("No live session");
+    const record = this.active;
+    if (!record.setlistId) return this.getState();
+    const { items, name } = resolveSetlistItems(record.setlistId);
+    const state = record.state;
+    const oldItems = record.items;
+    const oldCurrentId =
+      state.itemIndex >= 0 && state.itemIndex < oldItems.length
+        ? oldItems[state.itemIndex]?.itemId ?? null
+        : null;
+    const oldQueuedId =
+      state.queuedItemIndex != null && state.queuedItemIndex < oldItems.length
+        ? oldItems[state.queuedItemIndex]?.itemId ?? null
+        : null;
+    const returnIndex = record.transientReturnItemIndex;
+    const oldReturnId =
+      returnIndex != null && returnIndex >= 0 && returnIndex < oldItems.length
+        ? oldItems[returnIndex]?.itemId ?? null
+        : null;
+    const appendedIds = (state.appendedItems ?? []).map((index) =>
+      index >= 0 && index < oldItems.length ? oldItems[index]?.itemId ?? null : null,
+    );
+
+    const indexForId = (id: string | null): number =>
+      id ? items.findIndex((item) => item.itemId === id) : -1;
+
+    record.items = items;
+    record.setlistName = name;
+    state.setlistName = name;
+    state.items = summaries(items);
+
+    if (oldCurrentId) {
+      const nextIndex = indexForId(oldCurrentId);
+      state.itemIndex = nextIndex >= 0 ? nextIndex : -1;
+    } else if (!record.transient && state.itemIndex >= items.length) {
+      state.itemIndex = items.length ? items.length - 1 : 0;
+    }
+    if (oldReturnId) {
+      const nextReturn = indexForId(oldReturnId);
+      if (nextReturn >= 0) record.transientReturnItemIndex = nextReturn;
+    }
+    if (state.queuedItemIndex != null) {
+      const nextQueued = indexForId(oldQueuedId);
+      if (nextQueued >= 0) {
+        state.queuedItemIndex = nextQueued;
+        state.queuedTitle = items[nextQueued]?.title ?? state.queuedTitle;
+      } else {
+        state.queuedItemIndex = null;
+        state.queuedTitle = null;
+        state.queuedPages = [];
+        state.queuedMaxLines = null;
+        state.queuedOutOfDatePages = [];
+        state.stagePreview = false;
+      }
+    }
+    state.appendedItems = appendedIds
+      .map((id) => indexForId(id))
+      .filter((index) => index >= 0);
+
+    state.refreshChangeCount = 0;
+    state.version += 1;
+    state.updatedAt = now();
+    db.prepare("UPDATE service_sessions SET snapshot_json = ? WHERE id = ?").run(
+      JSON.stringify(record.items),
+      record.id,
+    );
+    this.persist();
+    this.broadcast();
+    return this.getState();
   }
 
   applyCurrent(setlistId: string, mode: LiveApplyMode, userId: string | null): LiveState {

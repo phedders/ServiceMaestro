@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  externalLinkDisplayLabel,
+  externalLinkSite,
   formatVerseOrder,
   isRepeatCountInstruction,
   italicizeRepeatInstructions,
@@ -16,6 +18,7 @@ import type {
   SiteScraperProviderSummary,
   Song,
   SongAsset,
+  SongExternalLink,
   OpenLpScan,
   SongHistory,
   SongImportDecision,
@@ -34,6 +37,10 @@ import { SaveButton } from "../components/SaveButton";
 import { LowercaseChordFixDialog } from "../components/LowercaseChordFixDialog";
 import { SiteSongDownloadPanel } from "../components/SiteSongDownloadPanel";
 import { SongFullscreenPreview } from "../components/SongFullscreenPreview";
+import {
+  ExternalLinkSiteIcon,
+  SongExternalLinksEditor,
+} from "../components/SongExternalLinksEditor";
 import { VerseOrderEditor } from "../components/VerseOrderEditor";
 import { changeList } from "../form-changes";
 import { ReadOnlyFieldset, usePageAccess } from "../page-access";
@@ -53,6 +60,7 @@ const EMPTY = {
   lyricsMarkdown: false,
   lyrics: "",
   songSelectInfo: "",
+  externalLinks: [] as SongExternalLink[],
 };
 
 function formFromSong(song: Song) {
@@ -67,6 +75,7 @@ function formFromSong(song: Song) {
     lyricsMarkdown: song.lyricsMarkdown,
     lyrics: song.lyrics,
     songSelectInfo: song.songSelectInfo ?? "",
+    externalLinks: song.externalLinks ?? [],
   };
 }
 
@@ -577,6 +586,11 @@ export default function SongsPage({
       before: baselineForm.songSelectInfo,
       after: form.songSelectInfo,
     },
+    {
+      label: "External links",
+      before: baselineForm.externalLinks.map((link) => link.url).join(", "),
+      after: form.externalLinks.map((link) => link.url).join(", "),
+    },
     { label: "Simplify page IDs", before: false, after: simplifyPageIds },
   ]);
   const duplicateFiles = (scan?.files ?? []).filter((file) => file.duplicate);
@@ -851,6 +865,13 @@ export default function SongsPage({
         lyricsMarkdown: form.lyricsMarkdown,
         lyrics: pageIds.lyrics,
         songSelectInfo: form.songSelectInfo.trim() || null,
+        externalLinks: form.externalLinks
+          .map((link) => ({
+            url: link.url.trim(),
+            label: link.label?.trim() || null,
+            provider: link.provider?.trim() || null,
+          }))
+          .filter((link) => link.url),
       };
       const result = selectedId
         ? await api.updateSong(selectedId, payload)
@@ -1275,6 +1296,22 @@ export default function SongsPage({
                   <span>
                     {song.author || "Unknown author"}
                     {song.key ? ` · ${song.key}` : ""}
+                    {song.externalLinks?.length > 0 && (
+                      <span
+                        className="song-row-links"
+                        title={song.externalLinks
+                          .map((link) => externalLinkDisplayLabel(link))
+                          .join(", ")}
+                      >
+                        {song.externalLinks.map((link, index) => (
+                          <ExternalLinkSiteIcon
+                            key={`${link.url}:${index}`}
+                            site={externalLinkSite(link.url, link.provider)}
+                            size={13}
+                          />
+                        ))}
+                      </span>
+                    )}
                   </span>
                 </span>
               </label>
@@ -1290,6 +1327,22 @@ export default function SongsPage({
                 <span>
                   {song.author || "Unknown author"}
                   {song.key ? ` · ${song.key}` : ""}
+                  {song.externalLinks?.length > 0 && (
+                    <span
+                      className="song-row-links"
+                      title={song.externalLinks
+                        .map((link) => externalLinkDisplayLabel(link))
+                        .join(", ")}
+                    >
+                      {song.externalLinks.map((link, index) => (
+                        <ExternalLinkSiteIcon
+                          key={`${link.url}:${index}`}
+                          site={externalLinkSite(link.url, link.provider)}
+                          size={13}
+                        />
+                      ))}
+                    </span>
+                  )}
                 </span>
               </button>
             ),
@@ -1443,6 +1496,13 @@ export default function SongsPage({
           </label>
 
         </div>
+
+        <SongExternalLinksEditor
+          value={form.externalLinks}
+          onChange={(externalLinks) => setForm({ ...form, externalLinks })}
+          songTitle={form.title}
+          songAuthor={form.author}
+        />
 
         <div className="lyrics-field" ref={lyricsRef}>
           <span className="field-label">Lyrics and chords</span>

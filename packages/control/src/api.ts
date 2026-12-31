@@ -32,6 +32,8 @@ import type {
   DisplayOutputEntry,
   DisplayOutputScope,
   DisplayViewLink,
+  ExternalLinkSearchProvider,
+  ExternalLinkSearchSuggestion,
   FontDownloadReport,
   FontLibraryStatus,
   FontOption,
@@ -352,6 +354,10 @@ export const api = {
     return request<{ songs: Song[] }>(`/api/songs${params.size ? `?${params}` : ""}`);
   },
   song: (id: string) => request<{ song: Song }>(`/api/songs/${id}`),
+  searchSongExternalLinks: (provider: ExternalLinkSearchProvider, q: string) =>
+    request<{ suggestions: ExternalLinkSearchSuggestion[] }>(
+      `/api/songs/external-links/search?provider=${encodeURIComponent(provider)}&q=${encodeURIComponent(q)}`,
+    ),
   songHistory: (id: string) =>
     request<{ history: SongHistory }>(`/api/songs/${id}/history`),
   songVersions: (id: string) =>
@@ -1217,6 +1223,7 @@ export const api = {
       body: JSON.stringify({ path, title }),
     }),
   stopLive: () => request<{ state: LiveState }>("/api/live/stop", { method: "POST" }),
+  refreshLive: () => request<{ state: LiveState }>("/api/live/refresh", { method: "POST" }),
   applyLive: (payload: { setlistId?: string; revisionId?: string; mode: "after-current" | "now" }) =>
     request<{ state: LiveState }>("/api/live/apply", {
       method: "POST",

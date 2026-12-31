@@ -39,4 +39,5 @@ export const EMPTY_LIVE: LiveState = {
   updatedAt: new Date(0).toISOString(),
   pendingUpdate: false,
   pendingRevision: null,
+  refreshChangeCount: 0,
 };

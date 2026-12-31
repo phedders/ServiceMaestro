@@ -31,6 +31,11 @@ import { addDefaultVerseTags } from "../lyrics.js";
 import { parseChordPro } from "../importers/index.js";
 import { getAppSettings } from "../settings.js";
 import { parsePageOverrides } from "../page-overrides.js";
+import {
+  parseSongExternalLinks,
+  searchExternalLinks,
+  serializeSongExternalLinks,
+} from "../external-links.js";
 import { findDuplicateGroups, findSongAlternatives } from "../song-matching.js";
 import {
   findAlternativeGroups,
@@ -69,6 +74,7 @@ interface SongRow {
   source_format: string | null;
   source_path: string | null;
   songselect_info: string | null;
+  external_links_json?: string | null;
   approved_by: string | null;
   approved_at: string | null;
   page_overrides_json?: string | null;
@@ -155,6 +161,7 @@ function mapSong(row: SongRow): Song {
     sourceFormat: row.source_format,
     sourcePath: row.source_path,
     songSelectInfo: row.songselect_info,
+    externalLinks: parseSongExternalLinks(row.external_links_json),
     approvedBy: row.approved_by ?? null,
     approvedAt: row.approved_at ?? null,
     pageOverrides: parsePageOverrides(row.page_overrides_json),
@@ -291,6 +298,32 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
       ),
     };
   });
+
+  app.get(
+    "/api/songs/external-links/search",
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const params = request.query as { provider?: string; q?: string };
+      const provider = params.provider?.trim().toLowerCase();
+      const query = params.q?.trim() ?? "";
+      if (provider !== "youtube" && provider !== "spotify") {
+        return reply.code(400).send({ error: "Choose YouTube or Spotify to search" });
+      }
+      if (!query) return reply.code(400).send({ error: "Enter a search query" });
+      if (query.length > 200) return reply.code(400).send({ error: "Search query is too long" });
+      try {
+        const suggestions = await searchExternalLinks(provider, query);
+        return { suggestions };
+      } catch (error) {
+        return reply.code(502).send({
+          error:
+            error instanceof Error
+              ? error.message
+              : `Could not search ${provider === "youtube" ? "YouTube" : "Spotify"}`,
+        });
+      }
+    },
+  );
 
   app.get("/api/songs/page-names", { preHandler: requireAuth }, async () => {
     const rows = db
@@ -682,8 +715,9 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
       db.prepare(
         `INSERT INTO songs
            (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
-            lyrics_markdown, songselect_info, approved_by, approved_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            lyrics_markdown, songselect_info, external_links_json, approved_by, approved_at,
+            created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         parsed.data.title,
@@ -696,6 +730,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         parsed.data.verseOrder ?? null,
         parsed.data.lyricsMarkdown ? 1 : 0,
         parsed.data.songSelectInfo ?? null,
+        serializeSongExternalLinks(parsed.data.externalLinks),
         approved ? request.user!.username : null,
         approved ? now : null,
         now,
@@ -736,7 +771,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
             : null;
       db.prepare(
         `UPDATE songs SET title = ?, alternate_titles = ?, author = ?, copyright = ?, ccli = ?, key = ?, lyrics = ?, verse_order = ?,
-           lyrics_markdown = ?, songselect_info = ?, approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?`,
+           lyrics_markdown = ?, songselect_info = ?, external_links_json = ?, approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?`,
       ).run(
         data.title ?? existing.title,
         data.alternateTitles !== undefined ? data.alternateTitles : existing.alternate_titles,
@@ -748,6 +783,9 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         data.verseOrder !== undefined ? data.verseOrder : existing.verse_order,
         data.lyricsMarkdown !== undefined ? (data.lyricsMarkdown ? 1 : 0) : existing.lyrics_markdown,
         data.songSelectInfo !== undefined ? data.songSelectInfo : existing.songselect_info,
+        data.externalLinks !== undefined
+          ? serializeSongExternalLinks(data.externalLinks)
+          : existing.external_links_json ?? null,
         approvedBy,
         approvedAt,
         now,

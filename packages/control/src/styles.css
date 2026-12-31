@@ -10552,3 +10552,356 @@ body.resizing-live-queue {
 .video-seek input[type="range"] {
   width: 100%;
 }
+
+/* Song external links */
+.external-links-field {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.external-links-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.external-links-search-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.external-links-search-buttons .button,
+.external-link-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.external-links-search-buttons .button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.external-link-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+
+.external-link-icon.youtube,
+.external-link-svg.youtube {
+  color: #ff4d4f;
+}
+
+.external-link-icon.spotify,
+.external-link-svg.spotify {
+  color: #1ed760;
+}
+
+.external-link-icon.other,
+.external-link-svg.other {
+  color: var(--muted);
+}
+
+.external-link-suggestions {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  border-radius: 10px;
+  padding: 8px;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+
+.external-link-suggestions-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.external-link-suggestions-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.external-link-suggestions .external-link-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.external-link-suggestion-list {
+  display: grid;
+  gap: 4px;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.external-link-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.external-link-suggestion:hover {
+  background: var(--accent-soft);
+  border-color: rgba(76, 194, 255, 0.35);
+}
+
+.external-link-suggestion-thumb {
+  width: 72px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 5px;
+  background: var(--bg);
+  flex: 0 0 auto;
+}
+
+.external-link-suggestion-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.external-link-suggestion-text strong,
+.external-link-suggestion-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.external-link-suggestion-text strong {
+  font-size: 0.82rem;
+}
+
+.external-link-suggestion-text small {
+  font-size: 0.72rem;
+}
+
+.external-link-suggestion-add {
+  font-size: 0.72rem;
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+
+.external-link-suggestions-error {
+  color: var(--danger);
+  font-size: 0.78rem;
+  padding: 2px 4px;
+}
+
+.external-link-suggestions-empty {
+  font-size: 0.78rem;
+  padding: 4px;
+}
+
+.external-link-list {
+  display: grid;
+  gap: 6px;
+}
+
+.external-link-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.external-link-row input {
+  min-width: 0;
+}
+
+.external-link-url {
+  flex: 2 1 220px;
+}
+
+.external-link-label {
+  flex: 1 1 150px;
+}
+
+.external-link-open,
+.external-link-remove {
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+
+.external-link-open-placeholder {
+  width: 46px;
+  flex: 0 0 auto;
+}
+
+.external-link-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.song-row-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.song-row-links .external-link-svg {
+  width: 13px;
+  height: 13px;
+}
+
+.refresh-live-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.refresh-live-button:hover:not(:disabled) {
+  background: rgba(76, 194, 255, 0.24);
+  border-color: var(--accent-strong);
+}
+
+.refresh-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #06121b;
+  font-size: 0.75em;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+/* External link action buttons and set-list overrides */
+.external-link-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.external-link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  max-width: 100%;
+}
+
+.external-link-button > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+
+.external-link-button-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.external-link-button-icon.youtube {
+  color: #ff4d4f;
+}
+
+.external-link-button-icon.spotify {
+  color: #1ed760;
+}
+
+.external-link-button-icon.other {
+  color: var(--muted);
+}
+
+.setlist-item-external-links {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  padding: 10px 12px;
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.setlist-item-external-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.setlist-item-external-heading > div {
+  display: grid;
+  gap: 3px;
+}
+
+.setlist-item-external-heading .hint {
+  margin: 0;
+}
+
+.musician-setlist-links,
+.musician-external-links {
+  display: grid;
+  gap: 7px;
+}
+
+.musician-setlist-links {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.musician-item-media-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  background: rgba(76, 194, 255, 0.06);
+  padding: 8px 14px;
+}
+
+.musician-item-media-links .musician-media-heading {
+  margin: 0;
+}
+
+.musician-item-media-links .external-link-buttons {
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.musician-external-links {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+  padding: 10px 12px;
+}

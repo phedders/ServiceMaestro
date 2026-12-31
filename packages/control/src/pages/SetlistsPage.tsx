@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   NO_BACKGROUND_ID,
   NO_STINGER_ID,
+  externalLinkDisplayLabel,
+  externalLinkSite,
   formatBiblePassageContent,
   formatBibleVerses,
   parseImageListContent,
@@ -19,6 +21,7 @@ import {
   type BiblePassage,
   type BibleTranslationInfo,
   type ChurchSuiteSyncPreview,
+  type ExternalLink,
   type ImageAsset,
   type LiveState,
   type PageSplitInfo,
@@ -51,6 +54,11 @@ import { PageContentEditor } from "../components/PageContentEditor";
 import { PageSplitDialog } from "../components/PageSplitDialog";
 import { RevisionDialog } from "../components/RevisionDialog";
 import { SaveButton } from "../components/SaveButton";
+import {
+  ExternalLinkButtons,
+  ExternalLinkSiteIcon,
+  SongExternalLinksEditor,
+} from "../components/SongExternalLinksEditor";
 import { VerseOrderEditor } from "../components/VerseOrderEditor";
 import { changeList } from "../form-changes";
 import { ReadOnlyFieldset, usePageAccess } from "../page-access";
@@ -122,6 +130,14 @@ function inheritedItemVerseOrder(
 function defaultItemVerseOrder(item: SetlistItem, song: Song | undefined): string {
   if (item.verseOrder?.trim()) return item.verseOrder;
   return inheritedItemVerseOrder(item, song, item.content ?? song?.lyrics ?? "");
+}
+
+function externalLinksOverrideDraft(
+  links: ExternalLink[] | null | undefined,
+): string {
+  if (links == null) return "Use song links";
+  if (!links.length) return "No links";
+  return links.map((link) => link.url).join(", ");
 }
 
 function previewLines(item: SetlistItem, song: Song | undefined): string {
@@ -252,6 +268,7 @@ interface ItemDraft {
   maxLinesOverride: number | null;
   verseOrder: string;
   verseOrderId: string;
+  externalLinksOverride: string;
   notes: string;
 }
 
@@ -283,6 +300,7 @@ function itemDraftFrom(item: SetlistItem, song: Song | undefined): ItemDraft {
     verseOrder: defaultItemVerseOrder(item, song),
     verseOrderId:
       song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
+    externalLinksOverride: externalLinksOverrideDraft(item.externalLinksOverride),
     notes: item.notes ?? "",
   };
 }
@@ -409,6 +427,9 @@ function ItemRow({
   const [verseOrderId, setVerseOrderId] = useState(
     song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
   );
+  const [externalLinksOverride, setExternalLinksOverride] = useState<ExternalLink[] | null>(
+    () => item.externalLinksOverride ?? null,
+  );
   const [notes, setNotes] = useState(item.notes ?? "");
   const [savedDraft, setSavedDraft] = useState<ItemDraft>(() => itemDraftFrom(item, song));
   const [saving, setSaving] = useState(false);
@@ -452,6 +473,7 @@ function ItemRow({
     setVerseOrderId(
       song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
     );
+    setExternalLinksOverride(item.externalLinksOverride ?? null);
     setNotes(item.notes ?? "");
     setPageSplits(item.pageSplits ?? {});
     setSavedDraft(itemDraftFrom(item, song));
@@ -589,6 +611,7 @@ function ItemRow({
     maxLinesOverride,
     verseOrder,
     verseOrderId,
+    externalLinksOverride: externalLinksOverrideDraft(externalLinksOverride),
     notes,
   };
   const contentLabel =
@@ -626,6 +649,11 @@ function ItemRow({
     },
     { label: "Verse order", before: savedDraft.verseOrder, after: currentDraft.verseOrder },
     { label: "Saved verse order", before: savedDraft.verseOrderId, after: currentDraft.verseOrderId },
+    {
+      label: "External media links",
+      before: savedDraft.externalLinksOverride,
+      after: currentDraft.externalLinksOverride,
+    },
     { label: "Notes", before: savedDraft.notes, after: currentDraft.notes },
   ]);
 
@@ -658,6 +686,7 @@ function ItemRow({
     setVerseOrderId(
       song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
     );
+    setExternalLinksOverride(item.externalLinksOverride ?? null);
     setNotes(item.notes ?? "");
     setSavedDraft(itemDraftFrom(item, song));
   }
@@ -757,6 +786,20 @@ function ItemRow({
       verseOrder: verseOrderOverride
         ? formatVerseOrder(parseVerseOrder(verseOrder))
         : null,
+      ...(item.kind === "song"
+        ? {
+            externalLinksOverride:
+              externalLinksOverride === null
+                ? null
+                : externalLinksOverride
+                    .map((link) => ({
+                      url: link.url.trim(),
+                      label: link.label?.trim() || null,
+                      provider: link.provider?.trim() || null,
+                    }))
+                    .filter((link) => link.url),
+          }
+        : {}),
       notes: notes || null,
       backgroundId: backgroundId || null,
       ...stingerFields(),
@@ -1862,6 +1905,54 @@ function ItemRow({
               />
             </label>
           </div>
+          {item.kind === "song" && (
+            <div className="setlist-item-external-links">
+              <div className="setlist-item-external-heading">
+                <div>
+                  <strong>External media links for musicians</strong>
+                  <p className="hint">
+                    {externalLinksOverride === null
+                      ? "Currently inheriting the external media links from the song library."
+                      : "These links replace the song library links for this set list only."}
+                  </p>
+                </div>
+                {externalLinksOverride === null ? (
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    onClick={() => setExternalLinksOverride(song?.externalLinks ?? [])}
+                    title="Replace the song library external links for this service"
+                  >
+                    Override for this service
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    onClick={() => setExternalLinksOverride(null)}
+                    title="Remove the set-list override and use the song library links again"
+                  >
+                    Use song links
+                  </button>
+                )}
+              </div>
+              {externalLinksOverride === null ? (
+                (song?.externalLinks ?? []).length ? (
+                  <ExternalLinkButtons links={song?.externalLinks ?? []} />
+                ) : (
+                  <p className="hint">This song has no external media links in the song library.</p>
+                )
+              ) : (
+                <SongExternalLinksEditor
+                  value={externalLinksOverride}
+                  onChange={setExternalLinksOverride}
+                  songTitle={title || song?.title}
+                  songAuthor={song?.author ?? undefined}
+                  label="Set-list override links"
+                />
+              )}
+            </div>
+          )}
             </>
           )}
           <div className="setlist-item-edit-actions">
@@ -2043,6 +2134,7 @@ export default function SetlistsPage({
   const [serviceDate, setServiceDate] = useState(today());
   const [serviceTime, setServiceTime] = useState("");
   const [notes, setNotes] = useState("");
+  const [externalLinks, setExternalLinks] = useState<ExternalLink[]>([]);
   const [backgroundId, setBackgroundId] = useState("");
   const [stingerId, setStingerId] = useState("");
   const [syncChurchSuite, setSyncChurchSuite] = useState(false);
@@ -2246,6 +2338,7 @@ export default function SetlistsPage({
     setServiceDate(result.setlist.serviceDate);
     setServiceTime(result.setlist.serviceTime ?? "");
     setNotes(result.setlist.notes ?? "");
+    setExternalLinks(result.setlist.externalLinks ?? []);
     setBackgroundId(result.setlist.backgroundId ?? "");
     setStingerId(result.setlist.stingerId ?? "");
     setSyncChurchSuite(result.setlist.syncChurchSuite);
@@ -2462,6 +2555,13 @@ export default function SetlistsPage({
         serviceDate,
         serviceTime: serviceTime || null,
         notes: notes || null,
+        externalLinks: externalLinks
+          .map((link) => ({
+            url: link.url.trim(),
+            label: link.label?.trim() || null,
+            provider: link.provider?.trim() || null,
+          }))
+          .filter((link) => link.url),
         backgroundId: backgroundId || null,
         stingerId: stingerId || null,
         syncChurchSuite,
@@ -2962,6 +3062,11 @@ export default function SetlistsPage({
         },
         { label: "Notes", before: detail.notes ?? "", after: notes },
         {
+          label: "External links",
+          before: (detail.externalLinks ?? []).map((link) => link.url).join(", "),
+          after: externalLinks.map((link) => link.url).join(", "),
+        },
+        {
           label: "Background",
           before: detail.backgroundId ?? "",
           after: backgroundId,
@@ -3056,6 +3161,22 @@ export default function SetlistsPage({
                     {compactDate(setlist.serviceDate)}
                     {setlist.serviceTime ? ` · ${setlist.serviceTime}` : ""} ·{" "}
                     {setlist.itemCount} items
+                    {setlist.externalLinks?.length > 0 && (
+                      <span
+                        className="song-row-links"
+                        title={setlist.externalLinks
+                          .map((link) => externalLinkDisplayLabel(link))
+                          .join(", ")}
+                      >
+                        {setlist.externalLinks.map((link, index) => (
+                          <ExternalLinkSiteIcon
+                            key={`${link.url}:${index}`}
+                            site={externalLinkSite(link.url, link.provider)}
+                            size={13}
+                          />
+                        ))}
+                      </span>
+                    )}
                   </span>
                 </div>
               </label>
@@ -3080,6 +3201,22 @@ export default function SetlistsPage({
                   {compactDate(setlist.serviceDate)}
                   {setlist.serviceTime ? ` · ${setlist.serviceTime}` : ""} ·{" "}
                   {setlist.itemCount} items
+                  {setlist.externalLinks?.length > 0 && (
+                    <span
+                      className="song-row-links"
+                      title={setlist.externalLinks
+                        .map((link) => externalLinkDisplayLabel(link))
+                        .join(", ")}
+                    >
+                      {setlist.externalLinks.map((link, index) => (
+                        <ExternalLinkSiteIcon
+                          key={`${link.url}:${index}`}
+                          site={externalLinkSite(link.url, link.provider)}
+                          size={13}
+                        />
+                      ))}
+                    </span>
+                  )}
                 </span>
               </button>
             ),
@@ -3628,6 +3765,13 @@ export default function SetlistsPage({
               className="button ghost"
             />
           </div>
+
+          <SongExternalLinksEditor
+            value={externalLinks}
+            onChange={setExternalLinks}
+            songTitle={name}
+            label="External media links"
+          />
 
           <div className="items">
             {detail.items.map((item, index) => (

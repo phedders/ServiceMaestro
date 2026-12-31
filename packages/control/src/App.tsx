@@ -814,6 +814,20 @@ export default function App() {
     }
   };
 
+  const refreshLiveSession = async () => {
+    if (!canWriteLive) return;
+    try {
+      const result = await api.refreshLive();
+      setLive(result.state);
+      notify("Live session items refreshed");
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not refresh live session items",
+        "error",
+      );
+    }
+  };
+
   const logout = async () => {
     await api.logout().catch(() => undefined);
     setUser(null);
@@ -1955,6 +1969,21 @@ export default function App() {
             >
               {topbarMode ? "Side menu" : "Top menu"}
             </button>
+            {live.status !== "idle" && live.refreshChangeCount > 0 && (
+              <button
+                className="button refresh-live-button"
+                onClick={() => void refreshLiveSession()}
+                disabled={!canWriteLive}
+                title={
+                  canWriteLive
+                    ? "The set list has changed. Refresh the live items list without changing the current page queue."
+                    : "Read-only access to live control"
+                }
+              >
+                Refresh
+                <span className="refresh-count">+{live.refreshChangeCount}</span>
+              </button>
+            )}
             {live.status !== "idle" && (
               <button
                 className="button danger"

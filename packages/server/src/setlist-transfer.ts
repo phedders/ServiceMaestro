@@ -15,6 +15,12 @@ import { getAsset, listAssets, saveAsset } from "./assets.js";
 import { addDefaultVerseTags } from "./lyrics.js";
 import { exportTarpBundle, importTarpBundle, tarpBundleSchema } from "./tarp-export.js";
 import { parseSongVersions, songVersionExists } from "./song-versions.js";
+import {
+  parseSongExternalLinkOverride,
+  parseSongExternalLinks,
+  serializeSongExternalLinkOverride,
+  serializeSongExternalLinks,
+} from "./external-links.js";
 
 const FORMAT = "sm.setlist";
 const FORMAT_VERSION = 1;
@@ -31,6 +37,15 @@ const songSchema = z.object({
   verseOrder: z.string().nullable().optional(),
   lyricsMarkdown: z.boolean().optional(),
   songSelectInfo: z.string().nullable().optional(),
+  externalLinks: z
+    .array(
+      z.object({
+        url: z.string(),
+        label: z.string().nullable().optional(),
+        provider: z.string().nullable().optional(),
+      }),
+    )
+    .optional(),
   source: z.string().nullable().optional(),
   sourceRef: z.string().nullable().optional(),
   approvedBy: z.string().nullable().optional(),
@@ -53,6 +68,16 @@ const itemSchema = z.object({
   maxLinesOverride: z.number().int().nullable().optional(),
   verseOrder: z.string().nullable().optional(),
   songVersionId: z.string().nullable().optional(),
+  externalLinksOverride: z
+    .array(
+      z.object({
+        url: z.string(),
+        label: z.string().nullable().optional(),
+        provider: z.string().nullable().optional(),
+      }),
+    )
+    .nullable()
+    .optional(),
   notes: z.string().nullable().optional(),
   content: z.string().nullable().optional(),
   contentSource: z.enum(["text", "bible"]).optional(),
@@ -102,6 +127,15 @@ const manifestSchema = z.object({
     serviceDate: z.string(),
     serviceTime: z.string().nullable().optional(),
     notes: z.string().nullable().optional(),
+    externalLinks: z
+      .array(
+        z.object({
+          url: z.string(),
+          label: z.string().nullable().optional(),
+          provider: z.string().nullable().optional(),
+        }),
+      )
+      .optional(),
     backgroundId: z.string().nullable().optional(),
     stingerId: z.string().nullable().optional(),
     churchsuitePlanId: z.number().int().positive().nullable().optional(),
@@ -193,6 +227,7 @@ function songRow(id: string): {
   verse_order: string | null;
   lyrics_markdown: number;
   songselect_info: string | null;
+  external_links_json?: string | null;
   source: string;
   source_ref: string | null;
   approved_by: string | null;
@@ -202,7 +237,7 @@ function songRow(id: string): {
 } | undefined {
   return db
     .prepare(
-      "SELECT id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order, lyrics_markdown, songselect_info, source, source_ref, approved_by, approved_at, versions_json, head_version_id FROM songs WHERE id = ?",
+      "SELECT id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order, lyrics_markdown, songselect_info, external_links_json, source, source_ref, approved_by, approved_at, versions_json, head_version_id FROM songs WHERE id = ?",
     )
     .get(id) as
     | {
@@ -217,6 +252,7 @@ function songRow(id: string): {
         verse_order: string | null;
         lyrics_markdown: number;
         songselect_info: string | null;
+        external_links_json?: string | null;
         source: string;
         source_ref: string | null;
         approved_by: string | null;
@@ -250,6 +286,7 @@ export function buildSetlistExport(
         service_date: string;
         service_time: string | null;
         notes: string | null;
+        external_links_json?: string | null;
         background_id: string | null;
         stinger_id: string | null;
         churchsuite_plan_id: number | null;
@@ -281,6 +318,7 @@ export function buildSetlistExport(
     max_lines_override: number | null;
     verse_order: string | null;
     song_version_id: string | null;
+    external_links_override_json?: string | null;
     notes: string | null;
     churchsuite_item_id: number | null;
     churchsuite_snapshot: string | null;
@@ -329,6 +367,9 @@ export function buildSetlistExport(
         maxLinesOverride: row.max_lines_override ?? null,
         verseOrder: row.verse_order,
         songVersionId: row.song_version_id ?? null,
+        externalLinksOverride: parseSongExternalLinkOverride(
+          row.external_links_override_json ?? null,
+        ),
         notes: row.notes,
         content: row.content,
         format: null,
@@ -351,6 +392,7 @@ export function buildSetlistExport(
               verseOrder: song.verse_order,
               lyricsMarkdown: Boolean(song.lyrics_markdown),
               songSelectInfo: song.songselect_info,
+              externalLinks: parseSongExternalLinks(song.external_links_json),
               source: song.source,
               sourceRef: song.source_ref,
               approvedBy: song.approved_by,
@@ -437,6 +479,7 @@ export function buildSetlistExport(
       serviceDate: setlist.service_date,
       serviceTime: setlist.service_time,
       notes: setlist.notes,
+      externalLinks: parseSongExternalLinks(setlist.external_links_json),
       backgroundId: setlist.background_id,
       stingerId: setlist.stinger_id,
       churchsuitePlanId: setlist.churchsuite_plan_id ?? null,
@@ -554,15 +597,17 @@ export function importSetlistFile(
 
   db.prepare(
     `INSERT INTO setlists
-     (id, name, service_date, service_time, notes, background_id, stinger_id,
-      churchsuite_plan_id, source, churchsuite_sync, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     (id, name, service_date, service_time, notes, external_links_json,
+      background_id, stinger_id, churchsuite_plan_id, source, churchsuite_sync,
+      created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     setlistId,
     name,
     manifest.setlist.serviceDate,
     manifest.setlist.serviceTime ?? null,
     manifest.setlist.notes ?? null,
+    serializeSongExternalLinks(manifest.setlist.externalLinks),
     manifest.setlist.backgroundId ?? null,
     manifest.setlist.stingerId ?? null,
     churchsuitePlanId,
@@ -577,9 +622,9 @@ export function importSetlistFile(
      (id, setlist_id, position, kind, song_id, title, content, content_source,
       text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-      page_splits_json, verse_order, song_version_id, notes, churchsuite_item_id,
-      churchsuite_snapshot)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      page_splits_json, verse_order, song_version_id, external_links_override_json,
+      notes, churchsuite_item_id, churchsuite_snapshot)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   let importedItems = 0;
@@ -610,9 +655,10 @@ export function importSetlistFile(
         db.prepare(
           `INSERT INTO songs
            (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
-            lyrics_markdown, songselect_info, source, source_ref, approved_by, approved_at,
-            source_format, source_path, versions_json, head_version_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', NULL, ?, ?, ?, ?)`,
+            lyrics_markdown, songselect_info, external_links_json, source, source_ref,
+            approved_by, approved_at, source_format, source_path, versions_json,
+            head_version_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', NULL, ?, ?, ?, ?)`,
         ).run(
           songId,
           item.song.title,
@@ -625,6 +671,7 @@ export function importSetlistFile(
           item.song.verseOrder ?? null,
           item.song.lyricsMarkdown ? 1 : 0,
           item.song.songSelectInfo ?? null,
+          serializeSongExternalLinks(item.song.externalLinks),
           item.song.source ?? "import",
           item.song.sourceRef ?? null,
           item.song.approvedBy ?? null,
@@ -685,6 +732,7 @@ export function importSetlistFile(
       songVersionExists(songId, item.songVersionId)
         ? item.songVersionId
         : null,
+      serializeSongExternalLinkOverride(item.externalLinksOverride),
       item.notes ?? null,
       item.churchsuiteItemId ?? null,
       item.churchsuiteSnapshot ?? null,

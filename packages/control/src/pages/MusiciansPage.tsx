@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  externalLinkDisplayLabel,
+  externalLinkSite,
   normalizeSearchText,
   parseImageListContent,
   type DisplayViewLink,
@@ -14,6 +16,10 @@ import { FullscreenButton } from "../components/FullscreenButton";
 import { RenderedLyrics } from "../components/RenderedLyrics";
 import { transposeKey } from "../chords";
 import { PdfViewer } from "../components/PdfViewer";
+import {
+  ExternalLinkButtons,
+  ExternalLinkSiteIcon,
+} from "../components/SongExternalLinksEditor";
 import { compactDate, pickCurrentSetlist } from "../service-date";
 import { downloadBlob } from "../site-download";
 
@@ -587,6 +593,15 @@ export default function MusiciansPage({
                 </div>
               </div>
 
+              {detail.externalLinks?.length > 0 && (
+                <div className="musician-setlist-links">
+                  <div className="musician-media-heading">
+                    <strong>Set-list media</strong>
+                  </div>
+                  <ExternalLinkButtons links={detail.externalLinks} />
+                </div>
+              )}
+
               <div className="musician-items">
                 {detail.items.map((item) => {
                   const songAssets = item.songId ? assets[item.songId] ?? [] : [];
@@ -599,6 +614,10 @@ export default function MusiciansPage({
                       ? null
                       : assetForMedia(songAssets, mediaType);
                   const isSelected = item.id === selectedItem;
+                  const externalLinks =
+                    item.externalLinksOverride != null
+                      ? item.externalLinksOverride
+                      : song?.externalLinks ?? [];
                   const showTranspose = item.kind === "song" || item.kind === "text";
                   return (
                     <article key={item.id} className={`musician-item ${isSelected ? "selected" : ""}`}>
@@ -643,6 +662,18 @@ export default function MusiciansPage({
                           </div>
                         )}
                       </div>
+
+                      {item.kind === "song" && externalLinks.length > 0 && (
+                        <div className="musician-item-media-links">
+                          <div className="musician-media-heading">
+                            <strong>External media</strong>
+                            {item.externalLinksOverride != null && (
+                              <span className="local-badge">Set-list override</span>
+                            )}
+                          </div>
+                          <ExternalLinkButtons links={externalLinks} />
+                        </div>
+                      )}
 
                       {(expandAll || isSelected) && (
                         <div className="musician-item-body">
@@ -775,6 +806,22 @@ export default function MusiciansPage({
                       ]
                         .filter(Boolean)
                         .join(" · ") || "Song"}
+                      {song.externalLinks?.length > 0 && (
+                        <span
+                          className="song-row-links"
+                          title={song.externalLinks
+                            .map((link) => externalLinkDisplayLabel(link))
+                            .join(", ")}
+                        >
+                          {song.externalLinks.map((link, index) => (
+                            <ExternalLinkSiteIcon
+                              key={`${link.url}:${index}`}
+                              site={externalLinkSite(link.url, link.provider)}
+                              size={13}
+                            />
+                          ))}
+                        </span>
+                      )}
                     </span>
                   </button>
                 ))}
@@ -811,6 +858,14 @@ export default function MusiciansPage({
                     <FullscreenButton targetRef={viewerRef} />
                   </div>
                 </div>
+                {selectedAllSong.externalLinks?.length > 0 && (
+                  <div className="musician-external-links">
+                    <div className="musician-media-heading">
+                      <strong>External media</strong>
+                    </div>
+                    <ExternalLinkButtons links={selectedAllSong.externalLinks} />
+                  </div>
+                )}
                 <RenderedLyrics
                   text={selectedAllSong.lyrics || "Lyrics are not available for this song."}
                   semitones={allSongsSemitones}

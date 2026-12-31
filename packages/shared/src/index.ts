@@ -375,6 +375,71 @@ export interface SongVersion extends SongVersionSummary {
   pageOverrides?: Record<string, PageOverride>;
 }
 
+export interface SongExternalLink {
+  url: string;
+  label?: string | null;
+  /** Free-form provider id such as youtube or spotify; inferred from the URL when omitted. */
+  provider?: string | null;
+}
+
+export type ExternalLink = SongExternalLink;
+
+export type ExternalLinkSearchProvider = "youtube" | "spotify";
+
+export interface ExternalLinkSearchSuggestion {
+  provider: ExternalLinkSearchProvider;
+  title: string;
+  subtitle: string | null;
+  url: string;
+  thumbnailUrl: string | null;
+}
+
+export type ExternalLinkSite = "youtube" | "spotify" | "other";
+
+/** Identify the site an external link points at, using the stored provider or URL host. */
+export function externalLinkSite(
+  url: string,
+  explicitProvider?: string | null,
+): ExternalLinkSite {
+  const explicit = explicitProvider?.trim().toLowerCase() ?? "";
+  if (explicit === "youtube" || explicit === "youtu.be") return "youtube";
+  if (explicit === "spotify") return "spotify";
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    if (
+      host === "youtube.com" ||
+      host.endsWith(".youtube.com") ||
+      host === "youtu.be" ||
+      host.endsWith(".youtu.be")
+    ) {
+      return "youtube";
+    }
+    if (
+      host === "spotify.com" ||
+      host.endsWith(".spotify.com") ||
+      host === "spotify.link"
+    ) {
+      return "spotify";
+    }
+  } catch {
+    // Invalid or relative URLs fall back to a generic link.
+  }
+  return "other";
+}
+
+export function externalLinkDisplayLabel(link: SongExternalLink): string {
+  const label = link.label?.trim();
+  if (label) return label;
+  const site = externalLinkSite(link.url, link.provider);
+  if (site === "youtube") return "YouTube";
+  if (site === "spotify") return "Spotify";
+  try {
+    return new URL(link.url).hostname.replace(/^www\./, "");
+  } catch {
+    return link.url;
+  }
+}
+
 export interface Song {
   id: string;
   title: string;
@@ -387,6 +452,7 @@ export interface Song {
   verseOrder: string | null;
   lyricsMarkdown: boolean;
   songSelectInfo: string | null;
+  externalLinks: SongExternalLink[];
   verseOrders: SongVerseOrder[];
   priority: number;
   differentFromIds: string[];
@@ -733,6 +799,8 @@ export interface SetlistItem {
   verseOrder: string | null;
   songVersionId: string | null;
   songHeadVersionId?: string | null;
+  /** Overrides the song's external links for musicians; null inherits the song links. */
+  externalLinksOverride?: ExternalLink[] | null;
   notes: string | null;
   pageOverrides?: Record<string, PageOverride>;
   pageSplits?: PageSplitSettings;
@@ -746,6 +814,7 @@ export interface SetlistSummary {
   serviceDate: string;
   serviceTime: string | null;
   notes: string | null;
+  externalLinks: ExternalLink[];
   backgroundId: string | null;
   stingerId: string | null;
   churchsuitePlanId: number | null;
@@ -2589,6 +2658,8 @@ export interface LiveState {
   updatedAt: string;
   pendingUpdate: boolean;
   pendingRevision: number | null;
+  /** Number of set-list item changes waiting to be refreshed into the live items list. */
+  refreshChangeCount: number;
 }
 
 export interface LayoutItem {
@@ -3770,6 +3841,24 @@ export const chordProPreviewSchema = z.object({
   content: z.string().min(1).max(500_000),
 });
 
+export const songExternalLinkSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .refine((value) => {
+      try {
+        const parsed = new URL(value);
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+      } catch {
+        return false;
+      }
+    }, "Enter a valid http or https link"),
+  label: z.string().trim().max(200).optional().nullable(),
+  provider: z.string().trim().max(50).optional().nullable(),
+});
+
 export const songInputSchema = z.object({
   title: z.string().trim().min(1).max(300),
   alternateTitles: z.string().trim().max(2000).optional().nullable(),
@@ -3781,6 +3870,7 @@ export const songInputSchema = z.object({
   verseOrder: z.string().trim().max(1000).optional().nullable(),
   lyricsMarkdown: z.boolean().optional(),
   songSelectInfo: z.string().trim().max(20_000).optional().nullable(),
+  externalLinks: z.array(songExternalLinkSchema).max(50).optional(),
   approved: z.boolean().optional(),
 });
 
@@ -3832,6 +3922,7 @@ export const setlistInputSchema = z.object({
   serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   serviceTime: z.string().trim().max(10).optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
+  externalLinks: z.array(songExternalLinkSchema).max(50).optional(),
   backgroundId: z.string().trim().max(100).optional().nullable(),
   stingerId: z.string().trim().max(100).optional().nullable(),
   syncChurchSuite: z.boolean().optional(),
@@ -3867,6 +3958,7 @@ export const setlistItemInputSchema = z.object({
     .optional(),
   verseOrder: z.string().trim().max(1000).optional().nullable(),
   songVersionId: z.string().trim().max(100).optional().nullable(),
+  externalLinksOverride: z.array(songExternalLinkSchema).max(50).nullable().optional(),
   notes: z.string().trim().max(2000).optional().nullable(),
   confirmUnapprovedSong: z.boolean().optional(),
 });

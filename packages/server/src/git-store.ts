@@ -23,6 +23,11 @@ import { getAppSettings, getGitSettings } from "./settings.js";
 import { buildSetlistExport, parseSetlistFile, type SetlistManifest } from "./setlist-transfer.js";
 import { reloadBibleCatalog, setBibleDir } from "./bible.js";
 import { addDefaultVerseTags } from "./lyrics.js";
+import {
+  parseSongExternalLinks,
+  serializeSongExternalLinkOverride,
+  serializeSongExternalLinks,
+} from "./external-links.js";
 import { getDisplayConfig } from "./display-config.js";
 import { sharedDisplayOutputs } from "./display-outputs.js";
 import { getBackgroundColors } from "./backgrounds.js";
@@ -79,6 +84,15 @@ const songFileSchema = z.object({
   verseOrder: z.string().nullable().optional(),
   lyricsMarkdown: z.boolean().optional(),
   songSelectInfo: z.string().nullable().optional(),
+  externalLinks: z
+    .array(
+      z.object({
+        url: z.string(),
+        label: z.string().nullable().optional(),
+        provider: z.string().nullable().optional(),
+      }),
+    )
+    .optional(),
   source: z.string().nullable().optional(),
   sourceRef: z.string().nullable().optional(),
   approvedBy: z.string().nullable().optional(),
@@ -490,6 +504,7 @@ function songJson(id: string): string | null {
         verse_order: string | null;
         lyrics_markdown: number;
         songselect_info: string | null;
+        external_links_json: string | null;
         source: string;
         source_ref: string | null;
         approved_by: string | null;
@@ -534,6 +549,7 @@ function songJson(id: string): string | null {
       verseOrder: row.verse_order,
       lyricsMarkdown: Boolean(row.lyrics_markdown),
       songSelectInfo: row.songselect_info ?? null,
+      externalLinks: parseSongExternalLinks(row.external_links_json),
       source: row.source ?? "manual",
       sourceRef: row.source_ref ?? null,
       approvedBy: row.approved_by ?? null,
@@ -641,13 +657,15 @@ function importSetlist(manifest: SetlistManifest): void {
   if (existing) {
     db.prepare(
       `UPDATE setlists SET name = ?, service_date = ?, service_time = ?, notes = ?,
-       background_id = ?, stinger_id = ?, churchsuite_plan_id = ?, source = ?,
-       churchsuite_sync = ?, archived_at = ?, updated_at = ? WHERE id = ?`,
+       external_links_json = ?, background_id = ?, stinger_id = ?,
+       churchsuite_plan_id = ?, source = ?, churchsuite_sync = ?, archived_at = ?,
+       updated_at = ? WHERE id = ?`,
     ).run(
       manifest.setlist.name,
       manifest.setlist.serviceDate,
       manifest.setlist.serviceTime ?? null,
       manifest.setlist.notes ?? null,
+      serializeSongExternalLinks(manifest.setlist.externalLinks),
       manifest.setlist.backgroundId ?? null,
       manifest.setlist.stingerId ?? null,
       churchsuitePlanId,
@@ -661,15 +679,17 @@ function importSetlist(manifest: SetlistManifest): void {
   } else {
     db.prepare(
       `INSERT INTO setlists
-       (id, name, service_date, service_time, notes, background_id, stinger_id,
-        churchsuite_plan_id, source, churchsuite_sync, archived_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, name, service_date, service_time, notes, external_links_json,
+        background_id, stinger_id, churchsuite_plan_id, source, churchsuite_sync,
+        archived_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       manifest.setlist.name,
       manifest.setlist.serviceDate,
       manifest.setlist.serviceTime ?? null,
       manifest.setlist.notes ?? null,
+      serializeSongExternalLinks(manifest.setlist.externalLinks),
       manifest.setlist.backgroundId ?? null,
       manifest.setlist.stingerId ?? null,
       churchsuitePlanId,
@@ -686,8 +706,9 @@ function importSetlist(manifest: SetlistManifest): void {
      (id, setlist_id, position, kind, song_id, title, content, content_source,
       text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
-      page_splits_json, verse_order, song_version_id, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      page_splits_json, verse_order, song_version_id, external_links_override_json,
+      notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   for (const item of manifest.items) {
@@ -767,6 +788,7 @@ function importSetlist(manifest: SetlistManifest): void {
       songVersionExists(songId, item.songVersionId)
         ? item.songVersionId
         : null,
+      serializeSongExternalLinkOverride(item.externalLinksOverride),
       item.notes ?? null,
     );
   }
@@ -788,7 +810,8 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
       if (existing) {
         db.prepare(
           `UPDATE songs SET title = ?, alternate_titles = ?, author = ?, copyright = ?, ccli = ?, key = ?, lyrics = ?,
-             verse_order = ?, lyrics_markdown = ?, songselect_info = ?, source = COALESCE(?, source),
+             verse_order = ?, lyrics_markdown = ?, songselect_info = ?, external_links_json = ?,
+             source = COALESCE(?, source),
              source_ref = COALESCE(?, source_ref), approved_by = ?, approved_at = ?,
              priority = ?, different_from_ids = ?, archived_at = ?,
              versions_json = COALESCE(?, versions_json),
@@ -805,6 +828,7 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
           song.verseOrder ?? null,
           song.lyricsMarkdown ? 1 : 0,
           song.songSelectInfo ?? null,
+          serializeSongExternalLinks(song.externalLinks),
           song.source ?? null,
           song.sourceRef ?? null,
           song.approvedBy ?? null,
@@ -821,10 +845,10 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
         db.prepare(
           `INSERT INTO songs
            (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
-            lyrics_markdown, songselect_info, source, source_ref, approved_by, approved_at,
-            priority, different_from_ids, source_format, source_path, archived_at,
-            versions_json, head_version_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'git', NULL, ?, ?, ?, ?, ?)`,
+            lyrics_markdown, songselect_info, external_links_json, source, source_ref,
+            approved_by, approved_at, priority, different_from_ids, source_format,
+            source_path, archived_at, versions_json, head_version_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'git', NULL, ?, ?, ?, ?, ?)`,
         ).run(
           song.id,
           song.title,
@@ -837,6 +861,7 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
           song.verseOrder ?? null,
           song.lyricsMarkdown ? 1 : 0,
           song.songSelectInfo ?? null,
+          serializeSongExternalLinks(song.externalLinks),
           song.source ?? "git",
           song.sourceRef ?? null,
           song.approvedBy ?? null,
