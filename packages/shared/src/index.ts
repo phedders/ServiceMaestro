@@ -2589,6 +2589,8 @@ export interface LiveState {
   updatedAt: string;
   pendingUpdate: boolean;
   pendingRevision: number | null;
+  /** Number of set-list item changes not yet reflected in the live item list. */
+  refreshChangeCount: number;
 }
 
 export interface LayoutItem {
@@ -3898,6 +3900,7 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("goto"), itemIndex: z.number().int().min(0).optional(), pageIndex: z.number().int().min(0).optional() }),
   z.object({ type: z.literal("queueItem"), itemIndex: z.number().int().min(0) }),
   z.object({ type: z.literal("appendItem"), itemIndex: z.number().int().min(0) }),
+  z.object({ type: z.literal("refreshItems") }),
   z.object({ type: z.literal("blank"), value: z.boolean().optional() }),
   z.object({ type: z.literal("transpose"), delta: z.number().int().min(-12).max(12) }),
   z.object({ type: z.literal("maxLines"), value: z.number().int().min(1).max(30) }),

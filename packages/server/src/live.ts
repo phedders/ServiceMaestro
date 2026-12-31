@@ -207,6 +207,7 @@ export function idleState(): LiveState {
     updatedAt: now(),
     pendingUpdate: false,
     pendingRevision: null,
+    refreshChangeCount: 0,
   };
 }
 
@@ -217,6 +218,38 @@ function summaries(items: SnapshotItem[]): LiveState["items"] {
     title: item.title,
     notes: item.notes,
   }));
+}
+
+function refreshItemSignature(item: SnapshotItem): string {
+  return JSON.stringify([
+    item.kind,
+    item.itemId ?? null,
+    item.songId ?? null,
+    item.songVersionId ?? null,
+    item.title,
+    item.lyrics ?? null,
+    item.content ?? null,
+    item.lyricsMarkdown ?? null,
+    item.key ?? null,
+    item.keyOverride ?? null,
+    item.transpose,
+    item.maxLines,
+    item.maxLinesOverride ?? null,
+    item.verseOrder ?? null,
+    item.verseOrderSource ?? null,
+    item.backgroundId ?? null,
+    item.stingerId ?? null,
+    item.stingerPageOverrides ?? null,
+    item.pageOverrides ?? null,
+    item.sourcePageOverrides ?? null,
+    item.pageSplits ?? null,
+    item.notes ?? null,
+    item.format ?? null,
+    item.textAlign ?? null,
+    item.imageFit ?? null,
+    item.rotation ?? null,
+    item.contentSource ?? null,
+  ]);
 }
 
 function itemText(item: SnapshotItem | undefined): string {
@@ -946,6 +979,7 @@ class LiveService {
     const state = this.active.state;
     state.pendingUpdate = Boolean(this.active.pending);
     state.pendingRevision = this.active.pending?.revisionNo ?? null;
+    state.refreshChangeCount = this.refreshChangeCount();
     state.displayConfig = config;
     const item = this.active.transient ?? this.active.items[state.itemIndex];
     const queuedItem =
@@ -979,6 +1013,166 @@ class LiveService {
       displayConfig: config,
       autoplay: this.currentAutoplayState(),
     };
+  }
+
+  private currentSetlistItems(): SnapshotItem[] | null {
+    const setlistId = this.active?.setlistId;
+    if (!setlistId) return null;
+    try {
+      return resolveSetlistItems(setlistId).items;
+    } catch {
+      return null;
+    }
+  }
+
+  private refreshChangeCount(): number {
+    const record = this.active;
+    if (!record) return 0;
+    const currentItems = this.currentSetlistItems();
+    if (!currentItems) return 0;
+    const previousById = new Map<string, { item: SnapshotItem; index: number }>();
+    record.items.forEach((item, index) => {
+      if (item.itemId) previousById.set(item.itemId, { item, index });
+    });
+    const currentIds = new Set(
+      currentItems
+        .map((item) => item.itemId)
+        .filter((id): id is string => Boolean(id)),
+    );
+    let count = 0;
+    currentItems.forEach((item, index) => {
+      const previous = item.itemId ? previousById.get(item.itemId) : undefined;
+      if (!previous) {
+        count += 1;
+        return;
+      }
+      if (
+        previous.index !== index ||
+        refreshItemSignature(previous.item) !== refreshItemSignature(item)
+      ) {
+        count += 1;
+      }
+    });
+    for (const id of previousById.keys()) {
+      if (!currentIds.has(id)) count += 1;
+    }
+    return count;
+  }
+
+  /**
+   * Refresh the live item list from the current set list without re-rendering
+   * the current pages or changing the active page queue.
+   */
+  private refreshItems(): void {
+    const record = this.active;
+    if (!record || !record.setlistId) return;
+    let resolved: { name: string; items: SnapshotItem[] };
+    try {
+      resolved = resolveSetlistItems(record.setlistId);
+    } catch {
+      return;
+    }
+    const previousItems = record.items;
+    const state = record.state;
+
+    // Preserve any old item still referenced by the live queue (for example
+    // the currently live item if it was removed from the draft set list).
+    const requiredOldIndices = new Set<number>();
+    const addOldIndex = (value: number | null | undefined) => {
+      if (
+        value != null &&
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value < previousItems.length
+      ) {
+        requiredOldIndices.add(value);
+      }
+    };
+    if (!record.transient) addOldIndex(state.itemIndex);
+    addOldIndex(state.queuedItemIndex);
+    for (const page of state.pages) addOldIndex(page.itemIndex);
+    for (const page of state.queuedPages ?? []) addOldIndex(page.itemIndex);
+    for (const index of state.appendedItems ?? []) addOldIndex(index);
+
+    let nextItems = [...resolved.items];
+    const nextIndexById = new Map<string, number>();
+    const indexItems = () => {
+      nextIndexById.clear();
+      nextItems.forEach((item, index) => {
+        if (item.itemId && !nextIndexById.has(item.itemId)) {
+          nextIndexById.set(item.itemId, index);
+        }
+      });
+    };
+    indexItems();
+    for (const oldIndex of [...requiredOldIndices].sort((a, b) => a - b)) {
+      const item = previousItems[oldIndex];
+      if (!item) continue;
+      const mapped = item.itemId ? nextIndexById.get(item.itemId) : undefined;
+      if (mapped !== undefined) continue;
+      nextItems.splice(Math.min(oldIndex, nextItems.length), 0, item);
+      indexItems();
+    }
+
+    const indexMap = new Map<number, number>();
+    previousItems.forEach((item, oldIndex) => {
+      const newIndex = item.itemId ? nextIndexById.get(item.itemId) : undefined;
+      if (newIndex !== undefined) indexMap.set(oldIndex, newIndex);
+    });
+    const mapPageItemIndex = <T extends { itemIndex?: number | null }>(page: T): T => {
+      if (page.itemIndex == null) return page;
+      const mapped = indexMap.get(page.itemIndex);
+      return mapped === undefined ? page : { ...page, itemIndex: mapped };
+    };
+
+    record.items = nextItems;
+    record.setlistName = resolved.name;
+    state.setlistId = record.setlistId;
+    state.setlistName = resolved.name;
+    state.items = summaries(nextItems);
+    if (!record.transient && state.itemIndex >= 0) {
+      state.itemIndex = indexMap.get(state.itemIndex) ?? state.itemIndex;
+    }
+    if (state.queuedItemIndex != null) {
+      const mapped = indexMap.get(state.queuedItemIndex);
+      if (mapped === undefined) {
+        state.queuedItemIndex = null;
+        state.queuedTitle = null;
+        state.queuedPages = [];
+        state.queuedMaxLines = null;
+        state.queuedOutOfDatePages = [];
+      } else {
+        state.queuedItemIndex = mapped;
+      }
+    }
+    state.pages = state.pages.map(mapPageItemIndex);
+    state.queuedPages = (state.queuedPages ?? []).map(mapPageItemIndex);
+    state.appendedItems = (state.appendedItems ?? [])
+      .map((index) => indexMap.get(index))
+      .filter((index): index is number => index !== undefined);
+    if (record.queuePageOverrides) {
+      const remapped: Record<string, Record<string, PageOverride>> = {};
+      for (const [key, value] of Object.entries(record.queuePageOverrides)) {
+        const mapped = indexMap.get(Number(key));
+        if (mapped !== undefined) remapped[String(mapped)] = value;
+      }
+      record.queuePageOverrides = Object.keys(remapped).length ? remapped : undefined;
+    }
+    if (state.autoplayOverrides) {
+      const remapped: typeof state.autoplayOverrides = {};
+      for (const [key, value] of Object.entries(state.autoplayOverrides)) {
+        if (key.startsWith("index:")) {
+          const oldIndex = Number(key.slice("index:".length));
+          const mapped = indexMap.get(oldIndex);
+          if (mapped !== undefined) remapped[`index:${mapped}`] = value;
+        } else {
+          remapped[key] = value;
+        }
+      }
+      state.autoplayOverrides = remapped;
+    }
+    state.refreshChangeCount = 0;
+    this.persistSnapshotItems();
   }
 
   private currentAutoplayState(): LiveAutoplayState | null {
@@ -1032,6 +1226,7 @@ class LiveService {
         : null;
       state.pendingUpdate = Boolean(pending);
       state.pendingRevision = pending?.revisionNo ?? null;
+      if (typeof state.refreshChangeCount !== "number") state.refreshChangeCount = 0;
       if (typeof state.bibleVerseNumbers !== "boolean") state.bibleVerseNumbers = true;
       if (typeof state.pagesOutOfDate !== "boolean") state.pagesOutOfDate = false;
       if (typeof state.obsForward !== "boolean") state.obsForward = false;
@@ -1121,6 +1316,7 @@ class LiveService {
       updatedAt: now(),
       pendingUpdate: false,
       pendingRevision: null,
+      refreshChangeCount: 0,
       queuedItemIndex: null,
       queuedTitle: null,
       queuedPages: [],
@@ -1467,6 +1663,10 @@ class LiveService {
       }
       case "appendItem": {
         this.appendItem(Number(command.itemIndex));
+        break;
+      }
+      case "refreshItems": {
+        this.refreshItems();
         break;
       }
       case "blank":

@@ -983,6 +983,27 @@ img.brand-mark.large {
   color: #ffb8b8;
 }
 
+.button.refresh {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fcd34d;
+}
+
+.button.refresh:hover:not(:disabled) {
+  background: rgba(251, 191, 36, 0.22);
+  border-color: rgba(251, 191, 36, 0.65);
+}
+
+.refresh-count {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.25);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 .button.small {
   padding: 5px 9px;
   font-size: 0.75rem;

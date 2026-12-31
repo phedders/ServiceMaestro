@@ -605,6 +605,26 @@ export default function App() {
   }, [user, standaloneMusicians]);
 
   useEffect(() => {
+    if (!user || standaloneMusicians || live.status === "idle" || !live.sessionId) return;
+    let cancelled = false;
+    const check = () => {
+      api
+        .live()
+        .then((result) => {
+          if (!cancelled) setLive(result.state);
+        })
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(check, 4000);
+    window.addEventListener("focus", check);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [user, standaloneMusicians, live.status, live.sessionId]);
+
+  useEffect(() => {
     const shortTitle = (value: string) => {
       const text = value.replace(/\s+/g, " ").trim();
       return text.length > 220 ? `${text.slice(0, 217)}…` : text;
@@ -801,6 +821,17 @@ export default function App() {
       notify("Video added to the live queue");
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "Could not display video", "error");
+    }
+  };
+
+  const refreshLiveItems = async () => {
+    if (!canWriteLive) return;
+    try {
+      const result = await api.command({ type: "refreshItems" });
+      setLive(result.state);
+      notify("Live items refreshed");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "Could not refresh live items", "error");
     }
   };
 
@@ -1955,6 +1986,22 @@ export default function App() {
             >
               {topbarMode ? "Side menu" : "Top menu"}
             </button>
+            {live.status !== "idle" && live.refreshChangeCount > 0 && (
+              <button
+                className="button refresh"
+                onClick={() => void refreshLiveItems()}
+                disabled={!canWriteLive}
+                title={
+                  canWriteLive
+                    ? `${live.refreshChangeCount} item change${
+                        live.refreshChangeCount === 1 ? "" : "s"
+                      } not yet reflected in the live session. Refresh the items list without changing the current page queue.`
+                    : "Read-only access to live control"
+                }
+              >
+                Refresh <span className="refresh-count">+{live.refreshChangeCount}</span>
+              </button>
+            )}
             {live.status !== "idle" && (
               <button
                 className="button danger"
