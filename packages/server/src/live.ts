@@ -92,6 +92,8 @@ interface SessionRecord {
   autoplayDirection: 1 | -1;
   queuePageOverrides?: Record<string, Record<string, PageOverride>>;
   quickAppendedItems?: SnapshotItem[];
+  /** Removed set-list items kept only to preserve the currently live page queue. */
+  refreshPinnedItemIds?: Set<string>;
 }
 
 function now(): string {
@@ -1288,7 +1290,13 @@ class LiveService {
     if (!record.setlistId) return 0;
     try {
       const { items } = resolveSetlistItems(record.setlistId);
-      return countRefreshChanges(record.items, items);
+      const pinned = record.refreshPinnedItemIds;
+      const liveItems = pinned?.size
+        ? record.items.filter(
+            (item) => !item.itemId || !pinned.has(item.itemId),
+          )
+        : record.items;
+      return countRefreshChanges(liveItems, items);
     } catch {
       return 0;
     }
@@ -1298,6 +1306,18 @@ class LiveService {
   notifySetlistChanged(setlistId: string): void {
     if (!this.active || this.active.setlistId !== setlistId) return;
     this.emit("control", this.getState());
+  }
+
+  /** Re-broadcast the live state after a song used by the active set list changes. */
+  notifySongChanged(songId: string): void {
+    const setlistId = this.active?.setlistId;
+    if (!setlistId) return;
+    const row = db
+      .prepare(
+        "SELECT 1 AS found FROM setlist_items WHERE setlist_id = ? AND song_id = ? LIMIT 1",
+      )
+      .get(setlistId, songId) as { found: number } | undefined;
+    if (row) this.notifySetlistChanged(setlistId);
   }
 
   /**
@@ -1310,67 +1330,125 @@ class LiveService {
     if (!record.setlistId) return this.getState();
     const { items, name } = resolveSetlistItems(record.setlistId);
     const state = record.state;
-    const oldItems = record.items;
-    const oldCurrentId =
-      state.itemIndex >= 0 && state.itemIndex < oldItems.length
-        ? oldItems[state.itemIndex]?.itemId ?? null
-        : null;
-    const oldQueuedId =
-      state.queuedItemIndex != null && state.queuedItemIndex < oldItems.length
-        ? oldItems[state.queuedItemIndex]?.itemId ?? null
-        : null;
-    const returnIndex = record.transientReturnItemIndex;
-    const oldReturnId =
-      returnIndex != null && returnIndex >= 0 && returnIndex < oldItems.length
-        ? oldItems[returnIndex]?.itemId ?? null
-        : null;
-    const appendedIds = (state.appendedItems ?? []).map((index) =>
-      index >= 0 && index < oldItems.length ? oldItems[index]?.itemId ?? null : null,
+    const previousItems = record.items;
+
+    // Preserve any old item still referenced by the live queue (for example
+    // the currently live item if it was removed from the draft set list).
+    const requiredOldIndices = new Set<number>();
+    const addOldIndex = (value: number | null | undefined) => {
+      if (
+        value != null &&
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value < previousItems.length
+      ) {
+        requiredOldIndices.add(value);
+      }
+    };
+    if (!record.transient) addOldIndex(state.itemIndex);
+    addOldIndex(state.queuedItemIndex);
+    addOldIndex(record.transientReturnItemIndex);
+    for (const page of state.pages) addOldIndex(page.itemIndex);
+    for (const page of state.queuedPages ?? []) addOldIndex(page.itemIndex);
+    for (const index of state.appendedItems ?? []) addOldIndex(index);
+
+    const freshIds = new Set(
+      items
+        .map((item) => item.itemId)
+        .filter((id): id is string => Boolean(id)),
     );
+    let nextItems = [...items];
+    const nextIndexById = new Map<string, number>();
+    const indexItems = () => {
+      nextIndexById.clear();
+      nextItems.forEach((item, index) => {
+        if (item.itemId && !nextIndexById.has(item.itemId)) {
+          nextIndexById.set(item.itemId, index);
+        }
+      });
+    };
+    indexItems();
+    const pinned = new Set<string>();
+    for (const oldIndex of [...requiredOldIndices].sort((a, b) => a - b)) {
+      const item = previousItems[oldIndex];
+      if (!item) continue;
+      const mapped = item.itemId ? nextIndexById.get(item.itemId) : undefined;
+      if (mapped !== undefined) continue;
+      nextItems.splice(Math.min(oldIndex, nextItems.length), 0, item);
+      indexItems();
+      if (item.itemId && !freshIds.has(item.itemId)) pinned.add(item.itemId);
+    }
 
-    const indexForId = (id: string | null): number =>
-      id ? items.findIndex((item) => item.itemId === id) : -1;
+    const indexMap = new Map<number, number>();
+    previousItems.forEach((item, oldIndex) => {
+      const newIndex = item.itemId ? nextIndexById.get(item.itemId) : undefined;
+      if (newIndex !== undefined) indexMap.set(oldIndex, newIndex);
+    });
+    const mapPageItemIndex = <T extends { itemIndex?: number | null }>(page: T): T => {
+      if (page.itemIndex == null) return page;
+      const mapped = indexMap.get(page.itemIndex);
+      return mapped === undefined ? page : { ...page, itemIndex: mapped };
+    };
 
-    record.items = items;
+    record.items = nextItems;
+    record.refreshPinnedItemIds = pinned.size ? pinned : undefined;
     record.setlistName = name;
     state.setlistName = name;
-    state.items = summaries(items);
+    state.items = summaries(nextItems);
 
-    if (oldCurrentId) {
-      const nextIndex = indexForId(oldCurrentId);
-      state.itemIndex = nextIndex >= 0 ? nextIndex : -1;
-    } else if (!record.transient && state.itemIndex >= items.length) {
-      state.itemIndex = items.length ? items.length - 1 : 0;
+    if (!record.transient && state.itemIndex >= 0) {
+      state.itemIndex = indexMap.get(state.itemIndex) ?? state.itemIndex;
     }
-    if (oldReturnId) {
-      const nextReturn = indexForId(oldReturnId);
-      if (nextReturn >= 0) record.transientReturnItemIndex = nextReturn;
+    if (record.transientReturnItemIndex != null) {
+      record.transientReturnItemIndex =
+        indexMap.get(record.transientReturnItemIndex) ??
+        record.transientReturnItemIndex;
     }
     if (state.queuedItemIndex != null) {
-      const nextQueued = indexForId(oldQueuedId);
-      if (nextQueued >= 0) {
-        state.queuedItemIndex = nextQueued;
-        state.queuedTitle = items[nextQueued]?.title ?? state.queuedTitle;
-      } else {
+      const mapped = indexMap.get(state.queuedItemIndex);
+      if (mapped === undefined) {
         state.queuedItemIndex = null;
         state.queuedTitle = null;
         state.queuedPages = [];
         state.queuedMaxLines = null;
         state.queuedOutOfDatePages = [];
         state.stagePreview = false;
+      } else {
+        state.queuedItemIndex = mapped;
+        state.queuedTitle = nextItems[mapped]?.title ?? state.queuedTitle;
       }
     }
-    state.appendedItems = appendedIds
-      .map((id) => indexForId(id))
-      .filter((index) => index >= 0);
+    state.pages = state.pages.map(mapPageItemIndex);
+    state.queuedPages = (state.queuedPages ?? []).map(mapPageItemIndex);
+    state.appendedItems = (state.appendedItems ?? [])
+      .map((index) => indexMap.get(index))
+      .filter((index): index is number => index !== undefined);
+    if (record.queuePageOverrides) {
+      const remapped: Record<string, Record<string, PageOverride>> = {};
+      for (const [key, value] of Object.entries(record.queuePageOverrides)) {
+        const mapped = indexMap.get(Number(key));
+        if (mapped !== undefined) remapped[String(mapped)] = value;
+      }
+      record.queuePageOverrides = Object.keys(remapped).length ? remapped : undefined;
+    }
+    if (state.autoplayOverrides) {
+      const remapped: typeof state.autoplayOverrides = {};
+      for (const [key, value] of Object.entries(state.autoplayOverrides)) {
+        if (key.startsWith("index:")) {
+          const oldIndex = Number(key.slice("index:".length));
+          const mapped = indexMap.get(oldIndex);
+          if (mapped !== undefined) remapped[`index:${mapped}`] = value;
+        } else {
+          remapped[key] = value;
+        }
+      }
+      state.autoplayOverrides = remapped;
+    }
 
     state.refreshChangeCount = 0;
     state.version += 1;
     state.updatedAt = now();
-    db.prepare("UPDATE service_sessions SET snapshot_json = ? WHERE id = ?").run(
-      JSON.stringify(record.items),
-      record.id,
-    );
+    this.persistSnapshotItems();
     this.persist();
     this.broadcast();
     return this.getState();
@@ -1428,6 +1506,7 @@ class LiveService {
     record.state.stagePreview = false;
     if (mode === "now") {
       record.items = items;
+      record.refreshPinnedItemIds = undefined;
       record.revisionId = revisionId;
       record.pending = null;
       record.transient = null;
@@ -1460,6 +1539,7 @@ class LiveService {
     const record = this.active;
     if (!record?.pending) return;
     record.items = record.pending.items;
+    record.refreshPinnedItemIds = undefined;
     record.revisionId = record.pending.revisionId;
     record.pending = null;
     record.transient = null;

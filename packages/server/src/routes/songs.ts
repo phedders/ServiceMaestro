@@ -24,6 +24,7 @@ import {
   type SongVerseOrder,
 } from "@sm/shared";
 import { db } from "../db.js";
+import { live } from "../live.js";
 import { requireAuth, requirePermission } from "../auth.js";
 import { hasSongApprovalPermission } from "../users.js";
 import { saveSongToGit, deleteSongFromGit, deleteSongsFromGit } from "../git-store.js";
@@ -596,6 +597,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
       });
       transaction();
       for (const id of updatedIds) {
+        live.notifySongChanged(id);
         await saveSongToGit(id).catch((error) =>
           request.log.warn({ err: error }, "git page id fix save failed"),
         );
@@ -640,6 +642,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
       });
       transaction();
       for (const id of updatedIds) {
+        live.notifySongChanged(id);
         await saveSongToGit(id).catch((error) =>
           request.log.warn({ err: error }, "git lowercase chord fix save failed"),
         );
@@ -683,6 +686,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
       const restored = restoreSongVersion(id, versionId, request.user!.username);
       if (!restored) return reply.code(404).send({ error: "Song version not found" });
       const row = db.prepare("SELECT * FROM songs WHERE id = ?").get(id) as SongRow;
+      live.notifySongChanged(id);
       await saveSongToGit(id).catch((error) =>
         request.log.warn({ err: error }, "git save failed"),
       );
@@ -793,6 +797,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
       );
       ensureSongVersion(id, request.user!.username);
       const row = db.prepare("SELECT * FROM songs WHERE id = ?").get(id) as SongRow;
+      live.notifySongChanged(id);
       await saveSongToGit(id).catch((error) => request.log.warn({ err: error }, "git save failed"));
       return { song: mapSong(row) };
     },
@@ -984,6 +989,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         return removed;
       });
       const removed = removeTx();
+      for (const id of removed) live.notifySongChanged(id);
       await deleteSongsFromGit(removed).catch((error) =>
         request.log.warn({ err: error }, "git bulk song delete failed"),
       );
@@ -998,6 +1004,7 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
       const id = (request.params as { id: string }).id;
       const result = db.prepare("DELETE FROM songs WHERE id = ?").run(id);
       if (!result.changes) return reply.code(404).send({ error: "Song not found" });
+      live.notifySongChanged(id);
       await deleteSongFromGit(id).catch((error) => request.log.warn({ err: error }, "git delete failed"));
       return { ok: true };
     },

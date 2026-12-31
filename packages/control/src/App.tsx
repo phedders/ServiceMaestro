@@ -605,6 +605,26 @@ export default function App() {
   }, [user, standaloneMusicians]);
 
   useEffect(() => {
+    if (!user || standaloneMusicians || live.status === "idle" || !live.sessionId) return;
+    let cancelled = false;
+    const check = () => {
+      api
+        .live()
+        .then((result) => {
+          if (!cancelled) setLive(result.state);
+        })
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(check, 4000);
+    window.addEventListener("focus", check);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [user, standaloneMusicians, live.status, live.sessionId]);
+
+  useEffect(() => {
     const shortTitle = (value: string) => {
       const text = value.replace(/\s+/g, " ").trim();
       return text.length > 220 ? `${text.slice(0, 217)}…` : text;
