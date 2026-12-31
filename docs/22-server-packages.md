@@ -264,14 +264,18 @@ reports `"ndi": true` when NDI is built in. See
 
 ## Publish everything to GHCR
 
-`make publish-all` builds the app and streamer container images, CLI `.deb`, server `.deb`/`.rpm`/
+`make publish-all` builds the app, Bun and streamer container images, CLI `.deb`, server `.deb`/`.rpm`/
 `.src.rpm`, AV-WS-Bridge `.deb`/`.rpm`/ZIP packages, desktop ZIPs and AppImages. It then pushes:
 
 - the app image to `ghcr.io/phedders/servicemaestro:<version>` and `:latest`
+- the Bun/Alpine image to `ghcr.io/phedders/servicemaestro:<version>-bun` and `:latest-bun`
 - the streamer image to `ghcr.io/phedders/servicemaestro:<version>-streamer` and `:latest-streamer`
 - AppImages for the desktop, server, CLI, AV-WS-Bridge and streamer components
 - a package bundle image to `ghcr.io/phedders/servicemaestro-packages:<version>`
   and `:latest`
+
+Pushing a `v*` tag also runs the GitHub **Release packages** workflow, which builds and attaches the
+packages to the GitHub release and builds and pushes all of the container images above.
 
 ```sh
 export GHCR_TOKEN=...

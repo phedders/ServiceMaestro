@@ -16,14 +16,15 @@ PACKAGE_BUNDLE_DIR ?= dist/package-bundle
 IMAGE_TAGS = --tag "$(IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest")
 PACKAGES_IMAGE_TAGS = --tag "$(PACKAGES_IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(PACKAGES_IMAGE):latest")
 STREAMER_IMAGE_TAGS = --tag "$(IMAGE):$(TAG)-streamer"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest-streamer")
+BUN_IMAGE_TAGS = --tag "$(IMAGE):$(TAG)-bun"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest latest-bun,$(TAG))), --tag "$(IMAGE):latest-bun")
 
-.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages streamer streamer-ndi streamer-image deb desktop desktop-linux desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages appimages package-bundle package-bundle-image login publish publish-all
+.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages streamer streamer-ndi streamer-image deb desktop desktop-linux desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages appimages package-bundle package-bundle-contents package-bundle-image login publish publish-bun publish-all
 
 help:
 	@printf '%s\n' \
 		'Service Maestro targets:' \
 		'  make image            Build $(IMAGE):$(TAG)' \
-		'  make image-bun        Build the Alpine/musl Bun image' \
+		'  make image-bun        Build the Alpine/musl Bun image (:<tag>-bun and :latest-bun)' \
 		'  make bun-linux        Build glibc and musl Linux Bun binaries in dist/bun' \
 		'  make av-ws-bridge      Build the AV-WS-Bridge WebSocket/MIDI bridge for all platforms' \
 		'  make av-ws-bridge-packages  Build AV-WS-Bridge binaries, .deb, .rpm and .zip packages' \
@@ -43,8 +44,9 @@ help:
 		'  make all-packages     Build all CLI, server and desktop packages' \
 		'  make package-bundle   Collect packages and SHA256SUMS in $(PACKAGE_BUNDLE_DIR)' \
 		'  make login            Log in to GHCR using GHCR_TOKEN or GITHUB_TOKEN' \
-		'  make publish          Build and push $(IMAGE):$(TAG)$(if $(filter 1,$(PUBLISH_LATEST)), and :latest)' \
-		'  make publish-all      Build everything, push the app, streamer and package-bundle images to GHCR' \
+		'  make publish          Build and push the app image (including the Bun image)' \
+		'  make publish-bun      Build and push the Bun image to GHCR' \
+		'  make publish-all      Build everything, push the app, Bun, streamer and package-bundle images to GHCR' \
 		'' \
 		'Variables:' \
 		'  IMAGE=$(IMAGE)' \
@@ -73,7 +75,17 @@ image:
 
 image-bun:
 	@test -n "$(TAG)" || { echo "TAG is empty; set TAG=... or add a version to package.json"; exit 1; }
-	$(DOCKER) build -f Dockerfile.bun -t "$(IMAGE):$(TAG)-bun" .
+	$(DOCKER) build \
+		--label "org.opencontainers.image.source=https://github.com/phedders/ServiceMaestro" \
+		--label "org.opencontainers.image.title=Service Maestro (Bun/Alpine)" \
+		--label "org.opencontainers.image.version=$(TAG)" \
+		--build-arg "SM_BUILD_COMMIT=$(shell git rev-parse HEAD 2>/dev/null)" \
+		--build-arg "SM_BUILD_REF=$(shell git describe --tags --always --dirty 2>/dev/null)" \
+		--build-arg "SM_BUILD_BRANCH=$(shell git rev-parse --abbrev-ref HEAD 2>/dev/null)" \
+		--build-arg "SM_BUILD_TIME=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
+		$(BUN_IMAGE_TAGS) \
+		-f Dockerfile.bun \
+		.
 
 bun-linux:
 	npm run build
@@ -154,7 +166,9 @@ desktop-macos:
 
 all-packages: packages desktop av-ws-bridge-packages streamer appimages
 
-package-bundle: all-packages
+package-bundle: all-packages package-bundle-contents
+
+package-bundle-contents:
 	rm -rf "$(PACKAGE_BUNDLE_DIR)"
 	mkdir -p "$(PACKAGE_BUNDLE_DIR)"
 	cp dist/service-maestro-cli_$(DEB_VERSION)_all.deb "$(PACKAGE_BUNDLE_DIR)/"
@@ -194,30 +208,47 @@ login:
 	fi; \
 	printf '%s' "$$TOKEN" | $(DOCKER) login ghcr.io --username "$(GHCR_USER)" --password-stdin
 
-publish: image
+publish: image image-bun
 	git push
 	@TOKEN="$${GHCR_TOKEN:-$${GITHUB_TOKEN:-}}"; \
 	if [ -n "$$TOKEN" ]; then \
 		printf '%s' "$$TOKEN" | $(DOCKER) login ghcr.io --username "$(GHCR_USER)" --password-stdin; \
 	fi
 	$(DOCKER) push "$(IMAGE):$(TAG)"
+	$(DOCKER) push "$(IMAGE):$(TAG)-bun"
 	@if [ "$(PUBLISH_LATEST)" = "1" ] && [ "$(TAG)" != "latest" ]; then \
 		$(DOCKER) push "$(IMAGE):latest"; \
 	fi
-	@echo "Published $(IMAGE):$(TAG)"
+	@if [ "$(PUBLISH_LATEST)" = "1" ] && [ "$(TAG)" != "latest" ] && [ "$(TAG)" != "latest-bun" ]; then \
+		$(DOCKER) push "$(IMAGE):latest-bun"; \
+	fi
+	@echo "Published $(IMAGE):$(TAG) and $(IMAGE):$(TAG)-bun"
 
-publish-all: image streamer-image package-bundle package-bundle-image
+publish-bun: image-bun
+	@TOKEN="$${GHCR_TOKEN:-$${GITHUB_TOKEN:-}}"; \
+	if [ -n "$$TOKEN" ]; then \
+		printf '%s' "$$TOKEN" | $(DOCKER) login ghcr.io --username "$(GHCR_USER)" --password-stdin; \
+	fi
+	$(DOCKER) push "$(IMAGE):$(TAG)-bun"
+	@if [ "$(PUBLISH_LATEST)" = "1" ] && [ "$(TAG)" != "latest" ] && [ "$(TAG)" != "latest-bun" ]; then \
+		$(DOCKER) push "$(IMAGE):latest-bun"; \
+	fi
+	@echo "Published $(IMAGE):$(TAG)-bun"
+
+publish-all: image image-bun streamer-image package-bundle package-bundle-image
 	git push
 	@TOKEN="$${GHCR_TOKEN:-$${GITHUB_TOKEN:-}}"; \
 	if [ -n "$$TOKEN" ]; then \
 		printf '%s' "$$TOKEN" | $(DOCKER) login ghcr.io --username "$(GHCR_USER)" --password-stdin; \
 	fi
 	$(DOCKER) push "$(IMAGE):$(TAG)"
+	$(DOCKER) push "$(IMAGE):$(TAG)-bun"
 	$(DOCKER) push "$(IMAGE):$(TAG)-streamer"
 	$(DOCKER) push "$(PACKAGES_IMAGE):$(TAG)"
 	@if [ "$(PUBLISH_LATEST)" = "1" ] && [ "$(TAG)" != "latest" ]; then \
 		$(DOCKER) push "$(IMAGE):latest"; \
+		$(DOCKER) push "$(IMAGE):latest-bun"; \
 		$(DOCKER) push "$(IMAGE):latest-streamer"; \
 		$(DOCKER) push "$(PACKAGES_IMAGE):latest"; \
 	fi
-	@echo "Published $(IMAGE):$(TAG), $(IMAGE):$(TAG)-streamer and $(PACKAGES_IMAGE):$(TAG)"
+	@echo "Published $(IMAGE):$(TAG), $(IMAGE):$(TAG)-bun, $(IMAGE):$(TAG)-streamer and $(PACKAGES_IMAGE):$(TAG)"

@@ -35,6 +35,9 @@ installs `libstdc++`.
 
 ## Docker (Alpine/musl)
 
+`make image-bun` builds the image tagged as both `ghcr.io/phedders/servicemaestro:<version>-bun`
+and `ghcr.io/phedders/servicemaestro:latest-bun`. Push both with `make publish-bun`, or locally:
+
 ```sh
 docker build -f Dockerfile.bun -t service-maestro:0.12.0 .
 docker run -d --name service-maestro \

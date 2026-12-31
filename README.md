@@ -347,9 +347,11 @@ details.
 
 `make publish-all` pushes:
 
-- `ghcr.io/phedders/servicemaestro:<version>`
-- `ghcr.io/phedders/servicemaestro:<version>-streamer`
-- `ghcr.io/phedders/servicemaestro-packages:<version>`
+- `ghcr.io/phedders/servicemaestro:<version>` and `:latest`
+- `ghcr.io/phedders/servicemaestro:<version>-bun` and `:latest-bun`
+- `ghcr.io/phedders/servicemaestro:<version>-streamer` and `:latest-streamer`
+- `ghcr.io/phedders/servicemaestro-packages:<version>` and `:latest`
 
-Set `GHCR_TOKEN` or `GITHUB_TOKEN` before publishing. See
+Pushing a `v*` tag also runs the GitHub release pipeline to build all packages and container images.
+Set `GHCR_TOKEN` or `GITHUB_TOKEN` before publishing locally. See
 [native server packages](docs/22-server-packages.md#publish-everything-to-ghcr).
