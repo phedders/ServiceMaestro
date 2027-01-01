@@ -305,3 +305,11 @@ skopeo copy docker://ghcr.io/phedders/servicemaestro-packages:0.12.2 dir:sm-pack
 the desktop ZIPs, CLI Debian package, server Debian/RPM/source RPM packages and
 AV-WS-Bridge Debian, RPM and portable ZIP packages, uploads them as workflow
 artifacts and attaches them to the GitHub release for the tag.
+
+The `images` job publishes the app, Bun, streamer and package-bundle images to
+GHCR. It logs in with the repository secret `GHCR_TOKEN` or `PACKAGES_TOKEN` if
+one is configured, otherwise with the workflow `GITHUB_TOKEN`. For the built-in
+token to overwrite packages that were originally pushed manually, the package
+must allow this repository write access under **Package settings → Manage
+Actions access**. Alternatively, add a repository secret named `GHCR_TOKEN`
+with a PAT that has `write:packages` (and `repo`) access.
