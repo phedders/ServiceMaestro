@@ -307,9 +307,9 @@ AV-WS-Bridge Debian, RPM and portable ZIP packages, uploads them as workflow
 artifacts and attaches them to the GitHub release for the tag.
 
 The `images` job publishes the app, Bun, streamer and package-bundle images to
-GHCR. It logs in with the repository secret `GHCR_TOKEN` or `PACKAGES_TOKEN` if
-one is configured, otherwise with the workflow `GITHUB_TOKEN`. For the built-in
-token to overwrite packages that were originally pushed manually, the package
-must allow this repository write access under **Package settings → Manage
-Actions access**. Alternatively, add a repository secret named `GHCR_TOKEN`
-with a PAT that has `write:packages` (and `repo`) access.
+GHCR. It logs in with the repository secret `GHCR_TOKEN` if one is configured,
+otherwise with the workflow `GITHUB_TOKEN`. For the built-in token to overwrite
+packages that were originally pushed manually, the package must allow this
+repository write access under **Package settings → Manage Actions access**.
+Alternatively, add a repository secret named `GHCR_TOKEN` with a classic PAT
+that has `write:packages` (and `repo`/`read:packages`) access.
