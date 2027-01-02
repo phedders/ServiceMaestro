@@ -2236,8 +2236,18 @@ body.resizing-live-queue {
   font-size: 1.68rem;
 }
 
-.item-title {
+.item-title-group {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.item-title {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .item-notes {
@@ -2697,6 +2707,41 @@ body.resizing-live-queue {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.backing-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(99, 199, 255, 0.4);
+  background: rgba(99, 199, 255, 0.12);
+  color: #bae6fd;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
+.backing-badge.video {
+  border-color: rgba(192, 132, 252, 0.45);
+  background: rgba(192, 132, 252, 0.14);
+  color: #e9d5ff;
+}
+
+.backing-badge.disabled {
+  opacity: 0.55;
+}
+
+.song-row .backing-badge {
+  margin-left: 6px;
+  font-size: 0.62rem;
+  color: #bae6fd;
+  vertical-align: middle;
+}
+
+.song-row .backing-badge.video {
+  color: #e9d5ff;
 }
 
 .version-badge {

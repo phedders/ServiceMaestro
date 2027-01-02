@@ -254,7 +254,7 @@ export function Transport({
           </div>
         </div>
       </div>
-      {active && !queuedSelection && live.backingTrack && (
+      {active && live.backingTrack && (
         <div className="transport-row backing-track-row">
           <div className="backing-track-summary">
             <strong>Backing track</strong>

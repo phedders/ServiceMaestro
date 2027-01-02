@@ -24,6 +24,7 @@ export function PageEditDialog({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const itemIndex = page.itemIndex;
   const itemKind = page.itemKind;
+  const isBible = itemKind === "bible";
   const pageNumber = (page.sourcePageIndex ?? page.index) + 1;
   const sourceLabel = itemKind === "song" ? "song" : "text";
 
@@ -165,7 +166,9 @@ export function PageEditDialog({
                 disabled={!canSaveToSetlist}
                 title={
                   canSaveToSetlist
-                    ? "Remove this page from the set-list item as well"
+                    ? isBible
+                      ? "Remove this page from the set-list item's cached Bible pages"
+                      : "Remove this page from the set-list item as well"
                     : "Start this session from a set list to delete it there"
                 }
               >
@@ -204,25 +207,29 @@ export function PageEditDialog({
                 disabled={!canSaveToSetlist}
                 title={
                   canSaveToSetlist
-                    ? "Save this page override on the set-list item"
+                    ? isBible
+                      ? "Save this edited page into the set-list item's cached Bible pages"
+                      : "Save this page override on the set-list item"
                     : "Start this session from a set list to save there"
                 }
               >
-                Save to setlist
+                {isBible ? "Save to cached pages" : "Save to setlist"}
               </button>
-              <button
-                type="button"
-                className="button"
-                onClick={() => save("source")}
-                disabled={!canSaveToSetlist}
-                title={
-                  canSaveToSetlist
-                    ? `Save this page override to the ${sourceLabel}`
-                    : `Start this session from a set list to save to the ${sourceLabel}`
-                }
-              >
-                Save to {sourceLabel}
-              </button>
+              {!isBible && (
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => save("source")}
+                  disabled={!canSaveToSetlist}
+                  title={
+                    canSaveToSetlist
+                      ? `Save this page override to the ${sourceLabel}`
+                      : `Start this session from a set list to save to the ${sourceLabel}`
+                  }
+                >
+                  Save to {sourceLabel}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -231,6 +238,13 @@ export function PageEditDialog({
           item is reloaded into the queue, the change is discarded.{" "}
           <strong>Delete in queue</strong> removes the page from this session;{" "}
           <strong>Delete in setlist</strong> also removes it from the set-list item.
+          {isBible && (
+            <>
+              {" "}
+              For Bible items, saving to the set list updates only this item&apos;s cached pages;
+              changing the Bible passage later replaces those cached pages.
+            </>
+          )}
         </p>
       </div>
     </div>

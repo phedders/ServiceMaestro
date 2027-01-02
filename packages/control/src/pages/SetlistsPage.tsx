@@ -137,6 +137,13 @@ function defaultItemVerseOrder(item: SetlistItem, song: Song | undefined): strin
   return inheritedItemVerseOrder(item, song, item.content ?? song?.lyrics ?? "");
 }
 
+function itemBackingTrackType(item: SetlistItem): "audio" | "video" | null {
+  if (item.kind !== "song" || !item.backingTrackEnabled || !item.backingTrackPath) {
+    return null;
+  }
+  return isAudioMediaPath(item.backingTrackPath) ? "audio" : "video";
+}
+
 function backingSecondsDraft(value: number | null | undefined): string {
   return typeof value === "number" && Number.isFinite(value) ? String(value) : "";
 }
@@ -644,6 +651,7 @@ function ItemRow({
   }
 
   const displayTitle = item.title || song?.title || "Untitled";
+  const backingTrackType = itemBackingTrackType(item);
   const generatedVerseOrder =
     item.kind === "song" &&
     !verseOrderOverride &&
@@ -1257,6 +1265,14 @@ function ItemRow({
         >
           <span className="setlist-item-title-row">
             <strong>{displayTitle}</strong>
+            {backingTrackType && (
+              <span
+                className={`backing-badge ${backingTrackType}`}
+                title={`${backingTrackType === "audio" ? "Audio" : "Video"} backing track enabled`}
+              >
+                {backingTrackType}
+              </span>
+            )}
             {localSongEdit && <span className="local-badge">Local edit</span>}
             {versionOutdated && (
               <span className="local-badge version-badge">New version</span>

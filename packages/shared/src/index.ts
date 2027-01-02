@@ -996,6 +996,8 @@ export interface LiveItemSummary {
   kind: ItemKind;
   title: string;
   notes: string | null;
+  /** Media type of an enabled backing track for this live item. */
+  backingTrackType?: "audio" | "video" | null;
 }
 
 export interface PageOverride {

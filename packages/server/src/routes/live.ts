@@ -40,6 +40,10 @@ export async function liveRoutes(app: FastifyInstance): Promise<void> {
     return { state: live.getState() };
   });
 
+  app.get("/api/live/refresh-debug", { preHandler: requireAuth }, async () => {
+    return live.refreshDebug();
+  });
+
   app.post(
     "/api/live/start",
     { preHandler: [requireAuth, requirePermission("live")] },

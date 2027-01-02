@@ -120,6 +120,20 @@ test("Bible set-list items keep their reference and cached pages", () => {
     );
     const afterFailedUpdate = await request("GET", "/api/setlists/" + setlistId);
     const started = live.start(setlistId, "live");
+    live.command({
+      type: "editPage",
+      itemIndex: 0,
+      pageIndex: 0,
+      source: "Local Bible page edit",
+      target: "setlist",
+    });
+    const afterEdit = live.getState();
+    live.command({ type: "goto", pageIndex: 0 });
+    const reloaded = live.getState();
+    const storedCache = db
+      .prepare("SELECT cached_pages_json FROM setlist_items WHERE id = ?")
+      .get(itemId).cached_pages_json;
+    const exportedAfterEdit = buildSetlistExport(setlistId, false).manifest.items[0];
     console.log(JSON.stringify({
       createdItem,
       exported: {
@@ -133,6 +147,12 @@ test("Bible set-list items keep their reference and cached pages", () => {
       failedError: failedUpdate.body.error,
       afterFailedUpdate: afterFailedUpdate.body.setlist.items[0],
       livePages: started.pages,
+      edit: {
+        outOfDatePages: afterEdit.outOfDatePages,
+        pageHtml: reloaded.pages[0]?.html ?? "",
+        storedCache,
+        exportedCache: exportedAfterEdit.cachedPages?.[0]?.html ?? "",
+      },
     }));
   `;
 
@@ -183,4 +203,9 @@ test("Bible set-list items keep their reference and cached pages", () => {
   assert.ok(data.livePages.length >= 1);
   assert.match(data.livePages.map((page) => page.html).join(""), /Fixture verse two\./);
   assert.doesNotMatch(data.livePages.map((page) => page.html).join(""), /Fixture verse one\./);
+
+  assert.ok(data.edit.outOfDatePages.includes(0));
+  assert.match(data.edit.pageHtml, /Local Bible page edit/);
+  assert.match(data.edit.storedCache, /Local Bible page edit/);
+  assert.match(data.edit.exportedCache, /Local Bible page edit/);
 });

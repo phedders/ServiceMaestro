@@ -71,6 +71,11 @@ const EMPTY = {
   backingTrackEndSeconds: "",
 };
 
+function songBackingTrackType(song: Song): "audio" | "video" | null {
+  if (!song.backingTrackPath) return null;
+  return isAudioMediaPath(song.backingTrackPath) ? "audio" : "video";
+}
+
 function backingSecondsDraft(value: number | null | undefined): string {
   return typeof value === "number" && Number.isFinite(value) ? String(value) : "";
 }
@@ -1343,8 +1348,24 @@ export default function SongsPage({
           )}
         </div>}
         <div className="song-list" data-key-list>
-          {filtered.map((song) =>
-            selectMode ? (
+          {filtered.map((song) => {
+            const backingTrackType = songBackingTrackType(song);
+            const backingTrackTitle = backingTrackType
+              ? `${backingTrackType === "audio" ? "Audio" : "Video"} backing track${
+                  song.backingTrackEnabled ? " enabled" : " configured (disabled)"
+                }`
+              : "";
+            const backingBadge = backingTrackType ? (
+              <span
+                className={`backing-badge ${backingTrackType} ${
+                  song.backingTrackEnabled ? "" : "disabled"
+                }`.trim()}
+                title={backingTrackTitle}
+              >
+                {backingTrackType}
+              </span>
+            ) : null;
+            return selectMode ? (
               <label
                 key={song.id}
                 data-key-list-item
@@ -1364,6 +1385,7 @@ export default function SongsPage({
                   <span>
                     {song.author || "Unknown author"}
                     {song.key ? ` · ${song.key}` : ""}
+                    {backingBadge}
                     {song.externalLinks?.length > 0 && (
                       <span
                         className="song-row-links"
@@ -1395,6 +1417,7 @@ export default function SongsPage({
                 <span>
                   {song.author || "Unknown author"}
                   {song.key ? ` · ${song.key}` : ""}
+                  {backingBadge}
                   {song.externalLinks?.length > 0 && (
                     <span
                       className="song-row-links"
@@ -1413,8 +1436,8 @@ export default function SongsPage({
                   )}
                 </span>
               </button>
-            ),
-          )}
+            );
+          })}
           {!filtered.length && <p className="muted">No songs found.</p>}
         </div>
       </aside>

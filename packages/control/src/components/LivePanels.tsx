@@ -38,7 +38,7 @@ export function PageList({
     page.itemIndex != null &&
     page.itemIndex >= 0 &&
     page.source != null &&
-    (page.itemKind === "song" || page.itemKind === "text");
+    (page.itemKind === "song" || page.itemKind === "text" || page.itemKind === "bible");
 
   return (
     <>
@@ -224,7 +224,17 @@ export function ItemList({ live, onCommand }: { live: LiveState; onCommand: (pay
                           ? "✦"
                           : "T"}
               </span>
-              <span className="item-title">{item.title}</span>
+              <span className="item-title-group">
+                <span className="item-title">{item.title}</span>
+                {item.backingTrackType && (
+                  <span
+                    className={`backing-badge ${item.backingTrackType}`}
+                    title={`${item.backingTrackType === "audio" ? "Audio" : "Video"} backing track enabled`}
+                  >
+                    {item.backingTrackType}
+                  </span>
+                )}
+              </span>
               {item.notes && <span className="item-notes">{item.notes}</span>}
             </button>
             {previewAvailable && (

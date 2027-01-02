@@ -245,6 +245,15 @@ function snapshotItemSignature(item: SnapshotItem): string {
   return JSON.stringify(item);
 }
 
+function changedItemFields(a: SnapshotItem, b: SnapshotItem): string[] {
+  const first = a as unknown as Record<string, unknown>;
+  const second = b as unknown as Record<string, unknown>;
+  const keys = new Set([...Object.keys(first), ...Object.keys(second)]);
+  return [...keys]
+    .filter((key) => JSON.stringify(first[key]) !== JSON.stringify(second[key]))
+    .sort();
+}
+
 function lcsIds(first: string[], second: string[]): Set<string> {
   const rows = first.length;
   const cols = second.length;
@@ -330,6 +339,12 @@ function summaries(items: SnapshotItem[]): LiveState["items"] {
     kind: item.kind,
     title: item.title,
     notes: item.notes,
+    backingTrackType:
+      item.kind === "song" && item.backingTrackEnabled && item.backingTrackPath
+        ? isAudioMediaPath(item.backingTrackPath)
+          ? ("audio" as const)
+          : ("video" as const)
+        : null,
   }));
 }
 
@@ -1556,6 +1571,87 @@ class LiveService {
     }
   }
 
+  refreshDebug(): Record<string, unknown> {
+    const record = this.active;
+    if (!record) return { active: false, changes: [] };
+    if (!record.setlistId) {
+      return {
+        active: true,
+        sessionId: record.id,
+        setlistId: null,
+        summary: null,
+        pinned: [],
+        changes: [],
+      };
+    }
+    try {
+      const { items } = resolveSetlistItems(record.setlistId);
+      const pinned = record.refreshPinnedItemIds;
+      const liveItems = pinned?.size
+        ? record.items.filter((item) => !item.itemId || !pinned.has(item.itemId))
+        : record.items;
+      const summary = refreshChangeSummary(liveItems, items);
+      const liveById = new Map<string, SnapshotItem>();
+      const freshById = new Map<string, SnapshotItem>();
+      for (const item of liveItems) {
+        if (item.itemId) liveById.set(item.itemId, item);
+      }
+      for (const item of items) {
+        if (item.itemId) freshById.set(item.itemId, item);
+      }
+      const changes: Array<Record<string, unknown>> = [];
+      for (const [id, item] of freshById) {
+        const existing = liveById.get(id);
+        if (!existing) {
+          changes.push({ id, title: item.title, status: "added" });
+        } else if (snapshotItemSignature(existing) !== snapshotItemSignature(item)) {
+          changes.push({
+            id,
+            title: item.title,
+            status: "changed",
+            fields: changedItemFields(existing, item),
+          });
+        }
+      }
+      for (const [id, item] of liveById) {
+        if (!freshById.has(id)) {
+          changes.push({ id, title: item.title, status: "removed" });
+        }
+      }
+      const liveOrder = liveItems
+        .map((item) => item.itemId)
+        .filter((id): id is string => Boolean(id && freshById.has(id)));
+      const freshOrder = items
+        .map((item) => item.itemId)
+        .filter((id): id is string => Boolean(id && liveById.has(id)));
+      if (liveOrder.join("\u0000") !== freshOrder.join("\u0000")) {
+        const kept = lcsIds(liveOrder, freshOrder);
+        for (const id of freshOrder) {
+          if (!kept.has(id)) {
+            const item = freshById.get(id);
+            changes.push({ id, title: item?.title ?? "", status: "reordered" });
+          }
+        }
+      }
+      return {
+        active: true,
+        sessionId: record.id,
+        setlistId: record.setlistId,
+        summary,
+        pinned: [...(pinned ?? [])],
+        changes,
+      };
+    } catch (error) {
+      return {
+        active: true,
+        sessionId: record.id,
+        setlistId: record.setlistId,
+        error: error instanceof Error ? error.message : String(error),
+        changes: [],
+      };
+    }
+  }
+
   /** Re-broadcast the live state after the active set list is edited. */
   notifySetlistChanged(setlistId: string): void {
     if (!this.active || this.active.setlistId !== setlistId) return;
@@ -2656,6 +2752,7 @@ class LiveService {
         record.setlistId,
       );
     }
+    this.persistSnapshotItems();
   }
 
   private rememberItemMaxLines(value: number): void {
@@ -2684,6 +2781,7 @@ class LiveService {
         record.setlistId,
       );
     }
+    this.persistSnapshotItems();
   }
 
   private renderCurrent(): void {
@@ -2764,7 +2862,7 @@ class LiveService {
     if (!record) throw new Error("No live session");
     const item = record.items[itemIndex];
     if (!item) throw new Error("Item not found");
-    if (item.kind !== "song" && item.kind !== "text") {
+    if (item.kind !== "song" && item.kind !== "text" && item.kind !== "bible") {
       throw new Error("This page cannot be edited here");
     }
     return renderPageSource(item, source, record.state.transpose);
@@ -2781,7 +2879,7 @@ class LiveService {
     if (!Number.isInteger(pageIndex) || pageIndex < 0) return;
     const item = record.items[itemIndex];
     if (!item) return;
-    if (item.kind !== "song" && item.kind !== "text") return;
+    if (item.kind !== "song" && item.kind !== "text" && item.kind !== "bible") return;
 
     const rendered = renderPageSource(item, source, record.state.transpose);
     const override: PageOverride = {
@@ -2804,7 +2902,28 @@ class LiveService {
       }
     }
 
-    if (target === "setlist") {
+    if (item.kind === "bible" && target !== "queue") {
+      if (!item.itemId) return;
+      const cachedPages = [...(item.cachedPages ?? [])];
+      const existing = cachedPages[pageIndex];
+      const nextPage = {
+        index: pageIndex,
+        section: rendered.section,
+        html: rendered.html,
+        source,
+      };
+      if (existing) cachedPages[pageIndex] = { ...existing, ...nextPage };
+      else cachedPages[pageIndex] = nextPage;
+      item.cachedPages = cachedPages.map((page, index) => ({ ...page, index }));
+      if (item.pageOverrides?.[key]) {
+        const nextOverrides = { ...item.pageOverrides };
+        delete nextOverrides[key];
+        item.pageOverrides = nextOverrides;
+        this.persistItemPageOverrides(item);
+      }
+      this.persistItemCachedBiblePages(item);
+      this.persistSnapshotItems();
+    } else if (target === "setlist") {
       if (!item.itemId) return;
       item.pageOverrides = { ...(item.pageOverrides ?? {}), [key]: override };
       this.persistItemPageOverrides(item);
@@ -2880,7 +2999,30 @@ class LiveService {
     if (!Number.isInteger(pageIndex) || pageIndex < 0) return;
     const item = record.items[itemIndex];
     if (!item) return;
-    if (item.kind !== "song" && item.kind !== "text") return;
+    if (item.kind !== "song" && item.kind !== "text" && item.kind !== "bible") return;
+
+    if (item.kind === "bible" && target === "setlist") {
+      if (!item.itemId) return;
+      const key = String(pageIndex);
+      const queue = record.queuePageOverrides?.[String(itemIndex)];
+      if (queue) {
+        delete queue[key];
+        if (!Object.keys(queue).length) {
+          delete record.queuePageOverrides?.[String(itemIndex)];
+        }
+      }
+      item.cachedPages = (item.cachedPages ?? [])
+        .filter((_page, index) => index !== pageIndex)
+        .map((page, index) => ({ ...page, index }));
+      if (item.pageOverrides && Object.keys(item.pageOverrides).length) {
+        item.pageOverrides = {};
+        this.persistItemPageOverrides(item);
+      }
+      this.persistItemCachedBiblePages(item);
+      this.persistSnapshotItems();
+      this.renderCurrent();
+      return;
+    }
 
     const tombstone: PageOverride = {
       source: "",
@@ -2985,6 +3127,24 @@ class LiveService {
     }
   }
 
+  private persistItemCachedBiblePages(item: SnapshotItem): void {
+    const record = this.active;
+    if (!record || !item.itemId) return;
+    db.prepare("UPDATE setlist_items SET cached_pages_json = ? WHERE id = ?").run(
+      serializeCachedBiblePages({
+        pages: item.cachedPages ?? [],
+        maxLines: item.cachedPagesMaxLines ?? null,
+      }),
+      item.itemId,
+    );
+    if (record.setlistId) {
+      db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(
+        now(),
+        record.setlistId,
+      );
+    }
+  }
+
   private persistSongPageOverrides(
     songId: string,
     overrides: Record<string, PageOverride>,
@@ -3045,6 +3205,17 @@ class LiveService {
           source: override.source,
           edited: true,
         };
+      } else if (item && item.kind === "bible") {
+        const cached = item.cachedPages?.[page.sourcePageIndex];
+        if (cached) {
+          nextPage = {
+            ...page,
+            html: cached.html,
+            section: cached.section,
+            source: cached.source ?? page.source,
+            edited: true,
+          };
+        }
       }
     }
     if (nextPage !== page) {

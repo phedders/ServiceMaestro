@@ -15,6 +15,7 @@ import {
   parseTarpItemContent,
 } from "@sm/shared";
 import { db } from "./db.js";
+import { parsePageOverrides } from "./page-overrides.js";
 import { parsePageSplits } from "./page-splits.js";
 import { getAsset, listAssets, saveAsset } from "./assets.js";
 import { addDefaultVerseTags } from "./lyrics.js";
@@ -74,6 +75,7 @@ const songSchema = z.object({
 });
 
 const itemSchema = z.object({
+  id: z.string().optional(),
   position: z.number().int().min(0),
   kind: z.enum(["song", "text", "bible", "image", "image_list", "video", "tarp"]),
   title: z.string(),
@@ -119,6 +121,18 @@ const itemSchema = z.object({
       z.object({
         mode: z.enum(PAGE_SPLIT_MODES).optional(),
         expanded: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+  pageOverrides: z
+    .record(
+      z.string().regex(/^\d+$/),
+      z.object({
+        source: z.string(),
+        html: z.string(),
+        section: z.string().nullable().optional(),
+        updatedAt: z.string().optional(),
+        deleted: z.boolean().optional(),
       }),
     )
     .optional(),
@@ -335,6 +349,7 @@ export function buildSetlistExport(
   const rows = db
     .prepare("SELECT * FROM setlist_items WHERE setlist_id = ? ORDER BY position ASC, rowid ASC")
     .all(setlistId) as Array<{
+    id: string;
     kind: "song" | "text" | "bible" | "image" | "image_list" | "video" | "tarp";
     song_id: string | null;
     title: string;
@@ -366,6 +381,7 @@ export function buildSetlistExport(
     churchsuite_item_id: number | null;
     churchsuite_snapshot: string | null;
     page_splits_json: string | null;
+    page_overrides_json: string | null;
   }>;
 
   const assets: NonNullable<SetlistManifest["assets"]> = [];
@@ -400,6 +416,7 @@ export function buildSetlistExport(
         }
       }
       return {
+        id: row.id,
         position: index,
         kind: "song" as const,
         title: row.title,
@@ -436,6 +453,7 @@ export function buildSetlistExport(
         stingerId: row.stinger_id,
         stingerPageOverrides: parseStingerOverrides(row.stinger_overrides_json),
         pageSplits: pageSplitsForExport(row.page_splits_json),
+        pageOverrides: parsePageOverrides(row.page_overrides_json),
         churchsuiteItemId: row.churchsuite_item_id ?? null,
         churchsuiteSnapshot: row.churchsuite_snapshot ?? null,
         song: song
@@ -481,6 +499,7 @@ export function buildSetlistExport(
       const reference = parseBibleReferenceJson(row.bible_reference_json);
       const cached = parseCachedBiblePagesJson(row.cached_pages_json);
       return {
+        id: row.id,
         position: index,
         kind: "bible" as const,
         title: row.title,
@@ -501,6 +520,7 @@ export function buildSetlistExport(
         stingerId: row.stinger_id,
         stingerPageOverrides: parseStingerOverrides(row.stinger_overrides_json),
         pageSplits: pageSplitsForExport(row.page_splits_json),
+        pageOverrides: parsePageOverrides(row.page_overrides_json),
         churchsuiteItemId: row.churchsuite_item_id ?? null,
         churchsuiteSnapshot: row.churchsuite_snapshot ?? null,
         bibleReference: reference,
@@ -510,6 +530,7 @@ export function buildSetlistExport(
     }
     if (row.kind === "image" || row.kind === "image_list" || row.kind === "video" || row.kind === "tarp") {
       return {
+        id: row.id,
         position: index,
         kind: row.kind,
         title: row.title,
@@ -529,11 +550,13 @@ export function buildSetlistExport(
         stingerId: row.stinger_id,
         stingerPageOverrides: parseStingerOverrides(row.stinger_overrides_json),
         pageSplits: pageSplitsForExport(row.page_splits_json),
+        pageOverrides: parsePageOverrides(row.page_overrides_json),
         churchsuiteItemId: row.churchsuite_item_id ?? null,
         churchsuiteSnapshot: row.churchsuite_snapshot ?? null,
       };
     }
     return {
+      id: row.id,
       position: index,
       kind: "text" as const,
       title: row.title,
@@ -554,6 +577,7 @@ export function buildSetlistExport(
       stingerId: row.stinger_id,
       stingerPageOverrides: parseStingerOverrides(row.stinger_overrides_json),
       pageSplits: pageSplitsForExport(row.page_splits_json),
+      pageOverrides: parsePageOverrides(row.page_overrides_json),
       churchsuiteItemId: row.churchsuite_item_id ?? null,
       churchsuiteSnapshot: row.churchsuite_snapshot ?? null,
     };
@@ -729,8 +753,8 @@ export function importSetlistFile(
       backing_track_path, backing_track_enabled, backing_track_video_mode,
       backing_track_start_seconds, backing_track_end_seconds, backing_track_override,
       bible_reference_json, cached_pages_json,
-      notes, churchsuite_item_id, churchsuite_snapshot)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      notes, churchsuite_item_id, churchsuite_snapshot, page_overrides_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   let importedItems = 0;
@@ -872,6 +896,9 @@ export function importSetlistFile(
       item.notes ?? null,
       item.churchsuiteItemId ?? null,
       item.churchsuiteSnapshot ?? null,
+      item.pageOverrides && Object.keys(item.pageOverrides).length
+        ? JSON.stringify(item.pageOverrides)
+        : null,
     );
     importedItems += 1;
 

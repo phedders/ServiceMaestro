@@ -690,6 +690,26 @@ function importSetlist(manifest: SetlistManifest): void {
       : manifest.setlist.source === "manual"
         ? "manual"
         : "churchsuite";
+  const existingItems = existing
+    ? (db
+        .prepare(
+          `SELECT id, position, kind, song_id, title, page_overrides_json
+           FROM setlist_items WHERE setlist_id = ? ORDER BY position ASC, rowid ASC`,
+        )
+        .all(id) as Array<{
+        id: string;
+        position: number;
+        kind: string;
+        song_id: string | null;
+        title: string;
+        page_overrides_json: string | null;
+      }>)
+    : [];
+  const existingById = new Map(existingItems.map((row) => [row.id, row]));
+  const existingByPosition = new Map<number, (typeof existingItems)[number]>();
+  for (const row of existingItems) {
+    if (!existingByPosition.has(row.position)) existingByPosition.set(row.position, row);
+  }
   if (existing) {
     db.prepare(
       `UPDATE setlists SET name = ?, service_date = ?, service_time = ?, notes = ?,
@@ -745,10 +765,11 @@ function importSetlist(manifest: SetlistManifest): void {
       page_splits_json, verse_order, song_version_id, external_links_override_json,
       backing_track_path, backing_track_enabled, backing_track_video_mode,
       backing_track_start_seconds, backing_track_end_seconds, backing_track_override,
-      bible_reference_json, cached_pages_json, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      bible_reference_json, cached_pages_json, notes, page_overrides_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
+  const usedItemIds = new Set<string>();
   for (const item of manifest.items) {
     let songId: string | null = null;
     let content = item.content ?? null;
@@ -806,8 +827,33 @@ function importSetlist(manifest: SetlistManifest): void {
         item.backingTrackEnabled === true ||
         item.backingTrackStartSeconds != null ||
         item.backingTrackEndSeconds != null);
+    const positionMatch = existingByPosition.get(item.position);
+    const matchingExisting =
+      (item.id ? existingById.get(item.id) : undefined) ??
+      (positionMatch &&
+      positionMatch.kind === item.kind &&
+      (positionMatch.song_id ?? null) === (songId ?? null) &&
+      positionMatch.title === item.title
+        ? positionMatch
+        : undefined);
+    let itemId =
+      (item.id && !usedItemIds.has(item.id) ? item.id : undefined) ??
+      matchingExisting?.id ??
+      `git-item-${manifest.setlist.id}-${item.position}`;
+    if (
+      usedItemIds.has(itemId) ||
+      db.prepare("SELECT setlist_id FROM setlist_items WHERE id = ?").get(itemId)
+    ) {
+      itemId = randomUUID();
+    }
+    usedItemIds.add(itemId);
+    const pageOverrides = item.pageOverrides ?? null;
+    const pageOverridesJson =
+      pageOverrides && Object.keys(pageOverrides).length
+        ? JSON.stringify(pageOverrides)
+        : matchingExisting?.page_overrides_json ?? null;
     insert.run(
-      `git-item-${manifest.setlist.id}-${item.position}`,
+      itemId,
       id,
       item.position,
       (item.kind === "image" ||
@@ -858,6 +904,7 @@ function importSetlist(manifest: SetlistManifest): void {
         maxLines: item.cachedPagesMaxLines ?? null,
       }),
       item.notes ?? null,
+      pageOverridesJson,
     );
   }
 }
@@ -1151,8 +1198,9 @@ async function exportSharedSettings(runtime: RepoRuntime): Promise<void> {
   await commit(runtime, `settings: update shared configuration (${merged.length} fonts)`);
 }
 
-async function pullRuntime(runtime: RepoRuntime): Promise<void> {
-  if (!runtime.config.remote) return;
+async function pullRuntime(runtime: RepoRuntime): Promise<boolean> {
+  if (!runtime.config.remote) return false;
+  const before = (await runtime.git.revparse(["HEAD"]).catch(() => "")).trim();
   try {
     await runtime.git.raw(["fetch", "origin", runtime.config.branch]);
     const mergeMode = getGitSettings().mergeMode;
@@ -1169,11 +1217,14 @@ async function pullRuntime(runtime: RepoRuntime): Promise<void> {
     const message = (error as Error).message;
     if (message.includes("couldn't find remote ref")) {
       runtime.lastError = null;
-      return;
+      return false;
     }
     runtime.lastError = `Pull failed: ${safeError(error, runtime.config.remote)}`;
     await captureConflict(runtime, "pull", error);
+    return false;
   }
+  const after = (await runtime.git.revparse(["HEAD"]).catch(() => "")).trim();
+  return Boolean(after && after !== before);
 }
 
 async function refreshRepoData(runtime: RepoRuntime): Promise<void> {
@@ -1200,8 +1251,8 @@ async function refreshRepoData(runtime: RepoRuntime): Promise<void> {
 export async function syncGitFromRemotes(): Promise<void> {
   if (!GIT_ENABLED) return;
   for (const runtime of runtimes.values()) {
-    await pullRuntime(runtime);
-    if (!runtime.conflict) await refreshRepoData(runtime);
+    const changed = await pullRuntime(runtime);
+    if (changed && !runtime.conflict) await refreshRepoData(runtime);
   }
 }
 
@@ -1214,8 +1265,8 @@ function repoRuntime(name: string): RepoRuntime {
 export async function pullGitRepo(name: string): Promise<void> {
   const runtime = repoRuntime(name);
   await serial(async () => {
-    await pullRuntime(runtime);
-    if (!runtime.conflict) await refreshRepoData(runtime);
+    const changed = await pullRuntime(runtime);
+    if (changed && !runtime.conflict) await refreshRepoData(runtime);
   });
 }
 
