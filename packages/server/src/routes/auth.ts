@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
   changePasswordSchema,
   loginSchema,
+  musiciansLoginTokenInputSchema,
   passkeyLoginOptionsSchema,
   passkeyLoginVerifySchema,
   passkeyRegistrationVerifySchema,
@@ -23,6 +24,7 @@ import {
   makeSessionCookie,
   parseCookies,
   requireAuth,
+  requireRole,
   userForRequest,
 } from "../auth.js";
 import { COOKIE_NAME } from "../config.js";
@@ -34,6 +36,12 @@ import {
   getUserByUsername,
   mapUser,
 } from "../users.js";
+import {
+  authenticateMusiciansLoginToken,
+  createMusiciansLoginToken,
+  listMusiciansLoginTokens,
+  revokeMusiciansLoginToken,
+} from "../musicians-access.js";
 import {
   deletePasskey,
   getPasskeyByCredential,
@@ -327,6 +335,85 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       return { ok: true };
     },
   );
+
+  app.get(
+    "/api/auth/musicians-tokens",
+    { preHandler: [requireAuth, requireRole("admin")] },
+    async () => ({ tokens: listMusiciansLoginTokens() }),
+  );
+
+  app.post(
+    "/api/auth/musicians-tokens",
+    { preHandler: [requireAuth, requireRole("admin")] },
+    async (request, reply) => {
+      const parsed = musiciansLoginTokenInputSchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "Invalid musicians link", issues: parsed.error.issues });
+      }
+      const token = createMusiciansLoginToken(parsed.data, request.user!.id);
+      logActivity({
+        request,
+        action: "musicians_token_create",
+        module: "auth",
+        status: 201,
+        detail: token.label ?? token.id,
+      });
+      return reply.code(201).send({ token });
+    },
+  );
+
+  app.delete(
+    "/api/auth/musicians-tokens/:id",
+    { preHandler: [requireAuth, requireRole("admin")] },
+    async (request, reply) => {
+      const id = (request.params as { id: string }).id;
+      if (!revokeMusiciansLoginToken(id)) {
+        return reply.code(404).send({ error: "Musicians link not found" });
+      }
+      logActivity({
+        request,
+        action: "musicians_token_revoke",
+        module: "auth",
+        status: 200,
+        detail: id,
+      });
+      return { ok: true };
+    },
+  );
+
+  app.get("/auth/musicians", async (request, reply) => {
+    const token =
+      typeof (request.query as { token?: unknown }).token === "string"
+        ? (request.query as { token: string }).token.trim()
+        : "";
+    const authenticated = authenticateMusiciansLoginToken(token);
+    if (!authenticated) {
+      logActivity({
+        request,
+        username: "musicians-link",
+        action: "musicians_token_login_failed",
+        module: "auth",
+        status: 401,
+        detail: "Invalid or expired musicians link",
+      });
+      return reply
+        .code(401)
+        .type("text/html; charset=utf-8")
+        .send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Musicians link expired — Service Maestro</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d1117;color:#eef3fa;font-family:system-ui,sans-serif}main{max-width:420px;padding:28px;border:1px solid #2a3545;border-radius:14px;background:#171e29;text-align:center}p{color:#94a3b8;line-height:1.5}a{display:inline-block;margin-top:12px;padding:8px 14px;border-radius:8px;background:#2aa8e8;color:#06121b;text-decoration:none;font-weight:600}</style></head><body><main><h1>Musicians link expired</h1><p>This musicians link is invalid, expired, or has been revoked. Ask for a new link or sign in with an account.</p><a href="/musicians">Open musicians sign-in</a></main></body></html>`);
+    }
+    const session = createSession(authenticated.user.id, authenticated.expiresAt ?? undefined);
+    const cookie = makeSessionCookie(session.token);
+    reply.setCookie(cookie.name, cookie.value, sessionCookieOptions(request, cookie));
+    logActivity({
+      request,
+      user: authenticated.user,
+      action: "musicians_token_login",
+      module: "auth",
+      status: 200,
+      detail: authenticated.label ?? "Musicians quick link",
+    });
+    return reply.redirect("/musicians");
+  });
 
   app.post("/api/auth/logout", async (request, reply) => {
     const user = userForRequest(request);

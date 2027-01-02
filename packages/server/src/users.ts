@@ -163,7 +163,9 @@ export function listUserManagementEntries(): UserManagementEntry[] {
       `SELECT u.id, u.username, u.role, u.permissions_json, u.read_permissions_json,
               u.mixer_maestro_json, u.song_approval, u.must_change_password, u.created_at,
               (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id) AS passkey_count
-       FROM users u ORDER BY u.username COLLATE NOCASE`,
+       FROM users u
+       WHERE u.id NOT LIKE 'musicians-token-%'
+       ORDER BY u.username COLLATE NOCASE`,
     )
     .all() as Array<UserRow & { passkey_count: number }>;
   return rows.map((row) => {

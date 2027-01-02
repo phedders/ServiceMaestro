@@ -6,6 +6,7 @@ export type MusiciansPathDecision =
 const ALLOWED_EXACT = new Set([
   "/musicians",
   "/musicians/",
+  "/auth/musicians",
   "/icon.svg",
   "/favicon.ico",
   "/display",

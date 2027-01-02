@@ -29,10 +29,17 @@ export function parseCookies(header: string | undefined): Record<string, string>
   return out;
 }
 
-export function createSession(userId: string): { token: string; expiresAt: Date } {
+export function createSession(
+  userId: string,
+  requestedExpiresAt?: Date,
+): { token: string; expiresAt: Date } {
   const token = randomBytes(32).toString("hex");
   const now = new Date();
-  const expires = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  const defaultExpires = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  const expires =
+    requestedExpiresAt && requestedExpiresAt.getTime() < defaultExpires.getTime()
+      ? requestedExpiresAt
+      : defaultExpires;
   db.prepare(
     "INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
   ).run(token, userId, now.toISOString(), expires.toISOString());

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import * as QRCode from "qrcode";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   DEFAULT_CHURCHSUITE_EMPTY_TYPES,
@@ -15,6 +16,7 @@ import {
   type LayoutConfig,
   type LayoutState,
   type MusiciansListenerStatus,
+  type MusiciansLoginToken,
   type PublicUser,
   type SharedFontOption,
   type SongLowercaseChordFixScan,
@@ -139,6 +141,12 @@ export default function SettingsPage({
   const [sslStatus, setSslStatus] = useState<ControlTlsStatus | null>(null);
   const [musiciansListener, setMusiciansListener] =
     useState<MusiciansListenerStatus | null>(null);
+  const [musiciansTokens, setMusiciansTokens] = useState<MusiciansLoginToken[]>([]);
+  const [musiciansTokenLabel, setMusiciansTokenLabel] = useState("");
+  const [musiciansTokenDays, setMusiciansTokenDays] = useState("30");
+  const [musiciansTokenBusy, setMusiciansTokenBusy] = useState(false);
+  const [selectedMusiciansTokenId, setSelectedMusiciansTokenId] = useState("");
+  const [musiciansQrDataUrl, setMusiciansQrDataUrl] = useState("");
   const [pageNames, setPageNames] = useState<string[]>([]);
   const [pageIdDraft, setPageIdDraft] = useState<Record<string, string>>({});
   const [newPageName, setNewPageName] = useState("");
@@ -169,6 +177,14 @@ export default function SettingsPage({
   const [openLpIgnoreCcliDraft, setOpenLpIgnoreCcliDraft] = useState("");
   const [openLpSyncing, setOpenLpSyncing] = useState(false);
   const [openLpSyncResult, setOpenLpSyncResult] = useState("");
+
+  const selectedMusiciansToken =
+    musiciansTokens.find((token) => token.id === selectedMusiciansTokenId) ??
+    musiciansTokens[0] ??
+    null;
+  const musiciansTokenUrl = selectedMusiciansToken
+    ? `${typeof window !== "undefined" ? window.location.origin : ""}${selectedMusiciansToken.path}`
+    : "";
 
   async function loadFonts() {
     setLoadingFonts(true);
@@ -234,6 +250,43 @@ export default function SettingsPage({
       })
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (user.role !== "admin") return;
+    api
+      .musiciansLoginTokens()
+      .then((result) => {
+        setMusiciansTokens(result.tokens);
+        setSelectedMusiciansTokenId((current) =>
+          result.tokens.some((token) => token.id === current)
+            ? current
+            : result.tokens[0]?.id ?? "",
+        );
+      })
+      .catch(() => undefined);
+  }, [user.role]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!musiciansTokenUrl) {
+      setMusiciansQrDataUrl("");
+      return;
+    }
+    QRCode.toDataURL(musiciansTokenUrl, {
+      width: 240,
+      margin: 1,
+      errorCorrectionLevel: "M",
+    })
+      .then((url) => {
+        if (!cancelled) setMusiciansQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setMusiciansQrDataUrl("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [musiciansTokenUrl]);
 
   useEffect(() => {
     if (!churchSuiteEnabled) {
@@ -698,6 +751,61 @@ export default function SettingsPage({
       );
     } finally {
       setSavingSettings(false);
+    }
+  }
+
+  async function createMusiciansLoginLink() {
+    setMusiciansTokenBusy(true);
+    try {
+      const result = await api.createMusiciansLoginToken({
+        label: musiciansTokenLabel.trim() || null,
+        expiresInDays:
+          musiciansTokenDays === "never" ? null : Number(musiciansTokenDays),
+      });
+      setMusiciansTokens((current) => [result.token, ...current]);
+      setSelectedMusiciansTokenId(result.token.id);
+      setMusiciansTokenLabel("");
+      notify("Musicians quick-login link created");
+    } catch (error) {
+      notify(
+        error instanceof ApiError
+          ? error.message
+          : "Could not create musicians login link",
+        "error",
+      );
+    } finally {
+      setMusiciansTokenBusy(false);
+    }
+  }
+
+  async function revokeMusiciansLoginLink(token: MusiciansLoginToken) {
+    if (
+      !confirm(
+        `Revoke the musicians link${token.label ? ` “${token.label}”` : ""}? Existing sessions using it will be signed out.`,
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.revokeMusiciansLoginToken(token.id);
+      setMusiciansTokens((current) => current.filter((entry) => entry.id !== token.id));
+      setSelectedMusiciansTokenId((current) => (current === token.id ? "" : current));
+      notify("Musicians link revoked");
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not revoke musicians link",
+        "error",
+      );
+    }
+  }
+
+  async function copyMusiciansLoginLink() {
+    if (!musiciansTokenUrl) return;
+    try {
+      await navigator.clipboard.writeText(musiciansTokenUrl);
+      notify("Musicians link copied");
+    } catch {
+      notify("Could not copy the link", "error");
     }
   }
 
@@ -1641,6 +1749,134 @@ export default function SettingsPage({
           Changes apply immediately. With Docker Compose, publish the chosen port (the default maps
           host 6113 to container 8082).
         </p>
+
+        {user.role === "admin" && (
+          <div className="musicians-links-panel">
+            <div className="panel-heading">
+              <div>
+                <h3>Musicians quick login</h3>
+                <p className="muted">
+                  Create a shareable link or QR code that signs in directly to the read-only
+                  musicians view. Each link uses a restricted account with read access to songs and
+                  set lists only.
+                </p>
+              </div>
+            </div>
+            <div className="musicians-link-create">
+              <label>
+                Label
+                <input
+                  value={musiciansTokenLabel}
+                  onChange={(event) => setMusiciansTokenLabel(event.target.value)}
+                  placeholder="e.g. Sunday band"
+                />
+              </label>
+              <label>
+                Expires
+                <select
+                  value={musiciansTokenDays}
+                  onChange={(event) => setMusiciansTokenDays(event.target.value)}
+                >
+                  <option value="1">1 day</option>
+                  <option value="7">7 days</option>
+                  <option value="30">30 days</option>
+                  <option value="90">90 days</option>
+                  <option value="365">1 year</option>
+                  <option value="never">Never</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                className="button primary"
+                onClick={() => void createMusiciansLoginLink()}
+                disabled={musiciansTokenBusy}
+                title="Create a new quick-login link for musicians"
+              >
+                {musiciansTokenBusy ? "Creating…" : "Create link"}
+              </button>
+            </div>
+            {musiciansTokens.length > 0 && (
+              <div className="musicians-link-layout">
+                <div className="musicians-link-list">
+                  {musiciansTokens.map((token) => (
+                    <div
+                      key={token.id}
+                      className={`musicians-link-row ${
+                        token.id === selectedMusiciansToken?.id ? "selected" : ""
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        className="musicians-link-select"
+                        onClick={() => setSelectedMusiciansTokenId(token.id)}
+                        title="Show this link and QR code"
+                      >
+                        <strong>{token.label || "Musicians link"}</strong>
+                        <span className="muted">
+                          Created {compactDateTime(token.createdAt)} ·{" "}
+                          {token.expiresAt
+                            ? `Expires ${compactDateTime(token.expiresAt)}`
+                            : "No expiry"}
+                          {token.lastUsedAt
+                            ? ` · Last used ${compactDateTime(token.lastUsedAt)}`
+                            : ""}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="button ghost small danger-text"
+                        onClick={() => void revokeMusiciansLoginLink(token)}
+                        title="Revoke this link and sign out its sessions"
+                      >
+                        Revoke
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {selectedMusiciansToken && (
+                  <div className="musicians-link-detail">
+                    {musiciansQrDataUrl && (
+                      <img
+                        className="musicians-link-qr"
+                        src={musiciansQrDataUrl}
+                        alt="Musicians quick-login QR code"
+                      />
+                    )}
+                    <div className="musicians-link-url-row">
+                      <input
+                        value={musiciansTokenUrl}
+                        readOnly
+                        onFocus={(event) => event.currentTarget.select()}
+                        aria-label="Musicians quick-login URL"
+                      />
+                      <button
+                        type="button"
+                        className="button small"
+                        onClick={() => void copyMusiciansLoginLink()}
+                        title="Copy the musicians login URL"
+                      >
+                        Copy
+                      </button>
+                      <a
+                        className="button ghost small"
+                        href={musiciansTokenUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Open the musicians quick-login link"
+                      >
+                        Open
+                      </a>
+                    </div>
+                    <p className="hint">
+                      Anyone with this URL or QR code can sign in to the read-only musicians view
+                      until it expires or is revoked.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="panel" id="settings-live">

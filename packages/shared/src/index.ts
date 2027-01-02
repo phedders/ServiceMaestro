@@ -121,6 +121,17 @@ export const mixerMaestroGrantsSchema = z.object({
   surfaces: mixerMaestroGrantLevelSchema,
 });
 
+export interface MusiciansLoginToken {
+  id: string;
+  label: string | null;
+  token: string;
+  path: string;
+  createdAt: string;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  createdBy: string | null;
+}
+
 export interface PublicUser {
   id: string;
   username: string;
@@ -3773,6 +3784,11 @@ export const ROLES = ["admin", "editor", "operator", "musician", "viewer"] as co
 export const loginSchema = z.object({
   username: z.string().min(1).max(80),
   password: z.string().min(1).max(200),
+});
+
+export const musiciansLoginTokenInputSchema = z.object({
+  label: z.string().trim().max(100).optional().nullable(),
+  expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
 });
 
 export const changePasswordSchema = z.object({

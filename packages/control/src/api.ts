@@ -48,6 +48,7 @@ import type {
   ModulePermissions,
   MixerMaestroGrants,
   MusiciansListenerStatus,
+  MusiciansLoginToken,
   MqttPublicControl,
   ObsPublicControl,
   ObsSceneList,
@@ -256,6 +257,18 @@ export const api = {
     }),
   deletePasskey: (id: string) =>
     request<{ ok: true }>(`/api/auth/passkeys/${id}`, { method: "DELETE" }),
+  musiciansLoginTokens: () =>
+    request<{ tokens: MusiciansLoginToken[] }>("/api/auth/musicians-tokens"),
+  createMusiciansLoginToken: (payload: {
+    label?: string | null;
+    expiresInDays?: number | null;
+  }) =>
+    request<{ token: MusiciansLoginToken }>("/api/auth/musicians-tokens", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  revokeMusiciansLoginToken: (id: string) =>
+    request<{ ok: true }>(`/api/auth/musicians-tokens/${id}`, { method: "DELETE" }),
 
   users: () => request<{ users: UserManagementEntry[] }>("/api/users"),
   createUser: (payload: {

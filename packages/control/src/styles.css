@@ -10905,3 +10905,108 @@ body.resizing-live-queue {
   background: var(--panel-2);
   padding: 10px 12px;
 }
+
+/* Musicians quick-login links */
+.musicians-links-panel {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.musicians-link-create {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.musicians-link-create label {
+  flex: 1 1 180px;
+  display: grid;
+  gap: 5px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.musicians-link-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(280px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.musicians-link-list {
+  display: grid;
+  gap: 6px;
+}
+
+.musicians-link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+  padding: 6px;
+}
+
+.musicians-link-row.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(76, 194, 255, 0.18);
+}
+
+.musicians-link-select {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 4px 6px;
+}
+
+.musicians-link-select .muted {
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.musicians-link-detail {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+.musicians-link-qr {
+  width: 220px;
+  height: 220px;
+  image-rendering: pixelated;
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.musicians-link-url-row {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.musicians-link-url-row input {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 800px) {
+  .musicians-link-layout {
+    grid-template-columns: 1fr;
+  }
+}
