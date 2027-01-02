@@ -10,7 +10,7 @@ import {
 } from "./config.js";
 import { buildDisplayApp } from "./display-app.js";
 import { startHeartbeat } from "./heartbeat.js";
-import { shutdownGit } from "./git-store.js";
+import { initializeGitStorage, shutdownGit } from "./git-store.js";
 import { startMqttBridge, stopMqttBridge } from "./mqtt-bridge.js";
 import { resetObsConnection } from "./obs-control.js";
 import { resetAvBridgeConnection, startAvBridgeControl } from "./av-bridge-control.js";
@@ -50,7 +50,7 @@ const preparedTls =
       })
     : null;
 const tls = SSL_ENABLED ? preparedTls : null;
-const { app, io, outputIo } = await buildApp(tls);
+const { app, io, outputIo } = await buildApp(tls, { initializeStorage: false });
 if (tls) installHttpToHttpsRedirect(app.server as HttpsServer);
 if (ADMIN_PASSWORD === "admin") {
   app.log.warn(
@@ -90,6 +90,11 @@ try {
   );
   await display.app.listen({ host: HOST, port: DISPLAY_PORT });
   display.app.log.info(`Service Maestro displays listening on http://${HOST}:${DISPLAY_PORT}/display/`);
+  // Git remotes can be slow or unreachable; initialise them after the HTTP
+  // listeners are open so the control port is responsive as soon as possible.
+  void initializeGitStorage().catch((error) =>
+    app.log.warn({ err: error }, "Git storage initialization failed"),
+  );
   await syncMusiciansListener();
 } catch (error) {
   app.log.error(error);
