@@ -24,6 +24,7 @@ import { getAsset } from "./assets.js";
 import { outputSelectorDocument } from "./display-output-selector.js";
 import { brandingLogo, getBranding } from "./branding.js";
 import { installSecurityHeaders } from "./security.js";
+import { registerRequestDiagnostics } from "./diagnostics.js";
 import type { DisplayOutputEntry, DisplayOutputTemplate, LiveState } from "@sm/shared";
 
 export const OUTPUT_SOCKET_PATH = "/display/socket.ro.io";
@@ -350,6 +351,7 @@ export function createOutputSocket(
 
 export async function buildDisplayApp(): Promise<{ app: FastifyInstance; io: Server }> {
   const app = Fastify({ logger: { level: LOG_LEVEL }, trustProxy: TRUST_PROXY });
+  registerRequestDiagnostics(app, "display");
   installSecurityHeaders(app, true);
   await registerDisplayRoutes(app, { requireToken: DISPLAY_REQUIRE_TOKEN });
 

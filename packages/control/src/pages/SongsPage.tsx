@@ -2048,7 +2048,7 @@ export default function SongsPage({
                   setForm({ ...form, backingTrackEnabled: event.target.checked })
                 }
               />
-              Use backing track
+              Default to use the backing track in setlists
             </label>
           </div>
           <div className="backing-track-fields">
@@ -2074,7 +2074,7 @@ export default function SongsPage({
               <input
                 type="file"
                 accept="audio/*,video/mp4,video/webm,video/ogg,video/quicktime"
-                disabled={uploadingBackingMedia}
+                aria-busy={uploadingBackingMedia}
                 onChange={async (event) => {
                   const file = event.target.files?.[0];
                   event.target.value = "";

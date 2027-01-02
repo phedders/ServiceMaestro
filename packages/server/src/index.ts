@@ -10,6 +10,7 @@ import {
 } from "./config.js";
 import { buildDisplayApp } from "./display-app.js";
 import { startHeartbeat } from "./heartbeat.js";
+import { startDiagnostics } from "./diagnostics.js";
 import { initializeGitStorage, shutdownGit } from "./git-store.js";
 import { startMqttBridge, stopMqttBridge } from "./mqtt-bridge.js";
 import { resetObsConnection } from "./obs-control.js";
@@ -51,6 +52,7 @@ const preparedTls =
     : null;
 const tls = SSL_ENABLED ? preparedTls : null;
 const { app, io, outputIo } = await buildApp(tls, { initializeStorage: false });
+const stopDiagnostics = startDiagnostics(app.log);
 if (tls) installHttpToHttpsRedirect(app.server as HttpsServer);
 if (ADMIN_PASSWORD === "admin") {
   app.log.warn(
@@ -106,6 +108,7 @@ async function shutdown(signal: string): Promise<void> {
   if (closing) return;
   closing = true;
   app.log.info(`${signal} received, shutting down`);
+  stopDiagnostics();
   shutdownGit();
   stopMqttBridge();
   resetObsConnection();

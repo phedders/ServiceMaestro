@@ -504,15 +504,32 @@ export const api = {
     form.append("folder", folder);
     if (options?.extractAudio) form.append("extractAudio", "1");
     form.append("file", file);
-    const response = await fetch("/api/videos", {
-      method: "POST",
-      body: form,
-      credentials: "include",
-    });
+    let response: Response;
+    try {
+      response = await fetch("/api/videos", {
+        method: "POST",
+        body: form,
+        credentials: "include",
+        signal: AbortSignal.timeout(30 * 60 * 1000),
+      });
+    } catch (error) {
+      if (
+        error instanceof DOMException &&
+        (error.name === "TimeoutError" || error.name === "AbortError")
+      ) {
+        throw new ApiError(408, "Media upload timed out");
+      }
+      throw error;
+    }
     const text = await response.text();
-    const data = text ? JSON.parse(text) : null;
+    let data: { video?: VideoAsset; error?: string } | null = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = { error: text.trim() || response.statusText };
+    }
     if (!response.ok) throw new ApiError(response.status, data?.error ?? response.statusText);
-    return data;
+    return data as { video: VideoAsset };
   },
   deleteVideo: (path: string) =>
     request<{ ok: true }>(`/api/videos?path=${encodeURIComponent(path)}`, { method: "DELETE" }),

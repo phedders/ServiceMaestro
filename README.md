@@ -289,6 +289,13 @@ containers. Without the profile, YouTube import is simply hidden in the UI;
 local installs can still use an installed `yt-dlp` executable or set
 `SM_YT_DLP_PATH`.
 
+## Debugging server stalls
+
+- Check `docker compose logs -f service-maestro` for `Event loop lag detected` and `Slow request detected` warnings. Lag warnings include active request paths, memory usage and active resource counts so you can see what was blocking the server.
+- `GET /api/health` reports `eventLoopLagMs` and `activeRequests`.
+- `GET /api/diagnostics` (authenticated) returns memory, CPU, event-loop lag, active requests, recent slow requests and resource counts.
+- Tune warning thresholds with `SM_EVENT_LOOP_WARN_MS` (default `500`) and `SM_SLOW_REQUEST_WARN_MS` (default `2000`).
+
 ## Data and backups
 
 | Install type | Data location |

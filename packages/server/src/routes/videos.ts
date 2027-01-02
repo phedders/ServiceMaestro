@@ -60,10 +60,18 @@ export async function videoRoutes(app: FastifyInstance): Promise<void> {
     "/api/videos",
     { preHandler: [requireAuth, requirePermission("videos")] },
     async (request, reply) => {
-      const file = await request.file({
-        limits: { fileSize: 4 * 1024 * 1024 * 1024, files: 1 },
-      });
-      if (!file) return reply.code(400).send({ error: "No video uploaded" });
+      let file: Awaited<ReturnType<typeof request.file>>;
+      try {
+        file = await request.file({
+          limits: { fileSize: 4 * 1024 * 1024 * 1024, files: 1 },
+        });
+      } catch (error) {
+        request.log.warn({ err: error }, "media upload parsing failed");
+        return reply.code(400).send({
+          error: error instanceof Error ? error.message : "Could not read the uploaded file",
+        });
+      }
+      if (!file) return reply.code(400).send({ error: "No media uploaded" });
       try {
         const fields = file.fields as unknown as Record<string, unknown>;
         const extractAudioValue = (fieldValue(fields, "extractAudio") ?? "").toLowerCase();
@@ -75,6 +83,18 @@ export async function videoRoutes(app: FastifyInstance): Promise<void> {
         });
         return reply.code(201).send({ video });
       } catch (error) {
+        // Consume the remaining multipart body when saveVideo rejects before
+        // reading the stream (for example an unsupported extension or a
+        // read-only library). Otherwise browsers can leave the upload pending.
+        try {
+          file.file.resume();
+        } catch {
+          // The upload stream may already be closed.
+        }
+        request.log.warn(
+          { err: error, filename: file.filename },
+          "media upload failed",
+        );
         return reply.code(400).send({ error: (error as Error).message });
       }
     },

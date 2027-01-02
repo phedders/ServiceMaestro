@@ -32,6 +32,11 @@ import {
   userForToken,
 } from "./auth.js";
 import { createOutputSocket, registerDisplayRoutes } from "./display-app.js";
+import {
+  diagnosticsSnapshot,
+  healthSnapshot,
+  registerRequestDiagnostics,
+} from "./diagnostics.js";
 import { sendHtmlFile } from "./send-html.js";
 import { live } from "./live.js";
 import { sendObsPage } from "./obs-control.js";
@@ -154,6 +159,7 @@ export async function buildApp(
   app.decorateRequest("smInsecureCookie", false);
 
   installSecurityHeaders(app, false, true);
+  registerRequestDiagnostics(app, "control");
   app.addHook("onRequest", async (request, reply) => {
     if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
     if (!requestOriginAllowed(request)) {
@@ -272,7 +278,11 @@ export async function buildApp(
   app.get("/obs-stage", async (_request, reply) => sendHtmlFile(reply, path.join(DISPLAY_DIR, "stage.html")));
   app.get("/obs-chords", async (_request, reply) => sendHtmlFile(reply, path.join(DISPLAY_DIR, "chords.html")));
 
-  app.get("/api/health", async () => ({ ok: true, name: "service-maestro" }));
+  app.get("/api/health", async () => healthSnapshot());
+
+  app.get("/api/diagnostics", { preHandler: requireAuth }, async () =>
+    diagnosticsSnapshot(),
+  );
 
   app.get("/api/ssl/status", { preHandler: requireAuth }, async () => ({
     enabled: SSL_ENABLED,
