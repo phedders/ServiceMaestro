@@ -1734,6 +1734,9 @@ class LiveService {
         this.appendItem(Number(command.itemIndex));
         break;
       }
+      case "refreshItems": {
+        return this.refreshItems();
+      }
       case "blank":
         state.blank = typeof command.value === "boolean" ? command.value : !state.blank;
         break;
