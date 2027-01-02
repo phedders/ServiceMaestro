@@ -234,6 +234,7 @@ export function idleState(): LiveState {
     pendingUpdate: false,
     pendingRevision: null,
     refreshChangeCount: 0,
+    refreshChangeSummary: null,
     backingTrack: null,
   };
 }
@@ -273,10 +274,10 @@ function lcsIds(first: string[], second: string[]): Set<string> {
   return kept;
 }
 
-function countRefreshChanges(
+function refreshChangeSummary(
   liveItems: SnapshotItem[],
   freshItems: SnapshotItem[],
-): number {
+): import("@sm/shared").LiveRefreshChangeSummary {
   const liveById = new Map<string, SnapshotItem>();
   const freshById = new Map<string, SnapshotItem>();
   for (const item of liveItems) {
@@ -285,15 +286,20 @@ function countRefreshChanges(
   for (const item of freshItems) {
     if (item.itemId) freshById.set(item.itemId, item);
   }
+  const added = new Set<string>();
+  const removed = new Set<string>();
   const changed = new Set<string>();
+  const reordered = new Set<string>();
   for (const [id, item] of freshById) {
     const existing = liveById.get(id);
-    if (!existing || snapshotItemSignature(existing) !== snapshotItemSignature(item)) {
+    if (!existing) {
+      added.add(id);
+    } else if (snapshotItemSignature(existing) !== snapshotItemSignature(item)) {
       changed.add(id);
     }
   }
   for (const id of liveById.keys()) {
-    if (!freshById.has(id)) changed.add(id);
+    if (!freshById.has(id)) removed.add(id);
   }
   const liveOrder = liveItems
     .map((item) => item.itemId)
@@ -304,10 +310,16 @@ function countRefreshChanges(
   if (liveOrder.join("\u0000") !== freshOrder.join("\u0000")) {
     const kept = lcsIds(liveOrder, freshOrder);
     for (const id of freshOrder) {
-      if (!kept.has(id)) changed.add(id);
+      if (!kept.has(id) && !changed.has(id)) reordered.add(id);
     }
   }
-  return changed.size;
+  return {
+    added: added.size,
+    removed: removed.size,
+    changed: changed.size,
+    reordered: reordered.size,
+    total: added.size + removed.size + changed.size + reordered.size,
+  };
 }
 
 function summaries(items: SnapshotItem[]): LiveState["items"] {
@@ -1198,7 +1210,9 @@ class LiveService {
     const state = this.active.state;
     state.pendingUpdate = Boolean(this.active.pending);
     state.pendingRevision = this.active.pending?.revisionNo ?? null;
-    state.refreshChangeCount = this.setlistRefreshChangeCount(this.active);
+    const refreshSummary = this.setlistRefreshChanges(this.active);
+    state.refreshChangeSummary = refreshSummary;
+    state.refreshChangeCount = refreshSummary?.total ?? 0;
     state.displayConfig = config;
     const item = this.active.transient ?? this.active.items[state.itemIndex];
     const queuedItem =
@@ -1413,6 +1427,7 @@ class LiveService {
       pendingUpdate: false,
       pendingRevision: null,
       refreshChangeCount: 0,
+      refreshChangeSummary: null,
       queuedItemIndex: null,
       queuedTitle: null,
       queuedPages: [],
@@ -1491,8 +1506,10 @@ class LiveService {
     return rows.map(mapRevision);
   }
 
-  private setlistRefreshChangeCount(record: SessionRecord): number {
-    if (!record.setlistId) return 0;
+  private setlistRefreshChanges(
+    record: SessionRecord,
+  ): import("@sm/shared").LiveRefreshChangeSummary | null {
+    if (!record.setlistId) return null;
     try {
       const { items } = resolveSetlistItems(record.setlistId);
       const pinned = record.refreshPinnedItemIds;
@@ -1501,9 +1518,9 @@ class LiveService {
             (item) => !item.itemId || !pinned.has(item.itemId),
           )
         : record.items;
-      return countRefreshChanges(liveItems, items);
+      return refreshChangeSummary(liveItems, items);
     } catch {
-      return 0;
+      return null;
     }
   }
 
@@ -1651,6 +1668,7 @@ class LiveService {
     }
 
     state.refreshChangeCount = 0;
+    state.refreshChangeSummary = null;
     state.version += 1;
     state.updatedAt = now();
     this.persistSnapshotItems();

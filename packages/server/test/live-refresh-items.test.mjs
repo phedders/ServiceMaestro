@@ -67,6 +67,7 @@ test("refreshItems updates the live item list without changing the current page 
       },
       stale: {
         refreshChangeCount: stale.refreshChangeCount,
+        refreshChangeSummary: stale.refreshChangeSummary,
         items: stale.items.map((item) => item.title),
       },
       refreshed: {
@@ -102,6 +103,13 @@ test("refreshItems updates the live item list without changing the current page 
   assert.equal(data.startedItems, 2);
   assert.equal(data.before.refreshChangeCount, 0);
   assert.equal(data.stale.refreshChangeCount, 2);
+  assert.deepEqual(data.stale.refreshChangeSummary, {
+    added: 1,
+    removed: 0,
+    changed: 1,
+    reordered: 0,
+    total: 2,
+  });
   assert.deepEqual(data.stale.items, ["First", "Second"]);
 
   assert.deepEqual(data.refreshed.items, ["First", "Second updated", "Third"]);

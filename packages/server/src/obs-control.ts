@@ -40,7 +40,10 @@ let programScene: string | null = null;
 let previewScene: string | null = null;
 let sceneStateKnown = false;
 let sequence = 0;
+let retryAfter = 0;
 const pending = new Map<string, PendingRequest>();
+const CONNECT_TIMEOUT_MS = 4_000;
+const RECONNECT_BACKOFF_MS = 15_000;
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -78,6 +81,7 @@ export function resetObsConnection(): void {
     }
   }
   closeSocket();
+  retryAfter = 0;
   lastError = null;
   webSocketVersion = null;
   obsVersion = null;
@@ -151,6 +155,7 @@ function handleMessage(raw: RawData, ws: WebSocket): void {
   }
   if (frame.op === 2) {
     connected = true;
+    retryAfter = 0;
     lastError = null;
     lastConnectedAt = new Date().toISOString();
     return;
@@ -209,6 +214,9 @@ function handleMessage(raw: RawData, ws: WebSocket): void {
 async function connect(): Promise<void> {
   if (socket && connected) return;
   if (connecting) return connecting;
+  if (Date.now() < retryAfter) {
+    throw new Error(lastError ?? "OBS WebSocket is not connected");
+  }
   const settings = getObsRuntimeSettings();
   const url = socketUrl(settings);
 
@@ -219,9 +227,11 @@ async function connect(): Promise<void> {
       settled = true;
       clearTimeout(timer);
       if (error) {
+        retryAfter = Date.now() + RECONNECT_BACKOFF_MS;
         setError(error);
         reject(error);
       } else {
+        retryAfter = 0;
         resolve();
       }
     };
@@ -233,7 +243,7 @@ async function connect(): Promise<void> {
         // Ignore a socket that is already closed.
       }
       finish(error);
-    }, 8_000);
+    }, CONNECT_TIMEOUT_MS);
 
     const ws = new WebSocket(url);
     socket = ws;
@@ -467,33 +477,37 @@ export async function refreshObsStatus(): Promise<ObsStatus> {
   const settings = getObsRuntimeSettings();
   if (!settings.host.trim()) return getObsStatus();
   try {
-    const result = await callObs("GetStreamStatus");
-    if (typeof result.outputActive === "boolean") streaming = result.outputActive;
-    if (!sceneStateKnown) await listObsScenes();
+    await connect();
   } catch (error) {
     setError(error);
+    return getObsStatus();
   }
   try {
-    const result = await callObs("GetRecordStatus");
-    if (typeof result.outputActive === "boolean") recording = result.outputActive;
-  } catch {
-    // Older OBS builds or the record output may be unavailable.
-  }
-  try {
-    const result = await callObs("GetVirtualCamStatus");
-    if (typeof result.outputActive === "boolean") {
-      virtualCamera = result.outputActive;
+    const result = await callObs("GetStreamStatus");
+    if (typeof result.outputActive === "boolean") streaming = result.outputActive;
+    if (!sceneStateKnown) {
+      await listObsScenes().catch(() => undefined);
     }
-  } catch {
-    // Virtual camera is optional.
+  } catch (error) {
+    setError(error);
+    return getObsStatus();
   }
-  try {
-    const result = await callObs("GetReplayBufferStatus");
-    if (typeof result.outputActive === "boolean") {
-      replayBuffer = result.outputActive;
-    }
-  } catch {
-    // Replay buffer is optional.
+  const [record, virtualCam, replay] = await Promise.allSettled([
+    callObs("GetRecordStatus"),
+    callObs("GetVirtualCamStatus"),
+    callObs("GetReplayBufferStatus"),
+  ]);
+  if (record.status === "fulfilled" && typeof record.value.outputActive === "boolean") {
+    recording = record.value.outputActive;
+  }
+  if (
+    virtualCam.status === "fulfilled" &&
+    typeof virtualCam.value.outputActive === "boolean"
+  ) {
+    virtualCamera = virtualCam.value.outputActive;
+  }
+  if (replay.status === "fulfilled" && typeof replay.value.outputActive === "boolean") {
+    replayBuffer = replay.value.outputActive;
   }
   return getObsStatus();
 }

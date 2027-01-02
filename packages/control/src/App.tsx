@@ -230,6 +230,16 @@ const NAV_ITEMS: Array<{
   },
 ];
 
+function refreshChangeSummaryText(summary: LiveState["refreshChangeSummary"]): string {
+  if (!summary || summary.total <= 0) return "";
+  const parts: string[] = [];
+  if (summary.added) parts.push(`${summary.added} added`);
+  if (summary.removed) parts.push(`${summary.removed} removed`);
+  if (summary.changed) parts.push(`${summary.changed} changed`);
+  if (summary.reordered) parts.push(`${summary.reordered} reordered`);
+  return parts.join(", ");
+}
+
 export default function App() {
   const standaloneMusicians =
     typeof window !== "undefined" && /^\/musicians\/?$/.test(window.location.pathname);
@@ -1996,7 +2006,11 @@ export default function App() {
                 disabled={!canWriteLive}
                 title={
                   canWriteLive
-                    ? "The set list has changed. Refresh the live items list without changing the current page queue."
+                    ? `${
+                        refreshChangeSummaryText(live.refreshChangeSummary)
+                          ? `Set list changes: ${refreshChangeSummaryText(live.refreshChangeSummary)}. `
+                          : "The set list has changed. "
+                      }Refresh the live items list without changing the current page queue.`
                     : "Read-only access to live control"
                 }
               >

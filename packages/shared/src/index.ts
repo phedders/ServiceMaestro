@@ -2653,6 +2653,14 @@ export interface LiveVideoPlayback {
   updatedAt: number;
 }
 
+export interface LiveRefreshChangeSummary {
+  added: number;
+  removed: number;
+  changed: number;
+  reordered: number;
+  total: number;
+}
+
 export interface LiveState {
   sessionId: string;
   setlistId: string | null;
@@ -2723,6 +2731,8 @@ export interface LiveState {
   pendingRevision: number | null;
   /** Number of set-list item changes waiting to be refreshed into the live items list. */
   refreshChangeCount: number;
+  /** Breakdown of the pending set-list changes for the refresh tooltip. */
+  refreshChangeSummary: LiveRefreshChangeSummary | null;
   /** Backing track attached to the current live song item, if enabled. */
   backingTrack: LiveBackingTrack | null;
 }

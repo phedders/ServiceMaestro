@@ -85,9 +85,9 @@ function useObsControls(
 
   useEffect(() => {
     if (!controls.length) return;
-    const timer = setInterval(() => void refresh(), 4_000);
+    const timer = setInterval(() => void refresh(), status?.connected ? 4_000 : 15_000);
     return () => clearInterval(timer);
-  }, [controls.length, placement]);
+  }, [controls.length, placement, status?.connected]);
 
   async function send(control: ObsPublicControl) {
     const needsConfirmation =
