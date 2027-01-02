@@ -41,6 +41,7 @@ db.exec(`
     token TEXT NOT NULL UNIQUE,
     label TEXT,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    base_url TEXT,
     created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
     created_at TEXT NOT NULL,
     expires_at TEXT,
@@ -384,6 +385,7 @@ ensureColumn("songs", "archived_at", "TEXT");
 ensureColumn("songs", "page_overrides_json", "TEXT");
 ensureColumn("setlist_items", "verse_order", "TEXT");
 ensureColumn("setlist_items", "external_links_override_json", "TEXT");
+ensureColumn("musicians_login_tokens", "base_url", "TEXT");
 ensureColumn("setlist_items", "page_overrides_json", "TEXT");
 ensureColumn("setlist_items", "text_format", "TEXT");
 ensureColumn("setlist_items", "text_align", "TEXT");

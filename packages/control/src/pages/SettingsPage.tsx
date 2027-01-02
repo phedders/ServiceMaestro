@@ -143,6 +143,7 @@ export default function SettingsPage({
     useState<MusiciansListenerStatus | null>(null);
   const [musiciansTokens, setMusiciansTokens] = useState<MusiciansLoginToken[]>([]);
   const [musiciansTokenLabel, setMusiciansTokenLabel] = useState("");
+  const [musiciansTokenBaseUrl, setMusiciansTokenBaseUrl] = useState("");
   const [musiciansTokenDays, setMusiciansTokenDays] = useState("30");
   const [musiciansTokenBusy, setMusiciansTokenBusy] = useState(false);
   const [selectedMusiciansTokenId, setSelectedMusiciansTokenId] = useState("");
@@ -182,8 +183,11 @@ export default function SettingsPage({
     musiciansTokens.find((token) => token.id === selectedMusiciansTokenId) ??
     musiciansTokens[0] ??
     null;
+  const musiciansTokenBase =
+    selectedMusiciansToken?.baseUrl ||
+    (typeof window !== "undefined" ? window.location.origin : "");
   const musiciansTokenUrl = selectedMusiciansToken
-    ? `${typeof window !== "undefined" ? window.location.origin : ""}${selectedMusiciansToken.path}`
+    ? `${musiciansTokenBase.replace(/\/+$/, "")}${selectedMusiciansToken.path}`
     : "";
 
   async function loadFonts() {
@@ -759,12 +763,14 @@ export default function SettingsPage({
     try {
       const result = await api.createMusiciansLoginToken({
         label: musiciansTokenLabel.trim() || null,
+        baseUrl: musiciansTokenBaseUrl.trim() || null,
         expiresInDays:
           musiciansTokenDays === "never" ? null : Number(musiciansTokenDays),
       });
       setMusiciansTokens((current) => [result.token, ...current]);
       setSelectedMusiciansTokenId(result.token.id);
       setMusiciansTokenLabel("");
+      setMusiciansTokenBaseUrl("");
       notify("Musicians quick-login link created");
     } catch (error) {
       notify(
@@ -1771,6 +1777,14 @@ export default function SettingsPage({
                   placeholder="e.g. Sunday band"
                 />
               </label>
+              <label className="musicians-link-base-input">
+                External URL base (optional)
+                <input
+                  value={musiciansTokenBaseUrl}
+                  onChange={(event) => setMusiciansTokenBaseUrl(event.target.value)}
+                  placeholder="https://musicians.example.org:8082"
+                />
+              </label>
               <label>
                 Expires
                 <select
@@ -1795,6 +1809,11 @@ export default function SettingsPage({
                 {musiciansTokenBusy ? "Creating…" : "Create link"}
               </button>
             </div>
+            <p className="hint">
+              Leave the external URL base blank to use this page&apos;s origin. When set, the
+              generated link and QR code use that base followed by
+              <code> /auth/musicians?token=…</code>.
+            </p>
             {musiciansTokens.length > 0 && (
               <div className="musicians-link-layout">
                 <div className="musicians-link-list">
@@ -1817,6 +1836,7 @@ export default function SettingsPage({
                           {token.expiresAt
                             ? `Expires ${compactDateTime(token.expiresAt)}`
                             : "No expiry"}
+                          {token.baseUrl ? ` · Base ${token.baseUrl}` : ""}
                           {token.lastUsedAt
                             ? ` · Last used ${compactDateTime(token.lastUsedAt)}`
                             : ""}

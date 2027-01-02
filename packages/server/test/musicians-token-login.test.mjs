@@ -58,6 +58,7 @@ test("creates, uses and revokes single-token musicians logins", () => {
 
     const created = await request("POST", "/api/auth/musicians-tokens", adminCookie, {
       label: "Sunday band",
+      baseUrl: "https://musicians.example.test:8082/",
       expiresInDays: 7,
     });
     const token = created.body?.token?.token ?? "";
@@ -86,9 +87,11 @@ test("creates, uses and revokes single-token musicians logins", () => {
     console.log(JSON.stringify({
       createdStatus: created.status,
       label: created.body.token.label,
+      baseUrl: created.body.token.baseUrl,
       path: created.body.token.path,
       listedCount: listed.body.tokens.length,
       listedPath: listed.body.tokens[0]?.path,
+      listedBaseUrl: listed.body.tokens[0]?.baseUrl,
       visibleUsers: users.body.users.map((user) => user.username),
       loginStatus: login.status,
       loginLocation: login.headers.location,
@@ -127,9 +130,11 @@ test("creates, uses and revokes single-token musicians logins", () => {
 
   assert.equal(data.createdStatus, 201);
   assert.equal(data.label, "Sunday band");
+  assert.equal(data.baseUrl, "https://musicians.example.test:8082");
   assert.ok(data.path.startsWith("/auth/musicians?token="));
   assert.equal(data.listedCount, 1);
   assert.equal(data.listedPath, data.path);
+  assert.equal(data.listedBaseUrl, "https://musicians.example.test:8082");
   assert.equal(data.visibleUsers.some((name) => name.startsWith("musicians-")), false);
   assert.equal(data.loginStatus, 302);
   assert.equal(data.loginLocation, "/musicians");

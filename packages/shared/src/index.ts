@@ -125,6 +125,7 @@ export interface MusiciansLoginToken {
   id: string;
   label: string | null;
   token: string;
+  baseUrl: string | null;
   path: string;
   createdAt: string;
   expiresAt: string | null;
@@ -3788,6 +3789,21 @@ export const loginSchema = z.object({
 
 export const musiciansLoginTokenInputSchema = z.object({
   label: z.string().trim().max(100).optional().nullable(),
+  baseUrl: z
+    .string()
+    .trim()
+    .max(2000)
+    .refine((value) => {
+      if (!value) return true;
+      try {
+        const url = new URL(value);
+        return url.protocol === "http:" || url.protocol === "https:";
+      } catch {
+        return false;
+      }
+    }, "Enter a valid http or https base URL")
+    .optional()
+    .nullable(),
   expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
 });
 

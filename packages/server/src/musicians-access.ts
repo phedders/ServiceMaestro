@@ -9,6 +9,7 @@ export interface MusiciansTokenRow {
   token: string;
   label: string | null;
   user_id: string;
+  base_url: string | null;
   created_by: string | null;
   created_at: string;
   expires_at: string | null;
@@ -25,6 +26,7 @@ function mapToken(row: MusiciansTokenRow): MusiciansLoginToken {
     id: row.id,
     label: row.label,
     token: row.token,
+    baseUrl: row.base_url,
     path: `/auth/musicians?token=${encodeURIComponent(row.token)}`,
     createdAt: row.created_at,
     expiresAt: row.expires_at,
@@ -78,7 +80,7 @@ export function listMusiciansLoginTokens(): MusiciansLoginToken[] {
   purgeExpiredTokens();
   const rows = db
     .prepare(
-      `SELECT t.id, t.token, t.label, t.user_id, t.created_by, t.created_at,
+      `SELECT t.id, t.token, t.label, t.user_id, t.base_url, t.created_by, t.created_at,
               t.expires_at, t.last_used_at, u.username AS created_by_username
        FROM musicians_login_tokens t
        LEFT JOIN users u ON u.id = t.created_by
@@ -89,7 +91,7 @@ export function listMusiciansLoginTokens(): MusiciansLoginToken[] {
 }
 
 export function createMusiciansLoginToken(
-  input: { label?: string | null; expiresInDays?: number | null },
+  input: { label?: string | null; baseUrl?: string | null; expiresInDays?: number | null },
   createdBy: string | null,
 ): MusiciansLoginToken {
   purgeExpiredTokens();
@@ -101,19 +103,21 @@ export function createMusiciansLoginToken(
       ? null
       : new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000).toISOString();
   const label = input.label?.trim() || null;
+  const baseUrl = input.baseUrl?.trim().replace(/\/+$/, "") || null;
   const create = db.transaction(() => {
     const userId = createTokenUser(id);
     db.prepare(
       `INSERT INTO musicians_login_tokens
-         (id, token, label, user_id, created_by, created_at, expires_at, last_used_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
-    ).run(id, token, label, userId, createdBy, createdAt, expiresAt);
+         (id, token, label, user_id, base_url, created_by, created_at, expires_at, last_used_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+    ).run(id, token, label, userId, baseUrl, createdBy, createdAt, expiresAt);
   });
   create();
   return {
     id,
     label,
     token,
+    baseUrl,
     path: `/auth/musicians?token=${encodeURIComponent(token)}`,
     createdAt,
     expiresAt,
@@ -146,7 +150,7 @@ export function authenticateMusiciansLoginToken(
   if (!token) return null;
   const row = db
     .prepare(
-      `SELECT id, token, label, user_id, created_by, created_at, expires_at, last_used_at
+      `SELECT id, token, label, user_id, base_url, created_by, created_at, expires_at, last_used_at
        FROM musicians_login_tokens WHERE token = ?`,
     )
     .get(token) as MusiciansTokenRow | undefined;

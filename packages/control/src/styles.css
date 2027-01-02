@@ -10930,6 +10930,10 @@ body.resizing-live-queue {
   color: var(--muted);
 }
 
+.musicians-link-create .musicians-link-base-input {
+  flex: 2 1 280px;
+}
+
 .musicians-link-layout {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) minmax(280px, 1fr);

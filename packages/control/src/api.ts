@@ -261,6 +261,7 @@ export const api = {
     request<{ tokens: MusiciansLoginToken[] }>("/api/auth/musicians-tokens"),
   createMusiciansLoginToken: (payload: {
     label?: string | null;
+    baseUrl?: string | null;
     expiresInDays?: number | null;
   }) =>
     request<{ token: MusiciansLoginToken }>("/api/auth/musicians-tokens", {
