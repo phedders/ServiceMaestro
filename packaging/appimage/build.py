@@ -36,6 +36,9 @@ APPIMAGETOOL_URL = (
     "appimagetool-x86_64.AppImage"
 )
 ICON = ROOT / "packages" / "control" / "public" / "icon.svg"
+ICON_PNG = ROOT / "packaging" / "appimage" / "icon.png"
+AV_BRIDGE_ICON = ROOT / "packaging" / "av-ws-bridge" / "av-ws-bridge.svg"
+AV_BRIDGE_ICON_PNG = ROOT / "packaging" / "appimage" / "av-ws-bridge.png"
 COMPONENTS = ("desktop", "server", "cli", "av-ws-bridge", "streamer")
 
 
@@ -74,13 +77,43 @@ def write(path: Path, text: str, mode: int = 0o644) -> None:
     path.chmod(mode)
 
 
-def install_icon(appdir: Path, name: str, icon: Path) -> None:
-    destination = appdir / f"{name}.svg"
+def install_icon(
+    appdir: Path,
+    name: str,
+    png_icon: Path,
+    svg_icon: Path | None = None,
+) -> None:
+    if not png_icon.exists():
+        raise SystemExit(f"Missing PNG icon {png_icon}")
+    # AppImage tooling requires a valid .DirIcon and a top-level PNG named
+    # after Icon= in the desktop entry so the icon can be resolved externally.
+    destination = appdir / f"{name}.png"
     destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(icon, destination)
-    share = appdir / "usr" / "share" / "icons" / "hicolor" / "scalable" / "apps" / f"{name}.svg"
-    share.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(icon, share)
+    shutil.copy2(png_icon, destination)
+    destination.chmod(0o644)
+    dir_icon = appdir / ".DirIcon"
+    shutil.copy2(png_icon, dir_icon)
+    dir_icon.chmod(0o644)
+    share_png = (
+        appdir / "usr" / "share" / "icons" / "hicolor" / "256x256" / "apps" / f"{name}.png"
+    )
+    share_png.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(png_icon, share_png)
+    share_png.chmod(0o644)
+    if svg_icon and svg_icon.exists():
+        share_svg = (
+            appdir
+            / "usr"
+            / "share"
+            / "icons"
+            / "hicolor"
+            / "scalable"
+            / "apps"
+            / f"{name}.svg"
+        )
+        share_svg.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(svg_icon, share_svg)
+        share_svg.chmod(0o644)
 
 
 def install_desktop(
@@ -161,7 +194,7 @@ def build_desktop(work: Path, package_version: str) -> Path:
             shutil.copytree(entry, destination)
         else:
             shutil.copy2(entry, destination)
-    install_icon(appdir, "service-maestro", ICON)
+    install_icon(appdir, "service-maestro", ICON_PNG, ICON)
     install_desktop(
         appdir,
         "service-maestro",
@@ -184,7 +217,10 @@ def build_server(work: Path, package_version: str) -> Path:
         / f"service-maestro-server_{package_version}_amd64.deb",
         appdir,
     )
-    install_icon(appdir, "service-maestro-server", ICON)
+    env_file = appdir / "etc" / "service-maestro" / "service-maestro.env"
+    if env_file.exists():
+        env_file.chmod(0o644)
+    install_icon(appdir, "service-maestro-server", ICON_PNG, ICON)
     install_desktop(
         appdir,
         "service-maestro-server",
@@ -215,7 +251,7 @@ exec "$APPDIR/usr/lib/service-maestro/runtime/node" \\
 def build_cli(work: Path, package_version: str) -> Path:
     appdir = work / "AppDir-cli"
     dpkg_extract(DIST / f"service-maestro-cli_{package_version}_all.deb", appdir)
-    install_icon(appdir, "service-maestro-cli", ICON)
+    install_icon(appdir, "service-maestro-cli", ICON_PNG, ICON)
     install_desktop(
         appdir,
         "service-maestro-cli",
@@ -245,8 +281,7 @@ def build_av_bridge(work: Path, package_version: str) -> Path:
         package_name("av-ws-bridge", package_version),
         appdir,
     )
-    icon = ROOT / "packaging" / "av-ws-bridge" / "av-ws-bridge.svg"
-    install_icon(appdir, "av-ws-bridge", icon)
+    install_icon(appdir, "av-ws-bridge", AV_BRIDGE_ICON_PNG, AV_BRIDGE_ICON)
     install_desktop(
         appdir,
         "av-ws-bridge",
@@ -274,7 +309,7 @@ def build_streamer(work: Path, package_version: str) -> Path:
     (appdir / "usr" / "bin").mkdir(parents=True)
     shutil.copy2(binary, appdir / "usr" / "bin" / "service-maestro-streamer")
     (appdir / "usr" / "bin" / "service-maestro-streamer").chmod(0o755)
-    install_icon(appdir, "service-maestro-streamer", ICON)
+    install_icon(appdir, "service-maestro-streamer", ICON_PNG, ICON)
     install_desktop(
         appdir,
         "service-maestro-streamer",
