@@ -11196,6 +11196,19 @@ body.resizing-live-queue {
   font-size: 0.76rem;
 }
 
+.backing-track-row .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.backing-track-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+
 .bible-item-editor {
   border: 1px solid var(--border);
   border-radius: 10px;

@@ -340,6 +340,9 @@ export function createOutputSocket(
     socket.on("video:status", (payload: unknown) => {
       live.reportVideoStatus(payload);
     });
+    socket.on("backing:status", (payload: unknown) => {
+      live.reportBackingStatus(payload);
+    });
     socket.on("backing:ended", (payload: unknown) => {
       live.reportBackingTrackEnded(payload);
     });

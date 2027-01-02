@@ -42,4 +42,5 @@ export const EMPTY_LIVE: LiveState = {
   refreshChangeCount: 0,
   refreshChangeSummary: null,
   backingTrack: null,
+  backingPlayback: null,
 };

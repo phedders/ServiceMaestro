@@ -20,6 +20,7 @@ import type {
   LiveApplyMode,
   LiveAutoplaySettings,
   LiveAutoplayState,
+  LiveBackingPlayback,
   LiveState,
   LivePage,
   PageOverride,
@@ -236,6 +237,7 @@ export function idleState(): LiveState {
     refreshChangeCount: 0,
     refreshChangeSummary: null,
     backingTrack: null,
+    backingPlayback: null,
   };
 }
 
@@ -1165,6 +1167,32 @@ class LiveService {
     this.emitEvent("control", "live:video", playback);
   }
 
+  reportBackingStatus(payload: unknown): void {
+    if (!this.active) return;
+    if (payload == null) {
+      this.active.state.backingPlayback = null;
+      this.emitEvent("control", "live:backing", null);
+      return;
+    }
+    if (typeof payload !== "object" || Array.isArray(payload)) return;
+    const value = payload as Record<string, unknown>;
+    const path = typeof value.path === "string" ? value.path.slice(0, 2000) : "";
+    if (!path) return;
+    const currentTime = Number(value.currentTime);
+    const duration = Number(value.duration);
+    if (!Number.isFinite(currentTime) || !Number.isFinite(duration)) return;
+    const playback: LiveBackingPlayback = {
+      path,
+      currentTime: Math.max(0, currentTime),
+      duration: Math.max(0, duration),
+      playing: value.playing === true,
+      outputId: typeof value.outputId === "string" ? value.outputId.slice(0, 80) : undefined,
+      updatedAt: Date.now(),
+    };
+    this.active.state.backingPlayback = playback;
+    this.emitEvent("control", "live:backing", playback);
+  }
+
   reportBackingTrackEnded(payload: unknown): void {
     if (!this.active) return;
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) return;
@@ -1248,6 +1276,7 @@ class LiveService {
     if (record.backingTrackKey !== backingKey) {
       record.backingTrackKey = backingKey;
       record.backingTrackPlaying = false;
+      state.backingPlayback = null;
     }
     const backingTrack = backingPath
       ? {
@@ -1338,6 +1367,9 @@ class LiveService {
       state.pendingRevision = pending?.revisionNo ?? null;
       if (typeof state.bibleVerseNumbers !== "boolean") state.bibleVerseNumbers = true;
       if ((state as Partial<LiveState>).backingTrack === undefined) state.backingTrack = null;
+      if ((state as Partial<LiveState>).backingPlayback === undefined) {
+        state.backingPlayback = null;
+      }
       if (typeof state.pagesOutOfDate !== "boolean") state.pagesOutOfDate = false;
       if (typeof state.obsForward !== "boolean") state.obsForward = false;
       if (state.rClickerTarget !== "obs") state.rClickerTarget = "sm";

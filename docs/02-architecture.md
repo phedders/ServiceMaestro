@@ -303,7 +303,8 @@ The implemented event names, payloads and connection rules are documented in
 - Control clients may emit `live:command` and `live:quickText`. Payloads are validated and require
   live write permission; invalid or unauthorised events are dropped without an acknowledgement.
 - A `heartbeat` event with `{ "at": <epoch-ms> }` is sent on connect and every 15 seconds. Displays
-  reload after 45 seconds without one while the page is visible.
+  try a fresh socket connection after 45 seconds without a heartbeat or snapshot while visible, and
+  reload only if still stale. Backing-track playback position is restored after a reload.
 
 Rules:
 

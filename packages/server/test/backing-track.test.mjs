@@ -102,8 +102,18 @@ test("set-list backing tracks persist and respond to live transport commands", (
     live.refreshItems();
     const refreshed = live.getState();
     const videoStarted = live.command({ type: "backingTrack", playing: true });
+    live.reportBackingStatus({
+      path: "backing/clip.mp4",
+      currentTime: 12.25,
+      duration: 120,
+      playing: true,
+      outputId: "full",
+    });
+    const backingPlayback = live.getState().backingPlayback;
     live.reportBackingTrackEnded({ path: "backing/clip.mp4" });
     const videoEnded = live.getState();
+    live.reportBackingStatus(null);
+    const clearedBackingPlayback = live.getState().backingPlayback;
 
     console.log(JSON.stringify({
       audio,
@@ -127,7 +137,9 @@ test("set-list backing tracks persist and respond to live transport commands", (
       stoppedAgain: stoppedAgain.backingTrack,
       refreshed: refreshed.backingTrack,
       videoStarted: videoStarted.backingTrack,
+      backingPlayback,
       videoEnded: videoEnded.backingTrack,
+      clearedBackingPlayback,
     }));
   `;
 
@@ -180,5 +192,11 @@ test("set-list backing tracks persist and respond to live transport commands", (
   });
   assert.equal(data.videoStarted?.playing, true);
   assert.equal(data.videoStarted?.mediaType, "video");
+  assert.equal(data.backingPlayback.path, "backing/clip.mp4");
+  assert.equal(data.backingPlayback.currentTime, 12.25);
+  assert.equal(data.backingPlayback.duration, 120);
+  assert.equal(data.backingPlayback.playing, true);
+  assert.equal(data.backingPlayback.outputId, "full");
   assert.equal(data.videoEnded?.playing, false);
+  assert.equal(data.clearedBackingPlayback, null);
 });

@@ -40,6 +40,7 @@
   const HEARTBEAT_TIMEOUT_MS = 45_000;
   const HEARTBEAT_CHECK_MS = 5_000;
   let lastHeartbeat = Date.now();
+  let heartbeatReconnectAttempted = false;
   let lastHtml = "";
   let lastCss = null;
   let fileModeActive = false;
@@ -52,6 +53,7 @@
   let watermarkKey = "";
   let lastVideoSeekToken = 0;
   let lastReportedVideoPath = "";
+  let lastReportedBackingPath = "";
 
   // A video can be referenced before Syncthing has finished delivering it.
   // Retry failed media elements with a fresh URL so the output recovers without
@@ -114,23 +116,25 @@
         lastReportedVideoPath = "";
         socket.emit("video:status", null);
       }
-      return;
+    } else {
+      try {
+        const url = new URL(video.currentSrc || video.src, window.location.href);
+        const path = url.searchParams.get("path") || "";
+        if (path) {
+          lastReportedVideoPath = path;
+          socket.emit("video:status", {
+            outputId,
+            path,
+            currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
+            duration: Number.isFinite(video.duration) ? video.duration : 0,
+            playing: !video.paused && !video.ended,
+          });
+        }
+      } catch {
+        // Ignore malformed or not-yet-loaded video URLs.
+      }
     }
-    try {
-      const url = new URL(video.currentSrc || video.src, window.location.href);
-      const path = url.searchParams.get("path") || "";
-      if (!path) return;
-      lastReportedVideoPath = path;
-      socket.emit("video:status", {
-        outputId,
-        path,
-        currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
-        duration: Number.isFinite(video.duration) ? video.duration : 0,
-        playing: !video.paused && !video.ended,
-      });
-    } catch {
-      // Ignore malformed or not-yet-loaded video URLs.
-    }
+    reportBackingStatus();
   }, 1000);
 
   const OUTPUT_CSS = `
@@ -764,6 +768,83 @@ body.sm-output-configured.mode-video .sm-footer {
   let backingStoppedAtEnd = false;
   let backingEndedReported = false;
   let backingClipRaf = 0;
+  let backingResumeTime = null;
+  let backingLastSavedAt = 0;
+  let backingReportable = false;
+
+  function reportBackingStatus() {
+    if (!backingMedia || !backingReportable || !backingPath) {
+      if (lastReportedBackingPath) {
+        lastReportedBackingPath = "";
+        socket.emit("backing:status", null);
+      }
+      return;
+    }
+    try {
+      lastReportedBackingPath = backingPath;
+      socket.emit("backing:status", {
+        outputId,
+        path: backingPath,
+        currentTime: Number.isFinite(backingMedia.currentTime)
+          ? backingMedia.currentTime
+          : 0,
+        duration: Number.isFinite(backingMedia.duration) ? backingMedia.duration : 0,
+        playing: !backingMedia.paused && !backingMedia.ended,
+      });
+    } catch {
+      // Ignore reporting failures while media is detaching.
+    }
+  }
+
+  function backingStorageKey() {
+    return `sm-backing:${outputId}:${previewMuted ? "preview" : "live"}`;
+  }
+
+  function readSavedBackingTime(path) {
+    try {
+      const raw = window.sessionStorage.getItem(backingStorageKey());
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      if (!saved || saved.path !== path) return null;
+      const currentTime = Number(saved.currentTime);
+      const savedAt = Number(saved.savedAt);
+      if (!Number.isFinite(currentTime) || !Number.isFinite(savedAt)) return null;
+      if (Date.now() - savedAt > 5 * 60_000) return null;
+      return Math.max(0, currentTime);
+    } catch {
+      return null;
+    }
+  }
+
+  function saveBackingTime(force = false) {
+    if (!backingMedia || !backingPath) return;
+    const nowMs = Date.now();
+    if (!force && nowMs - backingLastSavedAt < 1000) return;
+    backingLastSavedAt = nowMs;
+    try {
+      window.sessionStorage.setItem(
+        backingStorageKey(),
+        JSON.stringify({
+          path: backingPath,
+          currentTime: Number.isFinite(backingMedia.currentTime)
+            ? Math.max(0, backingMedia.currentTime)
+            : 0,
+          savedAt: nowMs,
+        }),
+      );
+    } catch {
+      // Session storage can be unavailable in locked-down kiosks.
+    }
+  }
+
+  function clearSavedBackingTime() {
+    backingLastSavedAt = 0;
+    try {
+      window.sessionStorage.removeItem(backingStorageKey());
+    } catch {
+      // Ignore storage failures.
+    }
+  }
 
   function stopBackingClipLoop() {
     if (backingClipRaf) {
@@ -797,6 +878,7 @@ body.sm-output-configured.mode-video .sm-footer {
     if (backingStoppedAtEnd) return;
     backingStoppedAtEnd = true;
     stopBackingClipLoop();
+    clearSavedBackingTime();
     try {
       media.pause();
     } catch {
@@ -844,8 +926,11 @@ body.sm-output-configured.mode-video .sm-footer {
     backingClipStart = 0;
     backingClipEnd = null;
     backingCuePending = false;
+    backingResumeTime = null;
     backingStoppedAtEnd = false;
     backingEndedReported = false;
+    backingReportable = false;
+    clearSavedBackingTime();
     backingLayer.style.display = "none";
     document.body.classList.remove(
       "sm-backing-video-fullscreen",
@@ -862,8 +947,11 @@ body.sm-output-configured.mode-video .sm-footer {
       backingClipStart = 0;
       backingClipEnd = null;
       backingCuePending = false;
+      backingResumeTime = null;
       backingStoppedAtEnd = false;
       backingEndedReported = false;
+      backingReportable = false;
+      clearSavedBackingTime();
       stopBackingClipLoop();
       document.body.classList.remove(
         "sm-backing-video-fullscreen",
@@ -883,6 +971,7 @@ body.sm-output-configured.mode-video .sm-footer {
     const showVideo = isVideo && output?.video?.show !== false;
     const audio = output?.video?.backingTrackAudio === true && !previewMuted;
     if (!showVideo && !audio) {
+      backingReportable = false;
       stopBackingClipLoop();
       if (backingMedia) backingMedia.pause();
       backingLayer.style.display = "none";
@@ -893,14 +982,17 @@ body.sm-output-configured.mode-video .sm-footer {
       if (!track.playing) {
         if (backingWasPlaying && backingMedia) setBackingTime(backingMedia, clipStart);
         backingCuePending = true;
+        backingResumeTime = null;
         backingStoppedAtEnd = false;
         backingEndedReported = false;
+        clearSavedBackingTime();
       }
       backingWasPlaying = track.playing;
       return;
     }
     const mediaKey = `${track.path}:${track.mediaType}`;
     if (backingMediaKey !== mediaKey) {
+      const resumeTime = readSavedBackingTime(track.path);
       clearBackingMedia();
       backingPath = track.path;
       backingClipStart = clipStart;
@@ -922,12 +1014,15 @@ body.sm-output-configured.mode-video .sm-footer {
           media.currentTime >= backingClipEnd - 0.02
         ) {
           finishBackingAtEnd(media);
+          return;
         }
+        saveBackingTime();
       });
       media.addEventListener("ended", () => {
         if (backingMedia !== media) return;
         backingStoppedAtEnd = true;
         stopBackingClipLoop();
+        clearSavedBackingTime();
         reportBackingEnded();
       });
       media.addEventListener("play", () => {
@@ -942,11 +1037,13 @@ body.sm-output-configured.mode-video .sm-footer {
       backingMedia = media;
       backingMediaKey = mediaKey;
       backingCuePending = true;
+      backingResumeTime = resumeTime;
       backingStoppedAtEnd = false;
       backingEndedReported = false;
     }
     const media = backingMedia;
     if (!media) return;
+    backingReportable = true;
     document.body.classList.toggle(
       "sm-backing-video-fullscreen",
       isVideo && showVideo && track.videoMode === "fullscreen",
@@ -961,7 +1058,15 @@ body.sm-output-configured.mode-video .sm-footer {
     if (shouldPlay) {
       if (!backingStoppedAtEnd) {
         if (backingCuePending) {
-          setBackingTime(media, clipStart);
+          const resume = backingResumeTime;
+          backingResumeTime = null;
+          const target =
+            resume != null &&
+            resume > clipStart &&
+            (clipEnd == null || resume < clipEnd - 0.05)
+              ? resume
+              : clipStart;
+          setBackingTime(media, target);
           backingCuePending = false;
         }
         if (media.paused) {
@@ -983,8 +1088,10 @@ body.sm-output-configured.mode-video .sm-footer {
       if (!track.playing) {
         if (backingWasPlaying) setBackingTime(media, clipStart);
         backingCuePending = true;
+        backingResumeTime = null;
         backingStoppedAtEnd = false;
         backingEndedReported = false;
+        clearSavedBackingTime();
       }
     }
     backingWasPlaying = track.playing;
@@ -1091,15 +1198,35 @@ body.sm-output-configured.mode-video .sm-footer {
 
   function checkHeartbeat() {
     if (document.visibilityState === "hidden") return;
-    if (Date.now() - lastHeartbeat > HEARTBEAT_TIMEOUT_MS) {
-      window.location.reload();
+    if (Date.now() - lastHeartbeat <= HEARTBEAT_TIMEOUT_MS) {
+      return;
     }
+    if (!heartbeatReconnectAttempted) {
+      // Try a fresh socket connection first. Reloading the page resets media
+      // elements, so keep it as a last resort for genuinely stale displays.
+      heartbeatReconnectAttempted = true;
+      lastHeartbeat = Date.now();
+      try {
+        socket.disconnect();
+        socket.connect();
+      } catch {
+        // The reload watchdog below will still run if reconnecting fails.
+      }
+      return;
+    }
+    window.location.reload();
   }
 
   setInterval(checkHeartbeat, HEARTBEAT_CHECK_MS);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) checkHeartbeat();
+    if (document.hidden) {
+      saveBackingTime(true);
+      return;
+    }
+    lastHeartbeat = Date.now();
+    heartbeatReconnectAttempted = false;
   });
+  window.addEventListener("pagehide", () => saveBackingTime(true));
 
   function escapeHtml(value) {
     return String(value)
@@ -2102,12 +2229,18 @@ body.sm-output-configured.mode-video .sm-footer {
   }
   window.addEventListener("resize", refreshScrollHeight);
 
-  socket.on("live:snapshot", apply);
+  socket.on("live:snapshot", (state) => {
+    lastHeartbeat = Date.now();
+    heartbeatReconnectAttempted = false;
+    apply(state);
+  });
   socket.on("heartbeat", () => {
     lastHeartbeat = Date.now();
+    heartbeatReconnectAttempted = false;
   });
   socket.on("connect", () => {
     lastHeartbeat = Date.now();
+    heartbeatReconnectAttempted = false;
     document.body.classList.remove("offline");
   });
   socket.on("disconnect", () => document.body.classList.add("offline"));

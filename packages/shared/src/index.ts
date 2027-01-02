@@ -2653,6 +2653,15 @@ export interface LiveVideoPlayback {
   updatedAt: number;
 }
 
+export interface LiveBackingPlayback {
+  path: string;
+  currentTime: number;
+  duration: number;
+  playing: boolean;
+  outputId?: string;
+  updatedAt: number;
+}
+
 export interface LiveRefreshChangeSummary {
   added: number;
   removed: number;
@@ -2704,6 +2713,8 @@ export interface LiveState {
   videoSeek?: { seconds: number; token: number } | null;
   /** Latest playback position reported by a display showing a video. */
   videoPlayback?: LiveVideoPlayback | null;
+  /** Latest playback position reported by a display playing the backing track. */
+  backingPlayback?: LiveBackingPlayback | null;
   footer: string;
   bibleVerseNumbers: boolean;
   pages: LivePage[];

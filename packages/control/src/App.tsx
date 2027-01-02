@@ -609,6 +609,9 @@ export default function App() {
     socket.on("live:video", (playback: LiveState["videoPlayback"]) => {
       setLive((current) => ({ ...current, videoPlayback: playback }));
     });
+    socket.on("live:backing", (playback: LiveState["backingPlayback"]) => {
+      setLive((current) => ({ ...current, backingPlayback: playback }));
+    });
     return () => {
       socket.disconnect();
     };

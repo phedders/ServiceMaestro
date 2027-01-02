@@ -185,6 +185,7 @@ Key fields:
 | `version` | Increases with every state change. Useful for ordering and diagnostics. |
 | `updatedAt` | ISO-8601 timestamp of the last change. |
 | `pendingUpdate`, `pendingRevision` | A newer set-list revision is waiting to be applied after the current item. |
+| `videoPlayback`, `backingPlayback` | Latest playback position reported by a display for the current video or backing track. Control clients update these from `live:video` and `live:backing` events between snapshots. |
 
 The snapshot can contain song lyrics, notes, template HTML/CSS and display settings. It is not
 public data: anyone holding a valid control session or output token can read it.
@@ -201,15 +202,21 @@ afterwards:
 `at` is a Unix timestamp in milliseconds. The heartbeat does not carry application state; use
 `live:snapshot` for that.
 
-The bundled display client uses it as a watchdog: it refreshes the page when no heartbeat has arrived
-for **45 seconds** while the page is visible. It checks every 5 seconds and skips the check while the
-tab is hidden. The control client does not depend on the heartbeat because it also sends commands over
+The bundled display client uses it as a watchdog: after **45 seconds** without a heartbeat or live
+snapshot while the page is visible, it first tries a fresh socket connection so media keeps playing.
+If the connection is still stale after another timeout, it reloads the page. It checks every 5 seconds
+and skips the check while the tab is hidden. A backing track's playback position is saved in session
+storage and resumed after a display reload, so a watchdog refresh does not restart it from the
+beginning. The control client does not depend on the heartbeat because it also sends commands over
 HTTP.
 
 ### Socket.IO lifecycle events
 
 `connect`, `disconnect` and `connect_error` are emitted by Socket.IO itself, not by Service Maestro.
 Use them to drive connection indicators and reconnect handling.
+
+Displays also emit `video:status` and `backing:status` with `{ outputId, path, currentTime, duration, playing }`.
+The server forwards the latest values to control clients as `live:video` and `live:backing` events.
 
 ## 5. Client-to-server events (control only)
 
@@ -315,8 +322,10 @@ the socket events, HTTP rejects invalid payloads with a `400` response.
 - Every successful (re)connection immediately receives a full `live:snapshot`, so no replay or
   catch-up request is needed.
 - A display keeps its last rendered frame when the socket disconnects, adds an offline indicator, and
-  reloads after 45 s without a heartbeat while visible. This recovers from half-open connections
-  that the browser does not report as closed.
+  after 45 s without a heartbeat or snapshot while visible tries a fresh socket connection before
+  falling back to a page reload. This recovers from half-open connections that the browser does not
+  report as closed without unnecessarily restarting media. Backing-track playback position is kept
+  in session storage and resumed if a reload does occur.
 - A control socket that loses its session cookie on reconnect fails with `connect_error:
   unauthorized`. Redirect the user to `/login`; do not retry indefinitely with bad credentials.
 - Session expiry is checked at handshake, not continuously. An already-connected control socket

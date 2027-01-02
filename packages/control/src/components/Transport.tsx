@@ -94,6 +94,32 @@ export function Transport({
             : "end"
         }`
       : "";
+  const backingPlayback =
+    live.backingTrack &&
+    live.backingPlayback &&
+    live.backingPlayback.path === live.backingTrack.path
+      ? live.backingPlayback
+      : null;
+  const backingClipStart = Math.max(0, live.backingTrack?.startSeconds ?? 0);
+  const backingDuration = backingPlayback?.duration ?? 0;
+  const backingEnd =
+    live.backingTrack?.endSeconds != null &&
+    live.backingTrack.endSeconds > backingClipStart
+      ? live.backingTrack.endSeconds
+      : backingDuration > 0
+        ? backingDuration
+        : null;
+  const backingElapsed = backingPlayback
+    ? Math.max(0, backingPlayback.currentTime - backingClipStart)
+    : 0;
+  const backingTotal =
+    backingEnd != null ? Math.max(0, backingEnd - backingClipStart) : 0;
+  const backingTimeLabel =
+    backingPlayback && (backingTotal > 0 || backingElapsed > 0)
+      ? backingTotal > 0
+        ? `${timeLabel(Math.min(backingElapsed, backingTotal))} / ${timeLabel(backingTotal)}`
+        : timeLabel(backingElapsed)
+      : "";
 
   const rClickerTarget = live.rClickerTarget ?? "sm";
   const rClickerToObs = live.obsForward || rClickerTarget === "obs";
@@ -257,7 +283,17 @@ export function Transport({
                 : "Start the backing track for this song"
             }
           >
-            {live.backingTrack.playing ? "Stop backing track" : "Start backing track"}
+            <span>
+              {live.backingTrack.playing ? "Stop backing track" : "Start backing track"}
+            </span>
+            {backingTimeLabel && (
+              <span
+                className="backing-track-time"
+                title="Backing track elapsed / total time"
+              >
+                {backingTimeLabel}
+              </span>
+            )}
           </button>
         </div>
       )}
