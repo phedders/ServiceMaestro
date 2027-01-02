@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { promises as fsp } from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { simpleGit, type SimpleGit } from "simple-git";
@@ -131,6 +132,10 @@ function serial<T>(task: () => Promise<T>): Promise<T> {
   const next = queue.then(task, task);
   queue = next.catch(() => undefined);
   return next;
+}
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 export function redactRemote(remote: string | null): string | null {
@@ -372,7 +377,7 @@ function songAssets(id: string): GitSongAsset[] {
   }));
 }
 
-function copySongAssetsToRepo(runtime: RepoRuntime, id: string): void {
+async function copySongAssetsToRepo(runtime: RepoRuntime, id: string): Promise<void> {
   const dir = path.join(runtime.config.path, "assets", repoId(id));
   const assets = listAssets(id);
   if (!assets.length) {
@@ -387,7 +392,8 @@ function copySongAssetsToRepo(runtime: RepoRuntime, id: string): void {
     const target = path.join(runtime.config.path, repoAssetPath(id, asset));
     keep.add(path.basename(target));
     if (!fs.existsSync(target) || fs.statSync(target).size !== asset.bytes) {
-      fs.copyFileSync(found.absolutePath, target);
+      await fsp.copyFile(found.absolutePath, target);
+      await yieldToEventLoop();
     }
   }
   for (const name of fs.readdirSync(dir)) {
@@ -405,10 +411,12 @@ async function backfillSongAssets(runtime: RepoRuntime): Promise<void> {
     .all() as Array<{ song_id: string }>;
   if (!rows.length) return;
   let written = 0;
-  for (const row of rows) {
+  for (let index = 0; index < rows.length; index += 1) {
+    if (index > 0 && index % 20 === 0) await yieldToEventLoop();
+    const row = rows[index];
     const json = songJson(row.song_id);
     if (!json) continue;
-    copySongAssetsToRepo(runtime, row.song_id);
+    await copySongAssetsToRepo(runtime, row.song_id);
     writeAtomically(
       path.join(runtime.config.path, "songs", `${row.song_id}.json`),
       json,
@@ -418,27 +426,29 @@ async function backfillSongAssets(runtime: RepoRuntime): Promise<void> {
   if (written) await commit(runtime, `songs: add assets for ${written} songs`);
 }
 
-function importSongAssets(
+async function importSongAssets(
   runtime: RepoRuntime,
   songId: string,
   assets: z.infer<typeof songFileSchema>["assets"],
-): number {
+): Promise<number> {
   if (!assets?.length) return 0;
   const root = path.resolve(runtime.config.path, "assets");
   let imported = 0;
-  for (const asset of assets) {
+  for (let assetIndex = 0; assetIndex < assets.length; assetIndex += 1) {
+    const asset = assets[assetIndex];
+    if (assetIndex > 0) await yieldToEventLoop();
     const relative = asset.path.replace(/\\/g, "/");
     if (!relative || relative.startsWith("/") || relative.split("/").includes("..")) continue;
     const source = path.resolve(runtime.config.path, relative);
     if (!source.startsWith(`${root}${path.sep}`) || !fs.existsSync(source)) continue;
-    const data = fs.readFileSync(source);
+    const data = await fsp.readFile(source);
     const sha256 = createHash("sha256").update(data).digest("hex");
     if (asset.sha256 && sha256 !== asset.sha256) continue;
 
     const extension = assetExtension({ ...asset, sha256 });
     const absolute = path.join(ASSETS_DIR, "songs", songId, `${sha256}${extension}`);
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
-    if (!fs.existsSync(absolute)) fs.writeFileSync(absolute, data);
+    if (!fs.existsSync(absolute)) await fsp.writeFile(absolute, data);
     const localPath = path.relative(DATA_DIR, absolute);
 
     const existing = db
@@ -590,7 +600,7 @@ function songJson(id: string): string | null {
 async function writeSong(runtime: RepoRuntime, id: string): Promise<void> {
   const json = songJson(id);
   if (!json) return;
-  copySongAssetsToRepo(runtime, id);
+  await copySongAssetsToRepo(runtime, id);
   writeAtomically(path.join(runtime.config.path, "songs", `${id}.json`), json);
   await commit(runtime, `song: update ${id}`);
 }
@@ -794,11 +804,14 @@ function importSetlist(manifest: SetlistManifest): void {
   }
 }
 
-function importSongsFromRepo(runtime: RepoRuntime): number {
+async function importSongsFromRepo(runtime: RepoRuntime): Promise<number> {
   const dir = path.join(runtime.config.path, "songs");
   if (!fs.existsSync(dir)) return 0;
   let count = 0;
-  for (const name of fs.readdirSync(dir)) {
+  const names = fs.readdirSync(dir);
+  for (let index = 0; index < names.length; index += 1) {
+    if (index > 0) await yieldToEventLoop();
+    const name = names[index];
     if (!name.endsWith(".json")) continue;
     try {
       const parsed = songFileSchema.safeParse(JSON.parse(fs.readFileSync(path.join(dir, name), "utf8")));
@@ -907,7 +920,7 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
           song.updatedAt ?? new Date().toISOString(),
         );
       }
-      importSongAssets(runtime, song.id, song.assets);
+      await importSongAssets(runtime, song.id, song.assets);
       count += 1;
     } catch {
       // Ignore invalid files; they remain in the repo for inspection.
@@ -916,11 +929,14 @@ function importSongsFromRepo(runtime: RepoRuntime): number {
   return count;
 }
 
-function importSetlistsFromRepo(runtime: RepoRuntime): number {
+async function importSetlistsFromRepo(runtime: RepoRuntime): Promise<number> {
   const dir = path.join(runtime.config.path, "setlists");
   if (!fs.existsSync(dir)) return 0;
   let count = 0;
-  for (const name of fs.readdirSync(dir)) {
+  const names = fs.readdirSync(dir);
+  for (let index = 0; index < names.length; index += 1) {
+    if (index > 0) await yieldToEventLoop();
+    const name = names[index];
     if (!name.endsWith(".json")) continue;
     try {
       const parsed = parseSetlistFile(fs.readFileSync(path.join(dir, name)), name);
@@ -933,7 +949,7 @@ function importSetlistsFromRepo(runtime: RepoRuntime): number {
   return count;
 }
 
-function importTarpFromRepo(runtime: RepoRuntime): number {
+async function importTarpFromRepo(runtime: RepoRuntime): Promise<number> {
   const themeDir = path.join(runtime.config.path, "tarp", "themes");
   const presentationDir = path.join(runtime.config.path, "tarp", "presentations");
   const themes: unknown[] = [];
@@ -943,7 +959,10 @@ function importTarpFromRepo(runtime: RepoRuntime): number {
     [presentationDir, presentations],
   ] as const) {
     if (!fs.existsSync(dir)) continue;
-    for (const name of fs.readdirSync(dir)) {
+    const names = fs.readdirSync(dir);
+    for (let index = 0; index < names.length; index += 1) {
+      if (index > 0) await yieldToEventLoop();
+      const name = names[index];
       if (!name.endsWith(".json")) continue;
       try {
         target.push(JSON.parse(fs.readFileSync(path.join(dir, name), "utf8")));
@@ -1086,13 +1105,13 @@ async function pullRuntime(runtime: RepoRuntime): Promise<void> {
 
 async function refreshRepoData(runtime: RepoRuntime): Promise<void> {
   if (runtime.config.name === "songs") {
-    importSongsFromRepo(runtime);
+    await importSongsFromRepo(runtime);
     await backfillSongAssets(runtime);
   }
   if (runtime.config.name === "setlists") {
     importSharedSettingsFromRepo(runtime);
-    importTarpFromRepo(runtime);
-    importSetlistsFromRepo(runtime);
+    await importTarpFromRepo(runtime);
+    await importSetlistsFromRepo(runtime);
   }
   if (runtime.config.name === "bibles") {
     const hasFiles =
@@ -1495,16 +1514,16 @@ export async function initializeGitStorage(): Promise<void> {
           if (config.name === "songs") {
             const dir = path.join(config.path, "songs");
             const hasFiles = fs.existsSync(dir) && fs.readdirSync(dir).some((name) => name.endsWith(".json"));
-            if (hasFiles) importSongsFromRepo(runtime);
+            if (hasFiles) await importSongsFromRepo(runtime);
             else await exportAllSongs(runtime);
             await backfillSongAssets(runtime);
           }
           if (config.name === "setlists") {
             importSharedSettingsFromRepo(runtime);
-            importTarpFromRepo(runtime);
+            await importTarpFromRepo(runtime);
             const dir = path.join(config.path, "setlists");
             const hasFiles = fs.existsSync(dir) && fs.readdirSync(dir).some((name) => name.endsWith(".json"));
-            if (hasFiles) importSetlistsFromRepo(runtime);
+            if (hasFiles) await importSetlistsFromRepo(runtime);
             else await exportAllSetlists(runtime);
             await exportAllTarp(runtime);
             await exportSharedSettings(runtime);
@@ -1537,10 +1556,12 @@ export async function initializeGitStorage(): Promise<void> {
 async function exportAllSongs(runtime: RepoRuntime): Promise<void> {
   const rows = db.prepare("SELECT id FROM songs ORDER BY title COLLATE NOCASE").all() as Array<{ id: string }>;
   const keepIds = new Set(rows.map((row) => repoId(row.id)));
-  for (const row of rows) {
+  for (let index = 0; index < rows.length; index += 1) {
+    if (index > 0) await yieldToEventLoop();
+    const row = rows[index];
     const json = songJson(row.id);
     if (!json) continue;
-    copySongAssetsToRepo(runtime, row.id);
+    await copySongAssetsToRepo(runtime, row.id);
     writeAtomically(path.join(runtime.config.path, "songs", `${row.id}.json`), json);
   }
   const assetsDir = path.join(runtime.config.path, "assets");
@@ -1554,7 +1575,9 @@ async function exportAllSongs(runtime: RepoRuntime): Promise<void> {
 
 async function exportAllSetlists(runtime: RepoRuntime): Promise<void> {
   const rows = db.prepare("SELECT id FROM setlists").all() as Array<{ id: string }>;
-  for (const row of rows) {
+  for (let index = 0; index < rows.length; index += 1) {
+    if (index > 0) await yieldToEventLoop();
+    const row = rows[index];
     const manifest = buildSetlistExport(row.id, false).manifest;
     writeAtomically(
       path.join(runtime.config.path, "setlists", `${row.id}.json`),

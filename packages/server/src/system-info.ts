@@ -62,29 +62,49 @@ function stringValue(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function readVersion(): string {
-  for (const file of [
-    path.join(appRoot, "package.json"),
-    path.join(serverRoot, "package.json"),
-  ]) {
-    const value = stringValue(readJson(file)?.version);
+function appRootCandidates(): string[] {
+  const candidates = [
+    process.env.SM_APP_ROOT?.trim(),
+    process.cwd(),
+    appRoot,
+    serverRoot,
+  ].filter((value): value is string => Boolean(value));
+  return [...new Set(candidates.map((value) => path.resolve(value)))];
+}
+
+function readAppFile(name: string): Record<string, unknown> | null {
+  for (const root of appRootCandidates()) {
+    const value = readJson(path.join(root, name));
     if (value) return value;
   }
-  try {
-    const value = fs.readFileSync(path.join(appRoot, "version.txt"), "utf8").trim();
+  return null;
+}
+
+function readVersion(): string {
+  for (const root of appRootCandidates()) {
+    const value = stringValue(readJson(path.join(root, "package.json"))?.version);
     if (value) return value;
-  } catch {
-    // Fall through to the unknown version marker.
+  }
+  for (const root of appRootCandidates()) {
+    try {
+      const value = fs.readFileSync(path.join(root, "version.txt"), "utf8").trim();
+      if (value) return value;
+    } catch {
+      // Try the next candidate root.
+    }
   }
   return "unknown";
 }
 
 function gitValue(args: string[]): string | null {
-  if (!fs.existsSync(path.join(appRoot, ".git"))) return null;
+  const root = appRootCandidates().find((candidate) =>
+    fs.existsSync(path.join(candidate, ".git")),
+  );
+  if (!root) return null;
   try {
     return (
       execFileSync("git", args, {
-        cwd: appRoot,
+        cwd: root,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       }).trim() || null
@@ -95,7 +115,7 @@ function gitValue(args: string[]): string | null {
 }
 
 function buildInfo(): SystemInfo["build"] {
-  const file = readJson(path.join(appRoot, "build-info.json"));
+  const file = readAppFile("build-info.json");
   const envCommit = stringValue(process.env.SM_BUILD_COMMIT);
   const envRef = stringValue(process.env.SM_BUILD_REF);
   const envBranch = stringValue(process.env.SM_BUILD_BRANCH);

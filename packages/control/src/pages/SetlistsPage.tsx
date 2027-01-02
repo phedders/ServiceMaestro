@@ -2126,6 +2126,7 @@ export default function SetlistsPage({
   const [fixingLowercaseChords, setFixingLowercaseChords] = useState(false);
   const imagesRequested = useRef(false);
   const videosRequested = useRef(false);
+  const detailRequest = useRef(0);
 
   const [newName, setNewName] = useState(() => defaultSetlistName(today()));
   const [newNameEdited, setNewNameEdited] = useState(false);
@@ -2352,7 +2353,9 @@ export default function SetlistsPage({
   }
 
   async function loadDetail(id: string) {
+    const requestId = ++detailRequest.current;
     const result = await api.setlist(id);
+    if (requestId !== detailRequest.current) return;
     setDetail(result.setlist);
     if (
       result.setlist.items.some(
@@ -2374,8 +2377,14 @@ export default function SetlistsPage({
     setSyncChurchSuite(result.setlist.syncChurchSuite);
     api
       .revisions(id)
-      .then((revisionResult) => setRevisions(revisionResult.revisions))
-      .catch(() => setRevisions([]));
+      .then((revisionResult) => {
+        if (requestId === detailRequest.current) {
+          setRevisions(revisionResult.revisions);
+        }
+      })
+      .catch(() => {
+        if (requestId === detailRequest.current) setRevisions([]);
+      });
   }
 
   async function updateSongFromSelect(song: Song) {

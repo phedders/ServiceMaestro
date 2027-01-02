@@ -566,15 +566,20 @@ function mapRevision(row: {
   id: string;
   setlist_id: string;
   revision_no: number;
-  snapshot_json: string;
+  snapshot_json?: string | null;
+  item_count?: number | null;
   created_at: string;
   created_by: string | null;
 }): SetlistRevisionInfo {
   let count = 0;
-  try {
-    count = (JSON.parse(row.snapshot_json) as unknown[]).length;
-  } catch {
-    count = 0;
+  if (typeof row.item_count === "number") {
+    count = row.item_count;
+  } else if (row.snapshot_json) {
+    try {
+      count = (JSON.parse(row.snapshot_json) as unknown[]).length;
+    } catch {
+      count = 0;
+    }
   }
   return {
     id: row.id,
@@ -1273,13 +1278,20 @@ class LiveService {
   }
 
   listRevisions(setlistId: string): SetlistRevisionInfo[] {
+    // Avoid transferring/parsing every full snapshot_json just to count items.
     const rows = db
-      .prepare("SELECT * FROM setlist_revisions WHERE setlist_id = ? ORDER BY revision_no DESC")
+      .prepare(
+        `SELECT id, setlist_id, revision_no, created_at, created_by,
+          CASE WHEN json_valid(snapshot_json) THEN json_array_length(snapshot_json) ELSE 0 END AS item_count
+         FROM setlist_revisions
+         WHERE setlist_id = ?
+         ORDER BY revision_no DESC`,
+      )
       .all(setlistId) as Array<{
       id: string;
       setlist_id: string;
       revision_no: number;
-      snapshot_json: string;
+      item_count: number;
       created_at: string;
       created_by: string | null;
     }>;
