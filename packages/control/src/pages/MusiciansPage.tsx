@@ -305,7 +305,7 @@ export default function MusiciansPage({
     const loadAll = async () => {
       const found = new Map<string, Song>();
       for (let offset = 0; offset < 20_000; offset += pageSize) {
-        const result = await api.songs("", { limit: pageSize, offset });
+        const result = await api.songs("", { limit: pageSize, offset, summary: true });
         for (const song of result.songs) found.set(song.id, song);
         if (result.songs.length < pageSize) break;
       }

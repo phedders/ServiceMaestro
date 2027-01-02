@@ -346,11 +346,15 @@ export const api = {
       body: JSON.stringify({ retentionDays }),
     }),
 
-  songs: (q = "", options: { limit?: number; offset?: number } = {}) => {
+  songs: (
+    q = "",
+    options: { limit?: number; offset?: number; summary?: boolean } = {},
+  ) => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (options.limit !== undefined) params.set("limit", String(options.limit));
     if (options.offset !== undefined) params.set("offset", String(options.offset));
+    if (options.summary) params.set("summary", "1");
     return request<{ songs: Song[] }>(`/api/songs${params.size ? `?${params}` : ""}`);
   },
   song: (id: string) => request<{ song: Song }>(`/api/songs/${id}`),

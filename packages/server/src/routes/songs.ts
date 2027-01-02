@@ -140,9 +140,26 @@ function songVersionState(songId: string): {
   };
 }
 
-function mapSong(row: SongRow): Song {
-  ensureSongVersion(row.id);
-  const { headVersionId, versions } = songVersionState(row.id);
+function mapSong(
+  row: SongRow,
+  options: {
+    light?: boolean;
+    verseOrders?: SongVerseOrder[];
+  } = {},
+): Song {
+  let headVersionId: string | null;
+  let versions: ReturnType<typeof summarizeSongVersion>[];
+  if (options.light) {
+    // List views only need the library metadata; avoid reading and parsing
+    // every historical song version for every row in large libraries.
+    headVersionId = row.head_version_id ?? null;
+    versions = [];
+  } else {
+    ensureSongVersion(row.id);
+    const state = songVersionState(row.id);
+    headVersionId = state.headVersionId;
+    versions = state.versions;
+  }
   return {
     id: row.id,
     title: row.title,
@@ -154,7 +171,7 @@ function mapSong(row: SongRow): Song {
     lyrics: row.lyrics,
     verseOrder: row.verse_order,
     lyricsMarkdown: Boolean(row.lyrics_markdown),
-    verseOrders: verseOrders(row.id),
+    verseOrders: options.verseOrders ?? verseOrders(row.id),
     priority: row.priority ?? 0,
     differentFromIds: parseDifferentIds(row.different_from_ids),
     source: row.source ?? "manual",
@@ -171,6 +188,25 @@ function mapSong(row: SongRow): Song {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+function verseOrdersBySongIds(ids: string[]): Map<string, SongVerseOrder[]> {
+  const grouped = new Map<string, SongVerseOrder[]>();
+  if (!ids.length) return grouped;
+  const rows = db
+    .prepare(
+      `SELECT * FROM song_verse_orders
+       WHERE song_id IN (${ids.map(() => "?").join(",")})
+       ORDER BY name COLLATE NOCASE ASC`,
+    )
+    .all(...ids) as VerseOrderRow[];
+  for (const row of rows) {
+    const entry = mapVerseOrder(row);
+    const list = grouped.get(entry.songId);
+    if (list) list.push(entry);
+    else grouped.set(entry.songId, [entry]);
+  }
+  return grouped;
 }
 
 function pageIdFixScan(songIds?: string[]): SongPageIdFixScan {
@@ -239,8 +275,14 @@ function lowercaseChordFixScan(songIds?: string[]): SongLowercaseChordFixScan {
 
 export async function songRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/songs", { preHandler: requireAuth }, async (request) => {
-    const params = request.query as { q?: string; limit?: string; offset?: string };
+    const params = request.query as {
+      q?: string;
+      limit?: string;
+      offset?: string;
+      summary?: string;
+    };
     const query = params.q?.trim();
+    const summary = params.summary === "1" || params.summary === "true";
     const requestedLimit = Number(params.limit);
     const requestedOffset = Number(params.offset);
     // No limit parameter means "show the whole library". Callers that need
@@ -273,7 +315,15 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
              ORDER BY title COLLATE NOCASE ASC LIMIT ? OFFSET ?`,
           )
           .all(limit, offset) as SongRow[]);
-    return { songs: rows.map(mapSong) };
+    const groupedVerseOrders = verseOrdersBySongIds(rows.map((row) => row.id));
+    return {
+      songs: rows.map((row) =>
+        mapSong(row, {
+          light: summary,
+          verseOrders: groupedVerseOrders.get(row.id) ?? [],
+        }),
+      ),
+    };
   });
 
   app.get("/api/songs/:id/alternatives", { preHandler: requireAuth }, async (request, reply) => {

@@ -37,6 +37,7 @@ interface RuntimeSettings extends MqttSettingsInput {
 
 let appRef: FastifyInstance | null = null;
 let client: MqttClient | null = null;
+let clientGeneration = 0;
 let runtime: RuntimeSettings | null = null;
 let internalToken: string | null = null;
 let stopLiveListener: (() => void) | null = null;
@@ -449,24 +450,38 @@ function clearRetained(): void {
 }
 
 function endClient(): void {
-  if (client) {
-    client.removeAllListeners();
-    client.end(true);
-    client = null;
+  const previous = client;
+  client = null;
+  clientGeneration += 1;
+  if (previous) {
+    // Keep an error listener attached while the old client shuts down. MQTT.js
+    // can still emit a late connack/stream error after removeAllListeners,
+    // which would otherwise crash the process as an unhandled EventEmitter
+    // error (especially in compiled Bun builds).
+    previous.on("error", () => undefined);
+    try {
+      previous.end(true);
+    } catch {
+      // A client that failed before connecting may throw during teardown.
+    }
   }
   status.connected = false;
   status.subscriptions = [];
 }
 
 function attachClientHandlers(instance: MqttClient, settings: RuntimeSettings): void {
+  const generation = clientGeneration;
+  const isActive = () => client === instance && generation === clientGeneration;
   const controlFeedbackTopics = feedbackTopics(settings);
   instance.on("connect", () => {
+    if (!isActive()) return;
     status.connected = true;
     status.lastError = null;
     status.lastConnectedAt = now();
     const subscription = `${settings.incomingPrefix.replace(/^\/+|\/+$/g, "")}/#`;
     const subscriptions = [subscription, ...controlFeedbackTopics];
     instance.subscribe(subscriptions, { qos: 0 }, (error) => {
+      if (!isActive()) return;
       if (error) {
         status.lastError = error.message;
         publishDebug("Could not subscribe to MQTT topics", {
@@ -485,6 +500,7 @@ function attachClientHandlers(instance: MqttClient, settings: RuntimeSettings): 
     });
   });
   instance.on("message", (topic, payload, packet) => {
+    if (!isActive()) return;
     status.lastMessageAt = now();
     if (controlFeedbackTopics.includes(topic)) {
       handleFeedback(topic, payload);
@@ -492,11 +508,13 @@ function attachClientHandlers(instance: MqttClient, settings: RuntimeSettings): 
     void handleIncoming(topic, payload, packet);
   });
   instance.on("error", (error) => {
+    if (!isActive()) return;
     status.lastError = error.message;
     appRef?.log.warn({ mqtt: true, err: error }, "MQTT connection error");
     publishDebug("MQTT connection error", { error: error.message });
   });
   instance.on("close", () => {
+    if (!isActive()) return;
     if (status.connected) {
       status.connected = false;
       status.subscriptions = [];
@@ -504,10 +522,12 @@ function attachClientHandlers(instance: MqttClient, settings: RuntimeSettings): 
     }
   });
   instance.on("offline", () => {
+    if (!isActive()) return;
     status.connected = false;
     status.subscriptions = [];
   });
   instance.on("reconnect", () => {
+    if (!isActive()) return;
     publishDebug("MQTT reconnecting", {
       brokerUrl: displayBrokerUrl(settings.brokerUrlEffective),
     });

@@ -2124,6 +2124,8 @@ export default function SetlistsPage({
     changes: SongLowercaseChordChange[];
   } | null>(null);
   const [fixingLowercaseChords, setFixingLowercaseChords] = useState(false);
+  const imagesRequested = useRef(false);
+  const videosRequested = useRef(false);
 
   const [newName, setNewName] = useState(() => defaultSetlistName(today()));
   const [newNameEdited, setNewNameEdited] = useState(false);
@@ -2188,6 +2190,24 @@ export default function SetlistsPage({
   const [textAlign, setTextAlign] = useState<"left" | "center">("left");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+
+  function ensureImagesLoaded() {
+    if (imagesRequested.current) return;
+    imagesRequested.current = true;
+    api
+      .images()
+      .then((result) => setImages(result.images))
+      .catch(() => undefined);
+  }
+
+  function ensureVideosLoaded() {
+    if (videosRequested.current) return;
+    videosRequested.current = true;
+    api
+      .videos()
+      .then((result) => setVideos(result.videos))
+      .catch(() => undefined);
+  }
 
   async function loadList(select?: string) {
     setRevisionOpen(null);
@@ -2334,6 +2354,16 @@ export default function SetlistsPage({
   async function loadDetail(id: string) {
     const result = await api.setlist(id);
     setDetail(result.setlist);
+    if (
+      result.setlist.items.some(
+        (item) => item.kind === "image" || item.kind === "image_list",
+      )
+    ) {
+      ensureImagesLoaded();
+    }
+    if (result.setlist.items.some((item) => item.kind === "video")) {
+      ensureVideosLoaded();
+    }
     setName(result.setlist.name);
     setServiceDate(result.setlist.serviceDate);
     setServiceTime(result.setlist.serviceTime ?? "");
@@ -2354,7 +2384,7 @@ export default function SetlistsPage({
     try {
       const result = await checkAndUpdateSongFromSite(siteProvider, song.id, song.title, notify);
       if (result) {
-        const songResult = await api.songs();
+        const songResult = await api.songs("", { summary: true });
         setSongs(songResult.songs);
         if (selectedId) await loadDetail(selectedId);
         if (result.lowercaseChords.count > 0) {
@@ -2381,7 +2411,7 @@ export default function SetlistsPage({
           : `No lowercase chord changes needed for “${lowercasePrompt.title}”`,
       );
       setLowercasePrompt(null);
-      const songResult = await api.songs();
+      const songResult = await api.songs("", { summary: true });
       setSongs(songResult.songs);
       if (selectedId) await loadDetail(selectedId);
     } catch (error) {
@@ -2399,9 +2429,10 @@ export default function SetlistsPage({
       notify(error instanceof ApiError ? error.message : "Could not load set lists", "error");
       setLoading(false);
     });
-    api.songs().then((result) => setSongs(result.songs)).catch(() => undefined);
-    api.images().then((result) => setImages(result.images)).catch(() => undefined);
-    api.videos().then((result) => setVideos(result.videos)).catch(() => undefined);
+    api
+      .songs("", { summary: true })
+      .then((result) => setSongs(result.songs))
+      .catch(() => undefined);
     api
       .backgrounds()
       .then((result) => setBackgrounds(result.backgrounds))
@@ -2432,6 +2463,11 @@ export default function SetlistsPage({
     }
     void loadActiveSiteProvider().then(setSiteProvider);
   }, [songSelectEnabled]);
+
+  useEffect(() => {
+    if (addKind === "image" || addKind === "image_list") ensureImagesLoaded();
+    if (addKind === "video") ensureVideosLoaded();
+  }, [addKind]);
 
   useEffect(() => {
     if (addKind !== "bible" || bibleTranslations.length) return;
