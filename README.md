@@ -228,6 +228,36 @@ Outputs, aliases, templates, fades and sizing are configurable from the **Output
 The control interface uses HTTPS. A generated self-signed certificate produces a browser
 warning until you install a trusted certificate.
 
+### Kiosk browser autoplay
+
+Chromium kiosk mode still applies the normal autoplay policy. To let video and
+backing-track audio start automatically on a display without a click, launch the
+kiosk browser with:
+
+```sh
+chromium --kiosk \
+  --autoplay-policy=no-user-gesture-required \
+  "http://<server>:8081/display/full"
+```
+
+Alternatively deploy a Chromium/Chrome managed policy, for example
+`/etc/chromium/policies/managed/service-maestro-autoplay.json` (or the equivalent
+Chrome policy directory):
+
+```json
+{
+  "AutoplayAllowed": true
+}
+```
+
+Use `AutoplayAllowlist` with the display origin instead if you only want to allow
+Service Maestro displays. If autoplay is blocked, the Live Transport shows an
+**Audio blocked** hint and clicking or pressing a key on the display page retries
+and unlocks audio for that page. The built-in `sm-streamer` Chromium capture
+already passes the autoplay flag. See
+[display templates and kiosk autoplay](docs/13-display-templates.md#7-kiosk-browser-autoplay)
+for details and an example systemd unit.
+
 ## Essential configuration
 
 Configuration can come from environment variables, a YAML/JSON file, or both. Environment

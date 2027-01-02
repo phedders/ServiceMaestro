@@ -813,18 +813,19 @@ body.sm-output-configured.mode-video .sm-footer {
       })
       .catch((error) => {
         if (backingMedia !== media) return;
-        const notAllowed = Boolean(error && error.name === "NotAllowedError");
+        // Only mute as a fallback for a genuine autoplay-policy rejection.
+        // Other errors (for example an interrupted play request) should not
+        // leave a video playing silently until the next snapshot.
+        if (!error || error.name !== "NotAllowedError") return;
         if (isVideo && !media.muted) {
-          if (notAllowed) backingPlayBlocked = backingAudioEnabled;
+          backingPlayBlocked = backingAudioEnabled;
           media.muted = true;
           const retry = media.play();
           if (retry && typeof retry.catch === "function") retry.catch(() => {});
           return;
         }
-        if (notAllowed) {
-          backingPlayBlocked = true;
-          reportBackingStatus();
-        }
+        backingPlayBlocked = true;
+        reportBackingStatus();
       });
   }
 
@@ -1119,7 +1120,9 @@ body.sm-output-configured.mode-video .sm-footer {
       isVideo && showVideo && track.videoMode !== "fullscreen",
     );
     backingLayer.style.display = isVideo && showVideo ? "block" : "none";
-    media.muted = !audio;
+    if (!(backingPlayBlocked && audio)) {
+      media.muted = !audio;
+    }
     const shouldPlay = track.playing && !blank;
     backingShouldPlay = shouldPlay;
     if (shouldPlay) {

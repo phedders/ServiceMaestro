@@ -39,7 +39,9 @@ make streamer-image
 
 Requirements:
 
-- Chromium/Chrome on `PATH`, or `SM_CHROMIUM=/path/to/chromium`
+- Chromium/Chrome on `PATH`, or `SM_CHROMIUM=/path/to/chromium`. The streamer's
+  capture browser launches with `--autoplay-policy=no-user-gesture-required` so
+  backing-track and video audio can start without a user gesture.
 - NDI runtime/SDK only for the `-tags ndi` build
 - Main Service Maestro server for output settings and display pages
 - `ffmpeg` and `pulseaudio`/`pactl` for Chromecast audio (the container image

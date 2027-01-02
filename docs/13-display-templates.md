@@ -206,3 +206,73 @@ Each page in the Pages panel has an **edit** button. The quick editor shows the 
 ## 6. Preview pane size
 
 The Live page preview is no longer full-width: it sits beside the Transport panel at roughly the same height, with a maximum height of 280 px. The default dashboard layout gives Preview the same grid height as Transport (4 rows); existing saved layouts are unchanged, and **Reset** restores the new default.
+
+
+## 7. Kiosk browser autoplay
+
+Chromium and Chrome kiosk mode still enforce the browser autoplay policy by
+default. A kiosk display with no keyboard or pointer input can therefore block
+unmuted audio for video items, video backgrounds and song backing tracks until
+the display page is clicked or a key is pressed. Service Maestro detects this
+and shows **Audio blocked** in the Live Transport with a prompt to click the
+display once; that unlocks playback for the current page session, but a fully
+unattended kiosk should allow autoplay at browser start.
+
+### Launch flag
+
+Start the kiosk browser with `--autoplay-policy=no-user-gesture-required`:
+
+```sh
+chromium --kiosk \
+  --autoplay-policy=no-user-gesture-required \
+  "http://<server>:8081/display/full"
+```
+
+For a systemd kiosk service, put the same flag in `ExecStart`, for example:
+
+```ini
+[Service]
+ExecStart=/usr/bin/chromium --kiosk --autoplay-policy=no-user-gesture-required http://lyrics.local:8081/display/full
+Restart=always
+```
+
+Use the appropriate display URL and output ID (`/display/full`,
+`/display/lowerthird`, `/display/two-thirds`, `/display/stage`,
+`/display/chords`, or a custom output ID). If `SM_DISPLAY_REQUIRE_TOKEN=true`,
+append `?token=…`.
+
+### Managed policy
+
+Alternatively deploy a Chromium/Chrome managed policy. On Linux, create a JSON
+file in the browser's managed policy directory, such as
+`/etc/chromium/policies/managed/service-maestro-autoplay.json` or
+`/etc/opt/chrome/policies/managed/service-maestro-autoplay.json`:
+
+```json
+{
+  "AutoplayAllowed": true
+}
+```
+
+To allow only the display listener instead, use `AutoplayAllowlist`:
+
+```json
+{
+  "AutoplayAllowlist": [
+    "http://lyrics.local:8081/*"
+  ]
+}
+```
+
+Restart the kiosk browser after changing the policy. Confirm that the display is
+opened on the intended output and that the output has **Play audio for backing
+tracks** or **Play video audio** enabled in **Outputs** where required.
+
+### OBS and the streamer
+
+- The bundled `sm-streamer` launches its Chromium capture with
+  `--autoplay-policy=no-user-gesture-required`, so NDI, OBS Teleport and
+  Chromecast captures do not need this kiosk flag.
+- For OBS Browser Sources, test a backing track or video with audio. If the OBS
+  embedded browser blocks autoplay, launch OBS with the same Chromium flag or
+  use the streamer as the capture source.

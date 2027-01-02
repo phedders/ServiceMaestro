@@ -509,6 +509,7 @@ LXC (without Incus) follows Option B: unprivileged container, `lxc.idmap`/subuid
 - TLS is optional and best terminated by Caddy/nginx/Traefik in front. Set `SM_TRUST_PROXY=true` when the proxy supplies `X-Forwarded-*` headers.
 - LAN-only deployments can skip TLS. The display listener is token-free by default; enable `SM_DISPLAY_REQUIRE_TOKEN` if casual display-port access is a concern.
 - No mDNS/discovery is required; outputs are plain URLs.
+- **Kiosk displays and autoplay:** Chromium kiosk mode still enforces autoplay restrictions. Launch the display browser with `--autoplay-policy=no-user-gesture-required` or deploy an `AutoplayAllowed`/`AutoplayAllowlist` managed policy. See [display templates §7](13-display-templates.md#7-kiosk-browser-autoplay).
 - **Outbound HTTPS is optional** and only needed when a site scraping adapter is enabled: allow egress to the download site through `HTTPS_PROXY`/`NO_PROXY`, or use manual imports and the drop folder offline. Downloads are user-initiated; no background crawling.
 - OBS never talks to download sites directly; it only reaches the app on the LAN.
 

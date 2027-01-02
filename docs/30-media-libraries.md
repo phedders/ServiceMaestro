@@ -174,11 +174,15 @@ Each output has its own **Videos** section:
 
 Video items are started by the display script so audio can be enabled before
 playback begins. If a browser blocks unmuted autoplay, the display falls back to
-muted playback rather than freezing. Blanking, hiding videos or switching to an
-alternate song file fades the video picture and audio over half a second, then
-pauses playback; unblanking resumes it. Switching to another page also fades a
-playing video out before the new page replaces it. Video backgrounds remain
-muted and loop independently of these switches.
+muted playback rather than freezing. Backing-track audio uses the same browser
+autoplay rules; kiosk displays should launch Chromium with
+`--autoplay-policy=no-user-gesture-required` or an autoplay managed policy (see
+[display templates §7](13-display-templates.md#7-kiosk-browser-autoplay)).
+Blanking, hiding videos or switching to an alternate song file fades the video
+picture and audio over half a second, then pauses playback; unblanking resumes
+it. Switching to another page also fades a playing video out before the new page
+replaces it. Video backgrounds remain muted and loop independently of these
+switches.
 
 ## Transport video position
 
