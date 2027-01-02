@@ -13,6 +13,7 @@ import { db } from "./db.js";
 const SEEDED_KEY = "display_outputs_seeded";
 const FULL_IMAGE_FILL_KEY = "display_outputs_full_image_fill_v1";
 const STAGE_PREVIEWS_KEY = "display_outputs_stage_previews_v1";
+const BACKING_TRACK_AUDIO_KEY = "display_outputs_backing_track_audio_v1";
 
 interface OutputRow {
   id: string;
@@ -31,6 +32,7 @@ function rowToEntry(row: OutputRow): DisplayOutputEntry {
     raw.video = {
       ...DEFAULT_VIDEO_SETTINGS,
       audio: raw.id === "lowerthird" || raw.template === "main",
+      backingTrackAudio: raw.id === "full" && raw.template === "full",
     };
   }
   const parsed = displayOutputSchema.parse(raw);
@@ -195,6 +197,46 @@ function migrateStagePreviews(): void {
 }
 
 migrateStagePreviews();
+
+/**
+ * Backing-track audio is muted by default everywhere except the built-in
+ * Full screen output. Existing Full screen outputs did not have the setting,
+ * so enable it once while leaving everything else muted.
+ */
+function migrateBackingTrackAudio(): void {
+  if (markerFor(BACKING_TRACK_AUDIO_KEY)) return;
+  const update = db.prepare(
+    "UPDATE display_outputs SET config_json = ?, updated_at = ? WHERE id = ?",
+  );
+  const now = new Date().toISOString();
+  for (const row of allRows()) {
+    if (row.id !== "full" || row.template !== "full") continue;
+    let raw: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(row.config_json) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+      raw = parsed as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const rawVideo = raw.video;
+    if (!rawVideo || typeof rawVideo !== "object" || Array.isArray(rawVideo)) continue;
+    if ("backingTrackAudio" in rawVideo) continue;
+    const existing = rowToEntry(row);
+    const { scope: _scope, ...output } = existing;
+    update.run(
+      JSON.stringify({
+        ...output,
+        video: { ...output.video, backingTrackAudio: true },
+      }),
+      now,
+      row.id,
+    );
+  }
+  setMarkerFor(BACKING_TRACK_AUDIO_KEY);
+}
+
+migrateBackingTrackAudio();
 
 function designSettings(output: DisplayOutput) {
   return {

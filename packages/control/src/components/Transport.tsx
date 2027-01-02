@@ -85,6 +85,15 @@ export function Transport({
     const total = Math.max(0, Math.round(seconds));
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
   };
+  const backingClipLabel =
+    live.backingTrack &&
+    (live.backingTrack.startSeconds != null || live.backingTrack.endSeconds != null)
+      ? `Clip ${timeLabel(live.backingTrack.startSeconds ?? 0)}–${
+          live.backingTrack.endSeconds != null
+            ? timeLabel(live.backingTrack.endSeconds)
+            : "end"
+        }`
+      : "";
 
   const rClickerTarget = live.rClickerTarget ?? "sm";
   const rClickerToObs = live.obsForward || rClickerTarget === "obs";
@@ -219,6 +228,39 @@ export function Transport({
           </div>
         </div>
       </div>
+      {active && !queuedSelection && live.backingTrack && (
+        <div className="transport-row backing-track-row">
+          <div className="backing-track-summary">
+            <strong>Backing track</strong>
+            <span className="muted">
+              {live.backingTrack.mediaType === "audio"
+                ? "Audio"
+                : live.backingTrack.videoMode === "fullscreen"
+                  ? "Video · fullscreen"
+                  : "Video · boxed above text"}{" "}
+              · {live.backingTrack.playing ? "Playing" : "Stopped"}
+              {backingClipLabel ? ` · ${backingClipLabel}` : ""}
+            </span>
+          </div>
+          <button
+            type="button"
+            className={`button ${live.backingTrack.playing ? "danger" : "primary"}`}
+            onClick={() =>
+              onCommand({
+                type: "backingTrack",
+                playing: !live.backingTrack?.playing,
+              })
+            }
+            title={
+              live.backingTrack.playing
+                ? "Stop the backing track and reset it to the start"
+                : "Start the backing track for this song"
+            }
+          >
+            {live.backingTrack.playing ? "Stop backing track" : "Start backing track"}
+          </button>
+        </div>
+      )}
       {videoPage && (
         <div className="transport-row video-seek-row">
           <label className="video-seek">

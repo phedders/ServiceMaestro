@@ -932,3 +932,38 @@ body.sm-file-mode #sm-stinger-layer {
 [data-rotation] {
   transform-origin: center center;
 }
+
+/* Backing track media layer */
+#sm-backing-layer {
+  position: fixed;
+  z-index: 80;
+  display: none;
+  pointer-events: none;
+  background: #000;
+  overflow: hidden;
+}
+
+#sm-backing-layer .sm-backing-media {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+body.sm-backing-video-fullscreen #sm-backing-layer {
+  inset: 0;
+}
+
+body.sm-backing-video-boxed #sm-backing-layer {
+  top: 3vh;
+  left: 50%;
+  width: min(72vw, calc(42vh * 16 / 9));
+  height: min(42vh, calc(72vw * 9 / 16));
+  transform: translateX(-50%);
+  border-radius: 10px;
+  box-shadow: 0 0.8vh 2.4vh rgba(0, 0, 0, 0.45);
+}
+
+body.sm-backing-video-boxed .sm-template {
+  padding-top: max(46vh, var(--sm-output-padding-top, 4vh)) !important;
+}

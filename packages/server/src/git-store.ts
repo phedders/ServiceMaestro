@@ -717,8 +717,9 @@ function importSetlist(manifest: SetlistManifest): void {
       text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
       page_splits_json, verse_order, song_version_id, external_links_override_json,
-      notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      backing_track_path, backing_track_enabled, backing_track_video_mode,
+      backing_track_start_seconds, backing_track_end_seconds, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   for (const item of manifest.items) {
@@ -799,6 +800,11 @@ function importSetlist(manifest: SetlistManifest): void {
         ? item.songVersionId
         : null,
       serializeSongExternalLinkOverride(item.externalLinksOverride),
+      item.backingTrackPath ?? null,
+      item.backingTrackEnabled ? 1 : 0,
+      item.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
+      item.backingTrackStartSeconds ?? null,
+      item.backingTrackEndSeconds ?? null,
       item.notes ?? null,
     );
   }

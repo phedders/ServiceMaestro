@@ -5,6 +5,7 @@ import {
   externalLinkDisplayLabel,
   externalLinkSite,
   formatBiblePassageContent,
+  isAudioMediaPath,
   formatBibleVerses,
   parseImageListContent,
   parseTarpItemContent,
@@ -130,6 +131,17 @@ function inheritedItemVerseOrder(
 function defaultItemVerseOrder(item: SetlistItem, song: Song | undefined): string {
   if (item.verseOrder?.trim()) return item.verseOrder;
   return inheritedItemVerseOrder(item, song, item.content ?? song?.lyrics ?? "");
+}
+
+function backingSecondsDraft(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value) ? String(value) : "";
+}
+
+function optionalBackingSeconds(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
 function externalLinksOverrideDraft(
@@ -269,6 +281,11 @@ interface ItemDraft {
   verseOrder: string;
   verseOrderId: string;
   externalLinksOverride: string;
+  backingTrackPath: string;
+  backingTrackEnabled: boolean;
+  backingTrackVideoMode: "fullscreen" | "boxed";
+  backingTrackStartSeconds: string;
+  backingTrackEndSeconds: string;
   notes: string;
 }
 
@@ -301,6 +318,11 @@ function itemDraftFrom(item: SetlistItem, song: Song | undefined): ItemDraft {
     verseOrderId:
       song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
     externalLinksOverride: externalLinksOverrideDraft(item.externalLinksOverride),
+    backingTrackPath: item.backingTrackPath ?? "",
+    backingTrackEnabled: Boolean(item.backingTrackEnabled),
+    backingTrackVideoMode: item.backingTrackVideoMode ?? "boxed",
+    backingTrackStartSeconds: backingSecondsDraft(item.backingTrackStartSeconds),
+    backingTrackEndSeconds: backingSecondsDraft(item.backingTrackEndSeconds),
     notes: item.notes ?? "",
   };
 }
@@ -319,6 +341,9 @@ function ItemRow({
   onUpdateFromSite,
   onUploadImage,
   onUploadVideo,
+  ytDlpAvailable,
+  onPullYouTube,
+  onNeedVideos,
   first,
   last,
   dragging,
@@ -348,7 +373,16 @@ function ItemRow({
   siteUpdatingSongId: string | null;
   onUpdateFromSite: (song: Song) => Promise<void>;
   onUploadImage: (file: File) => Promise<ImageAsset>;
-  onUploadVideo: (file: File) => Promise<VideoAsset>;
+  onUploadVideo: (
+    file: File,
+    options?: { extractAudio?: boolean },
+  ) => Promise<VideoAsset>;
+  ytDlpAvailable: boolean;
+  onPullYouTube: (
+    url: string,
+    options?: { extractAudio?: boolean },
+  ) => Promise<VideoAsset>;
+  onNeedVideos: () => void;
   first: boolean;
   last: boolean;
   dragging: boolean;
@@ -430,6 +464,22 @@ function ItemRow({
   const [externalLinksOverride, setExternalLinksOverride] = useState<ExternalLink[] | null>(
     () => item.externalLinksOverride ?? null,
   );
+  const [backingTrackPath, setBackingTrackPath] = useState(item.backingTrackPath ?? "");
+  const [backingTrackEnabled, setBackingTrackEnabled] = useState(
+    Boolean(item.backingTrackEnabled),
+  );
+  const [backingTrackVideoMode, setBackingTrackVideoMode] = useState<"fullscreen" | "boxed">(
+    item.backingTrackVideoMode ?? "boxed",
+  );
+  const [backingTrackStartSeconds, setBackingTrackStartSeconds] = useState(() =>
+    backingSecondsDraft(item.backingTrackStartSeconds),
+  );
+  const [backingTrackEndSeconds, setBackingTrackEndSeconds] = useState(() =>
+    backingSecondsDraft(item.backingTrackEndSeconds),
+  );
+  const [extractBackingAudio, setExtractBackingAudio] = useState(false);
+  const [backingYoutubeUrl, setBackingYoutubeUrl] = useState("");
+  const [backingYoutubeBusy, setBackingYoutubeBusy] = useState(false);
   const [notes, setNotes] = useState(item.notes ?? "");
   const [savedDraft, setSavedDraft] = useState<ItemDraft>(() => itemDraftFrom(item, song));
   const [saving, setSaving] = useState(false);
@@ -474,6 +524,13 @@ function ItemRow({
       song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
     );
     setExternalLinksOverride(item.externalLinksOverride ?? null);
+    setBackingTrackPath(item.backingTrackPath ?? "");
+    setBackingTrackEnabled(Boolean(item.backingTrackEnabled));
+    setBackingTrackVideoMode(item.backingTrackVideoMode ?? "boxed");
+    setBackingTrackStartSeconds(backingSecondsDraft(item.backingTrackStartSeconds));
+    setBackingTrackEndSeconds(backingSecondsDraft(item.backingTrackEndSeconds));
+    setExtractBackingAudio(false);
+    setBackingYoutubeUrl("");
     setNotes(item.notes ?? "");
     setPageSplits(item.pageSplits ?? {});
     setSavedDraft(itemDraftFrom(item, song));
@@ -612,6 +669,11 @@ function ItemRow({
     verseOrder,
     verseOrderId,
     externalLinksOverride: externalLinksOverrideDraft(externalLinksOverride),
+    backingTrackPath,
+    backingTrackEnabled,
+    backingTrackVideoMode,
+    backingTrackStartSeconds,
+    backingTrackEndSeconds,
     notes,
   };
   const contentLabel =
@@ -654,6 +716,21 @@ function ItemRow({
       before: savedDraft.externalLinksOverride,
       after: currentDraft.externalLinksOverride,
     },
+    {
+      label: "Backing track",
+      before: `${savedDraft.backingTrackEnabled ? "On" : "Off"} · ${savedDraft.backingTrackPath || "none"}`,
+      after: `${currentDraft.backingTrackEnabled ? "On" : "Off"} · ${currentDraft.backingTrackPath || "none"}`,
+    },
+    {
+      label: "Backing video display",
+      before: savedDraft.backingTrackVideoMode,
+      after: currentDraft.backingTrackVideoMode,
+    },
+    {
+      label: "Backing track clip",
+      before: `${savedDraft.backingTrackStartSeconds || "0"}–${savedDraft.backingTrackEndSeconds || "end"}`,
+      after: `${currentDraft.backingTrackStartSeconds || "0"}–${currentDraft.backingTrackEndSeconds || "end"}`,
+    },
     { label: "Notes", before: savedDraft.notes, after: currentDraft.notes },
   ]);
 
@@ -687,6 +764,13 @@ function ItemRow({
       song?.verseOrders.find((entry) => entry.order === item.verseOrder)?.id ?? "",
     );
     setExternalLinksOverride(item.externalLinksOverride ?? null);
+    setBackingTrackPath(item.backingTrackPath ?? "");
+    setBackingTrackEnabled(Boolean(item.backingTrackEnabled));
+    setBackingTrackVideoMode(item.backingTrackVideoMode ?? "boxed");
+    setBackingTrackStartSeconds(backingSecondsDraft(item.backingTrackStartSeconds));
+    setBackingTrackEndSeconds(backingSecondsDraft(item.backingTrackEndSeconds));
+    setExtractBackingAudio(false);
+    setBackingYoutubeUrl("");
     setNotes(item.notes ?? "");
     setSavedDraft(itemDraftFrom(item, song));
   }
@@ -701,6 +785,7 @@ function ItemRow({
       resetDraft();
       setEditing(false);
     } else {
+      onNeedVideos();
       setEditing(true);
     }
   }
@@ -798,6 +883,11 @@ function ItemRow({
                       provider: link.provider?.trim() || null,
                     }))
                     .filter((link) => link.url),
+            backingTrackPath: backingTrackPath.trim() || null,
+            backingTrackEnabled,
+            backingTrackVideoMode,
+            backingTrackStartSeconds: optionalBackingSeconds(backingTrackStartSeconds),
+            backingTrackEndSeconds: optionalBackingSeconds(backingTrackEndSeconds),
           }
         : {}),
       notes: notes || null,
@@ -1953,6 +2043,175 @@ function ItemRow({
               )}
             </div>
           )}
+          {item.kind === "song" && (
+            <div className="setlist-item-backing-track">
+              <div className="setlist-item-external-heading">
+                <div>
+                  <strong>Backing track</strong>
+                  <p className="hint">
+                    Play an audio track or video alongside this song on the live outputs. Use the
+                    live transport to start/stop and restart it.
+                  </p>
+                </div>
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={backingTrackEnabled}
+                    onChange={(event) => setBackingTrackEnabled(event.target.checked)}
+                  />
+                  Use backing track
+                </label>
+              </div>
+              <div className="backing-track-fields">
+                <label className="grow">
+                  Media file
+                  <select
+                    value={backingTrackPath}
+                    onChange={(event) => setBackingTrackPath(event.target.value)}
+                    onFocus={onNeedVideos}
+                  >
+                    <option value="">Choose audio or video…</option>
+                    {videos.filter((video) => video.playable !== false).map((video) => (
+                      <option key={video.path} value={video.path}>
+                        {video.path}
+                        {isAudioMediaPath(video.path) ? " · audio" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Import media
+                  <input
+                    type="file"
+                    accept="audio/*,video/mp4,video/webm,video/ogg,video/quicktime"
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (!file) return;
+                      try {
+                        const uploaded = await onUploadVideo(file, {
+                          extractAudio: extractBackingAudio,
+                        });
+                        setBackingTrackPath(uploaded.path);
+                        setBackingTrackEnabled(true);
+                        notify(
+                          extractBackingAudio && !isAudioMediaPath(file.name)
+                            ? `Extracted backing audio “${uploaded.name}”`
+                            : `Imported backing media “${uploaded.name}”`,
+                        );
+                      } catch (error) {
+                        notify(
+                          error instanceof ApiError
+                            ? error.message
+                            : "Could not import backing media",
+                          "error",
+                        );
+                      }
+                    }}
+                  />
+                </label>
+                <label
+                  className="checkbox backing-track-extract"
+                  title="Keep only an M4A audio track extracted from the uploaded video; the original video is discarded"
+                >
+                  <input
+                    type="checkbox"
+                    checked={extractBackingAudio}
+                    onChange={(event) => setExtractBackingAudio(event.target.checked)}
+                  />
+                  Extract audio only (M4A)
+                </label>
+                {ytDlpAvailable && (
+                  <div className="backing-track-youtube">
+                    <label className="grow">
+                      Pull from YouTube
+                      <input
+                        value={backingYoutubeUrl}
+                        onChange={(event) => setBackingYoutubeUrl(event.target.value)}
+                        placeholder="https://www.youtube.com/watch?v=…"
+                        disabled={backingYoutubeBusy}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="button small"
+                      disabled={!backingYoutubeUrl.trim() || backingYoutubeBusy}
+                      title="Download media from YouTube into the media library with yt-dlp"
+                      onClick={async () => {
+                        const url = backingYoutubeUrl.trim();
+                        if (!url) return;
+                        setBackingYoutubeBusy(true);
+                        try {
+                          const imported = await onPullYouTube(url, {
+                            extractAudio: extractBackingAudio,
+                          });
+                          setBackingTrackPath(imported.path);
+                          setBackingTrackEnabled(true);
+                          setBackingYoutubeUrl("");
+                          notify(
+                            extractBackingAudio && !isAudioMediaPath(imported.name)
+                              ? `Extracted backing audio from YouTube “${imported.name}”`
+                              : `Imported YouTube media “${imported.name}”`,
+                          );
+                        } catch (error) {
+                          notify(
+                            error instanceof ApiError
+                              ? error.message
+                              : "Could not pull from YouTube",
+                            "error",
+                          );
+                        } finally {
+                          setBackingYoutubeBusy(false);
+                        }
+                      }}
+                    >
+                      {backingYoutubeBusy ? "Pulling…" : "Pull"}
+                    </button>
+                  </div>
+                )}
+                <label>
+                  Clip start (seconds)
+                  <input
+                    type="number"
+                    min={0}
+                    step={0.1}
+                    value={backingTrackStartSeconds}
+                    onChange={(event) => setBackingTrackStartSeconds(event.target.value)}
+                    placeholder="Beginning"
+                    title="Leave blank to start at the beginning of the media"
+                  />
+                </label>
+                <label>
+                  Clip end (seconds)
+                  <input
+                    type="number"
+                    min={0}
+                    step={0.1}
+                    value={backingTrackEndSeconds}
+                    onChange={(event) => setBackingTrackEndSeconds(event.target.value)}
+                    placeholder="End of media"
+                    title="Leave blank to play to the end of the media"
+                  />
+                </label>
+                {backingTrackPath && !isAudioMediaPath(backingTrackPath) && (
+                  <label>
+                    Video display
+                    <select
+                      value={backingTrackVideoMode}
+                      onChange={(event) =>
+                        setBackingTrackVideoMode(
+                          event.target.value === "fullscreen" ? "fullscreen" : "boxed",
+                        )
+                      }
+                    >
+                      <option value="boxed">Boxed above text</option>
+                      <option value="fullscreen">Fullscreen video</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+            </div>
+          )}
             </>
           )}
           <div className="setlist-item-edit-actions">
@@ -2155,6 +2414,7 @@ export default function SetlistsPage({
   const [videoFitAdd, setVideoFitAdd] = useState<"scale" | "actual" | "crop" | "stretch">("scale");
   const [videoRotationAdd, setVideoRotationAdd] = useState(0);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [ytDlpAvailable, setYtDlpAvailable] = useState(false);
   const [imageListFolder, setImageListFolder] = useState<string | null>(null);
   const [imageListTitle, setImageListTitle] = useState("");
   const [imageListAutoplay, setImageListAutoplay] = useState(false);
@@ -2206,7 +2466,10 @@ export default function SetlistsPage({
     videosRequested.current = true;
     api
       .videos()
-      .then((result) => setVideos(result.videos))
+      .then((result) => {
+        setVideos(result.videos);
+        setYtDlpAvailable(Boolean(result.ytDlp?.available));
+      })
       .catch(() => undefined);
   }
 
@@ -2364,7 +2627,11 @@ export default function SetlistsPage({
     ) {
       ensureImagesLoaded();
     }
-    if (result.setlist.items.some((item) => item.kind === "video")) {
+    if (
+      result.setlist.items.some(
+        (item) => item.kind === "video" || Boolean(item.backingTrackPath),
+      )
+    ) {
       ensureVideosLoaded();
     }
     setName(result.setlist.name);
@@ -2536,8 +2803,24 @@ export default function SetlistsPage({
     return result.image;
   }
 
-  async function uploadVideo(file: File, folder = "setlists"): Promise<VideoAsset> {
-    const result = await api.uploadVideo(file, folder);
+  async function uploadVideo(
+    file: File,
+    options: { folder?: string; extractAudio?: boolean } = {},
+  ): Promise<VideoAsset> {
+    const result = await api.uploadVideo(file, options.folder ?? "setlists", {
+      extractAudio: options.extractAudio,
+    });
+    setVideos((current) => [...current, result.video].sort((a, b) => a.path.localeCompare(b.path)));
+    return result.video;
+  }
+
+  async function pullYouTubeMedia(
+    url: string,
+    options: { extractAudio?: boolean } = {},
+  ): Promise<VideoAsset> {
+    const result = await api.youtubeVideo(url, "setlists", {
+      extractAudio: options.extractAudio,
+    });
     setVideos((current) => [...current, result.video].sort((a, b) => a.path.localeCompare(b.path)));
     return result.video;
   }
@@ -3834,7 +4117,10 @@ export default function SetlistsPage({
                 siteUpdatingSongId={siteUpdatingSongId}
                 onUpdateFromSite={updateSongFromSelect}
                 onUploadImage={(file) => uploadImage(file)}
-                onUploadVideo={(file) => uploadVideo(file)}
+                onUploadVideo={(file, options) => uploadVideo(file, options)}
+                ytDlpAvailable={ytDlpAvailable}
+                onPullYouTube={(url, options) => pullYouTubeMedia(url, options)}
+                onNeedVideos={ensureVideosLoaded}
                 first={index === 0}
                 last={index === detail.items.length - 1}
                 dragging={dragId === item.id}

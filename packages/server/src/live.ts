@@ -6,6 +6,7 @@ import {
   NO_STINGER_ID,
   PAGE_SPLIT_MODES,
   formatVerseOrder,
+  isAudioMediaPath,
   nextPlaybackPage,
   parseImageListContent,
   parseTarpItemContent,
@@ -63,6 +64,11 @@ interface SnapshotItem extends RenderItem {
   verseOrderSource?: VerseOrderSource;
   maxLinesOverride?: number | null;
   externalLinksOverride?: SongExternalLink[] | null;
+  backingTrackPath?: string | null;
+  backingTrackEnabled?: boolean;
+  backingTrackVideoMode?: "fullscreen" | "boxed";
+  backingTrackStartSeconds?: number | null;
+  backingTrackEndSeconds?: number | null;
   backgroundId?: string | null;
   stingerId?: string | null;
   stingerPageOverrides?: Record<string, string>;
@@ -94,6 +100,8 @@ interface SessionRecord {
   quickAppendedItems?: SnapshotItem[];
   /** Removed set-list items kept only to preserve the currently live page queue. */
   refreshPinnedItemIds?: Set<string>;
+  backingTrackKey?: string;
+  backingTrackPlaying?: boolean;
 }
 
 function now(): string {
@@ -216,6 +224,7 @@ export function idleState(): LiveState {
     pendingUpdate: false,
     pendingRevision: null,
     refreshChangeCount: 0,
+    backingTrack: null,
   };
 }
 
@@ -407,6 +416,11 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
     verse_order: string | null;
     song_version_id: string | null;
     external_links_override_json?: string | null;
+    backing_track_path?: string | null;
+    backing_track_enabled?: number | null;
+    backing_track_video_mode?: string | null;
+    backing_track_start_seconds?: number | null;
+    backing_track_end_seconds?: number | null;
     notes: string | null;
     page_overrides_json: string | null;
     page_splits_json: string | null;
@@ -525,6 +539,18 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
     item.externalLinksOverride = parseSongExternalLinkOverride(
       row?.external_links_override_json ?? null,
     );
+    item.backingTrackPath = row?.backing_track_path ?? null;
+    item.backingTrackEnabled = Boolean(row?.backing_track_enabled);
+    item.backingTrackVideoMode =
+      row?.backing_track_video_mode === "fullscreen" ? "fullscreen" : "boxed";
+    item.backingTrackStartSeconds =
+      typeof row?.backing_track_start_seconds === "number"
+        ? row.backing_track_start_seconds
+        : null;
+    item.backingTrackEndSeconds =
+      typeof row?.backing_track_end_seconds === "number"
+        ? row.backing_track_end_seconds
+        : null;
   }
 
   if (!items.length) throw new Error("Set list is empty");
@@ -679,6 +705,18 @@ function revisionItemFields(
     fields.push("external media links");
   }
   if (
+    (revision.backingTrackPath ?? "") !== (current.backingTrackPath ?? "") ||
+    Boolean(revision.backingTrackEnabled) !== Boolean(current.backingTrackEnabled) ||
+    (revision.backingTrackVideoMode ?? "boxed") !==
+      (current.backingTrackVideoMode ?? "boxed") ||
+    (revision.backingTrackStartSeconds ?? null) !==
+      (current.backingTrackStartSeconds ?? null) ||
+    (revision.backingTrackEndSeconds ?? null) !==
+      (current.backingTrackEndSeconds ?? null)
+  ) {
+    fields.push("backing track");
+  }
+  if (
     JSON.stringify(revision.stingerPageOverrides ?? {}) !==
     JSON.stringify(current.stingerPageOverrides ?? {})
   ) {
@@ -823,8 +861,10 @@ export function revertSetlistToRevision(
       text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
       page_splits_json, verse_order, song_version_id, external_links_override_json,
+      backing_track_path, backing_track_enabled, backing_track_video_mode,
+      backing_track_start_seconds, backing_track_end_seconds,
       notes, page_overrides_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   const restore = db.transaction(() => {
@@ -908,6 +948,11 @@ export function revertSetlistToRevision(
         item.verseOrder ?? null,
         songVersionId,
         serializeSongExternalLinkOverride(item.externalLinksOverride),
+        item.backingTrackPath ?? null,
+        item.backingTrackEnabled ? 1 : 0,
+        item.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
+        item.backingTrackStartSeconds ?? null,
+        item.backingTrackEndSeconds ?? null,
         item.notes ?? null,
         Object.keys(pageOverrides).length ? JSON.stringify(pageOverrides) : null,
       );
@@ -1020,6 +1065,27 @@ class LiveService {
     this.emitEvent("control", "live:video", playback);
   }
 
+  reportBackingTrackEnded(payload: unknown): void {
+    if (!this.active) return;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return;
+    const value = payload as Record<string, unknown>;
+    const path = typeof value.path === "string" ? value.path.slice(0, 2000) : "";
+    if (!path) return;
+    const record = this.active;
+    const state = record.state;
+    const item = record.transient ?? record.items[state.itemIndex];
+    const currentPath =
+      item?.kind === "song" && item.backingTrackEnabled && item.backingTrackPath
+        ? item.backingTrackPath
+        : "";
+    if (!currentPath || currentPath !== path || !record.backingTrackPlaying) return;
+    record.backingTrackPlaying = false;
+    state.version += 1;
+    state.updatedAt = now();
+    this.persist();
+    this.broadcast();
+  }
+
   private notify(state: LiveState): void {
     for (const listener of this.listeners) {
       try {
@@ -1055,9 +1121,46 @@ class LiveService {
     const configuredBackground = itemBackground
       ? null
       : renderDisplayBackground(config.background);
+    const record = this.active;
+    const backingPath =
+      item?.kind === "song" && item.backingTrackEnabled && item.backingTrackPath
+        ? item.backingTrackPath
+        : "";
+    const backingVideoMode =
+      item?.backingTrackVideoMode === "fullscreen"
+        ? ("fullscreen" as const)
+        : ("boxed" as const);
+    const backingStartRaw = Number(item?.backingTrackStartSeconds);
+    const backingStart =
+      Number.isFinite(backingStartRaw) && backingStartRaw >= 0 ? backingStartRaw : null;
+    const backingEndRaw = Number(item?.backingTrackEndSeconds);
+    const backingEnd =
+      Number.isFinite(backingEndRaw) &&
+      backingEndRaw >= 0 &&
+      (backingStart == null || backingEndRaw > backingStart)
+        ? backingEndRaw
+        : null;
+    const backingKey = backingPath
+      ? `${item?.itemId ?? ""}:${backingPath}:${backingVideoMode}:${backingStart ?? ""}:${backingEnd ?? ""}`
+      : "";
+    if (record.backingTrackKey !== backingKey) {
+      record.backingTrackKey = backingKey;
+      record.backingTrackPlaying = false;
+    }
+    const backingTrack = backingPath
+      ? {
+          path: backingPath,
+          mediaType: isAudioMediaPath(backingPath) ? ("audio" as const) : ("video" as const),
+          videoMode: backingVideoMode,
+          startSeconds: backingStart,
+          endSeconds: backingEnd,
+          playing: Boolean(record.backingTrackPlaying),
+        }
+      : null;
     return {
       ...state,
       pages: state.pages,
+      backingTrack,
       verseOrder: item?.verseOrder ?? null,
       verseOrderSource: item?.verseOrderSource ?? "none",
       pageNames: pageNamesFor(item),
@@ -1132,6 +1235,7 @@ class LiveService {
       state.pendingUpdate = Boolean(pending);
       state.pendingRevision = pending?.revisionNo ?? null;
       if (typeof state.bibleVerseNumbers !== "boolean") state.bibleVerseNumbers = true;
+      if ((state as Partial<LiveState>).backingTrack === undefined) state.backingTrack = null;
       if (typeof state.pagesOutOfDate !== "boolean") state.pagesOutOfDate = false;
       if (typeof state.obsForward !== "boolean") state.obsForward = false;
       if (state.rClickerTarget !== "obs") state.rClickerTarget = "sm";
@@ -1231,6 +1335,7 @@ class LiveService {
       queuedSavedVerseOrders: [],
       appendedItems: [],
       displayConfig,
+      backingTrack: null,
     };
 
     this.active = {
@@ -1748,6 +1853,33 @@ class LiveService {
       }
       case "refreshItems": {
         return this.refreshItems();
+      }
+      case "backingTrack": {
+        const record = this.active;
+        const currentItem = record?.transient ?? record?.items[state.itemIndex];
+        const path =
+          currentItem?.kind === "song" &&
+          currentItem.backingTrackEnabled &&
+          currentItem.backingTrackPath
+            ? currentItem.backingTrackPath
+            : "";
+        if (record && path) {
+          const mode =
+            currentItem?.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed";
+          const startRaw = Number(currentItem?.backingTrackStartSeconds);
+          const start =
+            Number.isFinite(startRaw) && startRaw >= 0 ? startRaw : null;
+          const endRaw = Number(currentItem?.backingTrackEndSeconds);
+          const end =
+            Number.isFinite(endRaw) &&
+            endRaw >= 0 &&
+            (start == null || endRaw > start)
+              ? endRaw
+              : null;
+          record.backingTrackKey = `${currentItem?.itemId ?? ""}:${path}:${mode}:${start ?? ""}:${end ?? ""}`;
+          record.backingTrackPlaying = command.playing === true;
+        }
+        break;
       }
       case "blank":
         state.blank = typeof command.value === "boolean" ? command.value : !state.blank;

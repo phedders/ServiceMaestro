@@ -198,7 +198,24 @@ export function readSharedSettings(repoPath = GIT_REPOS.setlists.path): SharedSe
     const displayConfig = displayConfigSchema.safeParse(value.displayConfig);
     const backgroundColors = backgroundColorsSchema.safeParse(value.backgroundColors);
     const outputs = Array.isArray(value.outputs)
-      ? displayOutputSchema.array().safeParse(value.outputs)
+      ? displayOutputSchema.array().safeParse(
+          value.outputs.map((entry) => {
+            if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
+            const output = entry as Record<string, unknown>;
+            const video = output.video;
+            if (
+              output.id === "full" &&
+              output.template === "full" &&
+              video &&
+              typeof video === "object" &&
+              !Array.isArray(video) &&
+              !("backingTrackAudio" in video)
+            ) {
+              return { ...output, video: { ...video, backingTrackAudio: true } };
+            }
+            return entry;
+          }),
+        )
       : null;
     const adapters = value.adapters
       ? sharedAdapterSettingsSchema.safeParse(value.adapters)

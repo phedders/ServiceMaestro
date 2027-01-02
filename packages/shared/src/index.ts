@@ -647,6 +647,34 @@ export function songLinesDifferingApartFromSplits(
 
 export type ItemKind = "song" | "text" | "image" | "image_list" | "video" | "tarp";
 export type ImageFit = "scale" | "actual" | "crop" | "stretch";
+export type BackingTrackVideoMode = "fullscreen" | "boxed";
+
+export const AUDIO_MEDIA_EXTENSIONS = [
+  ".mp3",
+  ".m4a",
+  ".aac",
+  ".wav",
+  ".ogg",
+  ".oga",
+  ".flac",
+  ".opus",
+] as const;
+
+export function isAudioMediaPath(value: string | null | undefined): boolean {
+  const path = (value ?? "").trim().toLowerCase();
+  return AUDIO_MEDIA_EXTENSIONS.some((extension) => path.endsWith(extension));
+}
+
+export interface LiveBackingTrack {
+  path: string;
+  mediaType: "audio" | "video";
+  videoMode: BackingTrackVideoMode;
+  /** Optional clip start in seconds; null starts at the beginning. */
+  startSeconds: number | null;
+  /** Optional clip end in seconds; null plays to the end of the media. */
+  endSeconds: number | null;
+  playing: boolean;
+}
 
 export type PlaybackMode = "single" | "loop" | "bounce";
 
@@ -813,6 +841,12 @@ export interface SetlistItem {
   songHeadVersionId?: string | null;
   /** Overrides the song's external links for musicians; null inherits the song links. */
   externalLinksOverride?: ExternalLink[] | null;
+  /** Optional audio/video backing track from the media library. */
+  backingTrackPath: string | null;
+  backingTrackEnabled: boolean;
+  backingTrackVideoMode: BackingTrackVideoMode;
+  backingTrackStartSeconds: number | null;
+  backingTrackEndSeconds: number | null;
   notes: string | null;
   pageOverrides?: Record<string, PageOverride>;
   pageSplits?: PageSplitSettings;
@@ -1145,14 +1179,17 @@ export interface DisplayVideoSettings {
   show: boolean;
   /** Show the video item title over the video. */
   showTitle: boolean;
-  /** Play video audio; most outputs default to muted. */
+  /** Play video item audio; most outputs default to muted. */
   audio: boolean;
+  /** Play audio for song backing tracks; off by default except the full-screen output. */
+  backingTrackAudio: boolean;
 }
 
 export const DEFAULT_VIDEO_SETTINGS: DisplayVideoSettings = {
   show: true,
   showTitle: false,
   audio: false,
+  backingTrackAudio: false,
 };
 
 export type DisplayWatermarkPosition =
@@ -1488,7 +1525,7 @@ export const DEFAULT_DISPLAY_OUTPUTS: DisplayOutput[] = [
     image: { maxHeightPercent: 100, padding: 0 },
     clock: { ...DEFAULT_CLOCK_SETTINGS },
     watermark: { ...DEFAULT_WATERMARK_SETTINGS },
-    video: { ...DEFAULT_VIDEO_SETTINGS },
+    video: { ...DEFAULT_VIDEO_SETTINGS, backingTrackAudio: true },
     stream: defaultStreamSettings(),
   },
   {
@@ -2672,6 +2709,8 @@ export interface LiveState {
   pendingRevision: number | null;
   /** Number of set-list item changes waiting to be refreshed into the live items list. */
   refreshChangeCount: number;
+  /** Backing track attached to the current live song item, if enabled. */
+  backingTrack: LiveBackingTrack | null;
 }
 
 export interface LayoutItem {
@@ -3760,6 +3799,11 @@ export interface VideoAsset {
   playable?: boolean;
 }
 
+export interface YtDlpStatus {
+  available: boolean;
+  version: string | null;
+}
+
 export type VideoConversionStatus = "queued" | "running" | "done" | "error";
 
 export interface VideoConversionJob {
@@ -3991,6 +4035,11 @@ export const setlistItemInputSchema = z.object({
   verseOrder: z.string().trim().max(1000).optional().nullable(),
   songVersionId: z.string().trim().max(100).optional().nullable(),
   externalLinksOverride: z.array(songExternalLinkSchema).max(50).nullable().optional(),
+  backingTrackPath: z.string().trim().max(2000).nullable().optional(),
+  backingTrackEnabled: z.boolean().optional(),
+  backingTrackVideoMode: z.enum(["fullscreen", "boxed"]).optional(),
+  backingTrackStartSeconds: z.number().min(0).max(86_400).nullable().optional(),
+  backingTrackEndSeconds: z.number().min(0).max(86_400).nullable().optional(),
   notes: z.string().trim().max(2000).optional().nullable(),
   confirmUnapprovedSong: z.boolean().optional(),
 });
@@ -4023,6 +4072,7 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("queueItem"), itemIndex: z.number().int().min(0) }),
   z.object({ type: z.literal("appendItem"), itemIndex: z.number().int().min(0) }),
   z.object({ type: z.literal("refreshItems") }),
+  z.object({ type: z.literal("backingTrack"), playing: z.boolean() }),
   z.object({ type: z.literal("blank"), value: z.boolean().optional() }),
   z.object({ type: z.literal("transpose"), delta: z.number().int().min(-12).max(12) }),
   z.object({ type: z.literal("maxLines"), value: z.number().int().min(1).max(30) }),
@@ -4221,6 +4271,7 @@ const displayVideoSchema = z.object({
   show: z.boolean().default(true),
   showTitle: z.boolean().default(false),
   audio: z.boolean().default(false),
+  backingTrackAudio: z.boolean().default(false),
 });
 
 const displayWatermarkSchema = z.object({

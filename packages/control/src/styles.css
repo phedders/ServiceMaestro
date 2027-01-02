@@ -11014,3 +11014,99 @@ body.resizing-live-queue {
     grid-template-columns: 1fr;
   }
 }
+
+.setlist-item-backing-track {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  padding: 10px 12px;
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.backing-track-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.backing-track-fields label {
+  flex: 1 1 190px;
+  display: grid;
+  gap: 5px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.backing-track-fields label.grow {
+  flex: 2 1 260px;
+}
+
+.backing-track-fields label.backing-track-extract {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 7px;
+  flex-direction: row;
+}
+
+.backing-track-fields label.backing-track-extract input {
+  width: auto;
+}
+
+.backing-track-youtube {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.backing-track-youtube label {
+  flex: 1 1 240px;
+}
+
+.youtube-import-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.youtube-import-row label.grow {
+  flex: 1 1 300px;
+  display: grid;
+  gap: 5px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.youtube-import-row label.checkbox {
+  align-self: center;
+  padding-bottom: 2px;
+}
+
+.backing-track-row {
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+  padding: 8px 10px;
+}
+
+.backing-track-summary {
+  display: grid;
+  gap: 2px;
+}
+
+.backing-track-summary .muted {
+  font-size: 0.76rem;
+}

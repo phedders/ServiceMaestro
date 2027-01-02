@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { requireAuth, requirePermission } from "../auth.js";
 import { deleteVideo, listVideos, saveVideo } from "../videos.js";
+import { downloadYouTubeMedia, getYtDlpStatus } from "../youtube-import.js";
 import {
   getVideoConversion,
   listActiveVideoConversions,
@@ -20,6 +21,7 @@ export async function videoRoutes(app: FastifyInstance): Promise<void> {
       root: "videos",
       videos: listVideos((request.query as { q?: string }).q),
       conversions: listActiveVideoConversions(),
+      ytDlp: await getYtDlpStatus(),
     };
   });
 
@@ -64,14 +66,42 @@ export async function videoRoutes(app: FastifyInstance): Promise<void> {
       if (!file) return reply.code(400).send({ error: "No video uploaded" });
       try {
         const fields = file.fields as unknown as Record<string, unknown>;
+        const extractAudioValue = (fieldValue(fields, "extractAudio") ?? "").toLowerCase();
         const video = await saveVideo({
           stream: file.file,
           filename: file.filename,
           folder: fieldValue(fields, "folder") ?? "uploads",
+          extractAudio: extractAudioValue === "1" || extractAudioValue === "true",
         });
         return reply.code(201).send({ video });
       } catch (error) {
         return reply.code(400).send({ error: (error as Error).message });
+      }
+    },
+  );
+
+  app.post(
+    "/api/videos/youtube",
+    { preHandler: [requireAuth, requirePermission("videos")] },
+    async (request, reply) => {
+      const body = request.body as
+        | { url?: unknown; folder?: unknown; extractAudio?: unknown }
+        | undefined;
+      const url = typeof body?.url === "string" ? body.url.trim() : "";
+      if (!url) return reply.code(400).send({ error: "Enter a YouTube URL" });
+      try {
+        const video = await downloadYouTubeMedia({
+          url,
+          folder: typeof body?.folder === "string" ? body.folder : undefined,
+          extractAudio: body?.extractAudio === true,
+        });
+        return reply.code(201).send({ video });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Could not pull from YouTube";
+        return reply
+          .code(message.includes("not installed") ? 503 : 400)
+          .send({ error: message });
       }
     },
   );

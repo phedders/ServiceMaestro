@@ -156,6 +156,11 @@ db.exec(`
     max_lines_override INTEGER,
     verse_order TEXT,
     external_links_override_json TEXT,
+    backing_track_path TEXT,
+    backing_track_enabled INTEGER NOT NULL DEFAULT 0,
+    backing_track_video_mode TEXT NOT NULL DEFAULT 'boxed',
+    backing_track_start_seconds REAL,
+    backing_track_end_seconds REAL,
     notes TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_setlist_items_setlist ON setlist_items(setlist_id, position);
@@ -385,6 +390,11 @@ ensureColumn("songs", "archived_at", "TEXT");
 ensureColumn("songs", "page_overrides_json", "TEXT");
 ensureColumn("setlist_items", "verse_order", "TEXT");
 ensureColumn("setlist_items", "external_links_override_json", "TEXT");
+ensureColumn("setlist_items", "backing_track_path", "TEXT");
+ensureColumn("setlist_items", "backing_track_enabled", "INTEGER NOT NULL DEFAULT 0");
+ensureColumn("setlist_items", "backing_track_video_mode", "TEXT NOT NULL DEFAULT 'boxed'");
+ensureColumn("setlist_items", "backing_track_start_seconds", "REAL");
+ensureColumn("setlist_items", "backing_track_end_seconds", "REAL");
 ensureColumn("musicians_login_tokens", "base_url", "TEXT");
 ensureColumn("setlist_items", "page_overrides_json", "TEXT");
 ensureColumn("setlist_items", "text_format", "TEXT");

@@ -78,6 +78,11 @@ const itemSchema = z.object({
     )
     .nullable()
     .optional(),
+  backingTrackPath: z.string().nullable().optional(),
+  backingTrackEnabled: z.boolean().optional(),
+  backingTrackVideoMode: z.enum(["fullscreen", "boxed"]).optional(),
+  backingTrackStartSeconds: z.number().min(0).max(86_400).nullable().optional(),
+  backingTrackEndSeconds: z.number().min(0).max(86_400).nullable().optional(),
   notes: z.string().nullable().optional(),
   content: z.string().nullable().optional(),
   contentSource: z.enum(["text", "bible"]).optional(),
@@ -319,6 +324,11 @@ export function buildSetlistExport(
     verse_order: string | null;
     song_version_id: string | null;
     external_links_override_json?: string | null;
+    backing_track_path?: string | null;
+    backing_track_enabled?: number | null;
+    backing_track_video_mode?: string | null;
+    backing_track_start_seconds?: number | null;
+    backing_track_end_seconds?: number | null;
     notes: string | null;
     churchsuite_item_id: number | null;
     churchsuite_snapshot: string | null;
@@ -370,6 +380,20 @@ export function buildSetlistExport(
         externalLinksOverride: parseSongExternalLinkOverride(
           row.external_links_override_json ?? null,
         ),
+        backingTrackPath: row.backing_track_path ?? null,
+        backingTrackEnabled: Boolean(row.backing_track_enabled),
+        backingTrackVideoMode:
+          row.backing_track_video_mode === "fullscreen"
+            ? ("fullscreen" as const)
+            : ("boxed" as const),
+        backingTrackStartSeconds:
+          typeof row.backing_track_start_seconds === "number"
+            ? row.backing_track_start_seconds
+            : null,
+        backingTrackEndSeconds:
+          typeof row.backing_track_end_seconds === "number"
+            ? row.backing_track_end_seconds
+            : null,
         notes: row.notes,
         content: row.content,
         format: null,
@@ -623,8 +647,10 @@ export function importSetlistFile(
       text_format, text_align, image_fit, rotation, background_id, stinger_id,
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
       page_splits_json, verse_order, song_version_id, external_links_override_json,
+      backing_track_path, backing_track_enabled, backing_track_video_mode,
+      backing_track_start_seconds, backing_track_end_seconds,
       notes, churchsuite_item_id, churchsuite_snapshot)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   let importedItems = 0;
@@ -733,6 +759,11 @@ export function importSetlistFile(
         ? item.songVersionId
         : null,
       serializeSongExternalLinkOverride(item.externalLinksOverride),
+      item.backingTrackPath ?? null,
+      item.backingTrackEnabled ? 1 : 0,
+      item.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
+      item.backingTrackStartSeconds ?? null,
+      item.backingTrackEndSeconds ?? null,
       item.notes ?? null,
       item.churchsuiteItemId ?? null,
       item.churchsuiteSnapshot ?? null,

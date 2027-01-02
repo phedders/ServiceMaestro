@@ -473,9 +473,21 @@ export const api = {
   deleteImage: (path: string) =>
     request<{ ok: true }>(`/api/images?path=${encodeURIComponent(path)}`, { method: "DELETE" }),
   videos: (q = "") =>
-    request<{ root: string; videos: VideoAsset[]; conversions: VideoConversionJob[] }>(
-      `/api/videos${q ? `?q=${encodeURIComponent(q)}` : ""}`,
-    ),
+    request<{
+      root: string;
+      videos: VideoAsset[];
+      conversions: VideoConversionJob[];
+      ytDlp?: { available: boolean; version: string | null };
+    }>(`/api/videos${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  youtubeVideo: (
+    url: string,
+    folder: string,
+    options?: { extractAudio?: boolean },
+  ) =>
+    request<{ video: VideoAsset }>("/api/videos/youtube", {
+      method: "POST",
+      body: JSON.stringify({ url, folder, extractAudio: options?.extractAudio === true }),
+    }),
   startVideoConversion: (path: string) =>
     request<{ job: VideoConversionJob }>("/api/videos/convert", {
       method: "POST",
@@ -483,10 +495,15 @@ export const api = {
     }),
   videoConversion: (id: string) =>
     request<{ job: VideoConversionJob }>(`/api/videos/convert/${encodeURIComponent(id)}`),
-  uploadVideo: async (file: File, folder: string): Promise<{ video: VideoAsset }> => {
+  uploadVideo: async (
+    file: File,
+    folder: string,
+    options?: { extractAudio?: boolean },
+  ): Promise<{ video: VideoAsset }> => {
     const form = new FormData();
-    form.append("file", file);
     form.append("folder", folder);
+    if (options?.extractAudio) form.append("extractAudio", "1");
+    form.append("file", file);
     const response = await fetch("/api/videos", {
       method: "POST",
       body: form,

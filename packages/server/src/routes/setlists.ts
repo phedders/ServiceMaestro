@@ -74,6 +74,11 @@ interface ItemRow {
   verse_order: string | null;
   song_version_id: string | null;
   external_links_override_json?: string | null;
+  backing_track_path?: string | null;
+  backing_track_enabled?: number | null;
+  backing_track_video_mode?: string | null;
+  backing_track_start_seconds?: number | null;
+  backing_track_end_seconds?: number | null;
   notes: string | null;
   page_overrides_json: string | null;
   page_splits_json: string | null;
@@ -138,6 +143,18 @@ function mapItem(row: ItemRow): SetlistItem {
     songVersionId: row.song_version_id ?? null,
     songHeadVersionId: songHeadVersionId(row.song_id),
     externalLinksOverride: parseSongExternalLinkOverride(row.external_links_override_json),
+    backingTrackPath: row.backing_track_path ?? null,
+    backingTrackEnabled: Boolean(row.backing_track_enabled),
+    backingTrackVideoMode:
+      row.backing_track_video_mode === "fullscreen" ? "fullscreen" : "boxed",
+    backingTrackStartSeconds:
+      typeof row.backing_track_start_seconds === "number"
+        ? row.backing_track_start_seconds
+        : null,
+    backingTrackEndSeconds:
+      typeof row.backing_track_end_seconds === "number"
+        ? row.backing_track_end_seconds
+        : null,
     notes: row.notes,
     pageOverrides: parsePageOverrides(row.page_overrides_json),
     pageSplits: parsePageSplits(row.page_splits_json),
@@ -636,14 +653,22 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
             ? data.songVersionId
             : ensureSongVersion(data.songId, request.user!.username)?.id ?? null
           : null;
+      const backingStart = data.backingTrackStartSeconds ?? null;
+      const backingEnd = data.backingTrackEndSeconds ?? null;
+      if (backingStart != null && backingEnd != null && backingEnd <= backingStart) {
+        return reply
+          .code(400)
+          .send({ error: "Backing track end must be greater than start" });
+      }
       db.prepare(
         `INSERT INTO setlist_items
          (id, setlist_id, position, kind, song_id, title, content, content_source,
           text_format, text_align, image_fit, rotation, background_id, stinger_id,
           stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
           page_splits_json, verse_order, song_version_id, external_links_override_json,
-          notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          backing_track_path, backing_track_enabled, backing_track_video_mode,
+          backing_track_start_seconds, backing_track_end_seconds, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         itemId,
         id,
@@ -674,6 +699,11 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         data.verseOrder ?? null,
         songVersionId,
         serializeSongExternalLinkOverride(data.externalLinksOverride),
+        data.backingTrackPath?.trim() || null,
+        data.backingTrackEnabled ? 1 : 0,
+        data.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
+        backingStart,
+        backingEnd,
         data.notes ?? null,
       );
       db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(new Date().toISOString(), id);
@@ -715,7 +745,8 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       const headVersion = ensureSongVersion(song.id, request.user!.username);
       db.prepare(
         `UPDATE setlist_items SET song_id = ?, title = ?, content = NULL,
-         verse_order = NULL, song_version_id = ?, external_links_override_json = NULL
+         verse_order = NULL, song_version_id = ?, external_links_override_json = NULL,
+         backing_track_path = NULL, backing_track_enabled = 0
          WHERE id = ? AND setlist_id = ?`,
       ).run(song.id, song.title, headVersion?.id ?? null, itemId, id);
       db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(
@@ -771,12 +802,31 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
           nextSongVersionId = null;
         }
       }
+      const nextBackingStart =
+        data.backingTrackStartSeconds !== undefined
+          ? data.backingTrackStartSeconds
+          : existing.backing_track_start_seconds ?? null;
+      const nextBackingEnd =
+        data.backingTrackEndSeconds !== undefined
+          ? data.backingTrackEndSeconds
+          : existing.backing_track_end_seconds ?? null;
+      if (
+        nextBackingStart != null &&
+        nextBackingEnd != null &&
+        nextBackingEnd <= nextBackingStart
+      ) {
+        return reply
+          .code(400)
+          .send({ error: "Backing track end must be greater than start" });
+      }
       db.prepare(
         `UPDATE setlist_items SET title = ?, content = ?, content_source = ?, text_format = ?,
          text_align = ?, image_fit = ?, rotation = ?, background_id = ?, stinger_id = ?,
          stinger_overrides_json = ?, key_override = ?, transpose = ?, max_lines = ?,
          max_lines_override = ?, page_splits_json = ?, verse_order = ?, song_version_id = ?,
-         external_links_override_json = ?, notes = ? WHERE id = ?`,
+         external_links_override_json = ?, backing_track_path = ?,
+         backing_track_enabled = ?, backing_track_video_mode = ?,
+         backing_track_start_seconds = ?, backing_track_end_seconds = ?, notes = ? WHERE id = ?`,
       ).run(
         data.title ?? existing.title,
         nextContent,
@@ -806,6 +856,23 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         data.externalLinksOverride !== undefined
           ? serializeSongExternalLinkOverride(data.externalLinksOverride)
           : existing.external_links_override_json ?? null,
+        data.backingTrackPath !== undefined
+          ? data.backingTrackPath?.trim() || null
+          : existing.backing_track_path ?? null,
+        data.backingTrackEnabled !== undefined
+          ? data.backingTrackEnabled
+            ? 1
+            : 0
+          : existing.backing_track_enabled ?? 0,
+        data.backingTrackVideoMode !== undefined
+          ? data.backingTrackVideoMode === "fullscreen"
+            ? "fullscreen"
+            : "boxed"
+          : existing.backing_track_video_mode === "fullscreen"
+            ? "fullscreen"
+            : "boxed",
+        nextBackingStart,
+        nextBackingEnd,
         data.notes !== undefined ? data.notes : existing.notes,
         itemId,
       );

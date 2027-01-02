@@ -74,6 +74,7 @@ function blankOutput(): DisplayOutput {
     description: "",
     aliases: [],
     enabled: true,
+    video: { ...base.video, backingTrackAudio: false },
   };
 }
 
@@ -1518,12 +1519,21 @@ export default function OutputsPage({
                 />
                 Play video audio
               </label>
+              <label className="checkbox output-checkbox">
+                <input
+                  type="checkbox"
+                  checked={draft.video.backingTrackAudio}
+                  onChange={(event) => setVideo("backingTrackAudio", event.target.checked)}
+                />
+                Play audio for backing tracks
+              </label>
             </div>
             <p className="hint">
-              Video items and video backgrounds play muted by default. Audio is enabled by
+              Video items and video backgrounds play muted by default. Video audio is enabled by
               default only for the lower-third/main output; other outputs stay silent unless
-              enabled here. When “Show videos” is off, the video page is blank unless “Show
-              video title” is on.
+              enabled here. Backing track audio is off by default for every output except the
+              Full screen output, and applies to both audio and video backing tracks. When “Show
+              videos” is off, the video page is blank unless “Show video title” is on.
             </p>
           </section>
 

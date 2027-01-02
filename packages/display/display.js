@@ -20,6 +20,9 @@
   const fileLayer = document.createElement("div");
   fileLayer.id = "sm-file-layer";
   document.body.appendChild(fileLayer);
+  const backingLayer = document.createElement("div");
+  backingLayer.id = "sm-backing-layer";
+  document.body.appendChild(backingLayer);
   const style = document.createElement("style");
   style.id = "sm-template-style";
   document.head.appendChild(style);
@@ -749,6 +752,242 @@ body.sm-output-configured.mode-video .sm-footer {
         });
       }
     });
+  }
+
+  let backingMedia = null;
+  let backingMediaKey = "";
+  let backingWasPlaying = false;
+  let backingPath = "";
+  let backingClipStart = 0;
+  let backingClipEnd = null;
+  let backingCuePending = false;
+  let backingStoppedAtEnd = false;
+  let backingEndedReported = false;
+  let backingClipRaf = 0;
+
+  function stopBackingClipLoop() {
+    if (backingClipRaf) {
+      cancelAnimationFrame(backingClipRaf);
+      backingClipRaf = 0;
+    }
+  }
+
+  function setBackingTime(media, seconds) {
+    const target = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+    try {
+      const maximum =
+        Number.isFinite(media.duration) && media.duration > 0
+          ? Math.max(0, media.duration - 0.05)
+          : target;
+      media.currentTime = Math.min(target, maximum);
+    } catch {
+      // Ignore seek errors while metadata is not loaded.
+    }
+  }
+
+  function reportBackingEnded() {
+    if (backingEndedReported) return;
+    backingEndedReported = true;
+    if (backingPath) {
+      socket.emit("backing:ended", { outputId, path: backingPath });
+    }
+  }
+
+  function finishBackingAtEnd(media) {
+    if (backingStoppedAtEnd) return;
+    backingStoppedAtEnd = true;
+    stopBackingClipLoop();
+    try {
+      media.pause();
+    } catch {
+      // Ignore pause failures on detached media.
+    }
+    reportBackingEnded();
+  }
+
+  function checkBackingClipEnd() {
+    backingClipRaf = 0;
+    const media = backingMedia;
+    if (!media) return;
+    if (
+      backingClipEnd != null &&
+      !media.paused &&
+      !media.ended &&
+      Number.isFinite(media.currentTime) &&
+      media.currentTime >= backingClipEnd - 0.02
+    ) {
+      finishBackingAtEnd(media);
+      return;
+    }
+    if (!media.paused && !media.ended) {
+      backingClipRaf = requestAnimationFrame(checkBackingClipEnd);
+    }
+  }
+
+  function watchBackingClipEnd() {
+    if (!backingClipRaf && backingClipEnd != null && backingMedia && !backingMedia.paused) {
+      backingClipRaf = requestAnimationFrame(checkBackingClipEnd);
+    }
+  }
+
+  function clearBackingMedia() {
+    stopBackingClipLoop();
+    if (backingMedia) {
+      backingMedia.pause();
+      backingMedia.removeAttribute("src");
+      backingMedia.load();
+      backingMedia = null;
+    }
+    backingLayer.replaceChildren();
+    backingMediaKey = "";
+    backingPath = "";
+    backingClipStart = 0;
+    backingClipEnd = null;
+    backingCuePending = false;
+    backingStoppedAtEnd = false;
+    backingEndedReported = false;
+    backingLayer.style.display = "none";
+    document.body.classList.remove(
+      "sm-backing-video-fullscreen",
+      "sm-backing-video-boxed",
+    );
+  }
+
+  function applyBackingTrack(state, output, blank, previewing) {
+    const track = state.backingTrack && !previewing ? state.backingTrack : null;
+    if (!track || !track.path) {
+      if (backingMedia) clearBackingMedia();
+      backingWasPlaying = false;
+      backingPath = "";
+      backingClipStart = 0;
+      backingClipEnd = null;
+      backingCuePending = false;
+      backingStoppedAtEnd = false;
+      backingEndedReported = false;
+      stopBackingClipLoop();
+      document.body.classList.remove(
+        "sm-backing-video-fullscreen",
+        "sm-backing-video-boxed",
+      );
+      return;
+    }
+    const startRaw = Number(track.startSeconds);
+    const clipStart = Number.isFinite(startRaw) && startRaw > 0 ? startRaw : 0;
+    const endRaw = Number(track.endSeconds);
+    const clipEnd =
+      Number.isFinite(endRaw) && endRaw > clipStart ? endRaw : null;
+    backingClipStart = clipStart;
+    backingClipEnd = clipEnd;
+    backingPath = track.path;
+    const isVideo = track.mediaType === "video";
+    const showVideo = isVideo && output?.video?.show !== false;
+    const audio = output?.video?.backingTrackAudio === true && !previewMuted;
+    if (!showVideo && !audio) {
+      stopBackingClipLoop();
+      if (backingMedia) backingMedia.pause();
+      backingLayer.style.display = "none";
+      document.body.classList.remove(
+        "sm-backing-video-fullscreen",
+        "sm-backing-video-boxed",
+      );
+      if (!track.playing) {
+        if (backingWasPlaying && backingMedia) setBackingTime(backingMedia, clipStart);
+        backingCuePending = true;
+        backingStoppedAtEnd = false;
+        backingEndedReported = false;
+      }
+      backingWasPlaying = track.playing;
+      return;
+    }
+    const mediaKey = `${track.path}:${track.mediaType}`;
+    if (backingMediaKey !== mediaKey) {
+      clearBackingMedia();
+      backingPath = track.path;
+      backingClipStart = clipStart;
+      backingClipEnd = clipEnd;
+      const media = document.createElement(isVideo ? "video" : "audio");
+      media.className = "sm-backing-media";
+      media.preload = "auto";
+      if (isVideo) media.playsInline = true;
+      media.src = `/display/videos/file?path=${encodeURIComponent(
+        track.path,
+      )}&token=${encodeURIComponent(token)}`;
+      media.addEventListener("timeupdate", () => {
+        if (backingMedia !== media) return;
+        if (
+          backingClipEnd != null &&
+          !media.paused &&
+          !media.ended &&
+          Number.isFinite(media.currentTime) &&
+          media.currentTime >= backingClipEnd - 0.02
+        ) {
+          finishBackingAtEnd(media);
+        }
+      });
+      media.addEventListener("ended", () => {
+        if (backingMedia !== media) return;
+        backingStoppedAtEnd = true;
+        stopBackingClipLoop();
+        reportBackingEnded();
+      });
+      media.addEventListener("play", () => {
+        if (backingMedia !== media) return;
+        watchBackingClipEnd();
+      });
+      media.addEventListener("pause", () => {
+        if (backingMedia !== media) return;
+        stopBackingClipLoop();
+      });
+      backingLayer.appendChild(media);
+      backingMedia = media;
+      backingMediaKey = mediaKey;
+      backingCuePending = true;
+      backingStoppedAtEnd = false;
+      backingEndedReported = false;
+    }
+    const media = backingMedia;
+    if (!media) return;
+    document.body.classList.toggle(
+      "sm-backing-video-fullscreen",
+      isVideo && showVideo && track.videoMode === "fullscreen",
+    );
+    document.body.classList.toggle(
+      "sm-backing-video-boxed",
+      isVideo && showVideo && track.videoMode !== "fullscreen",
+    );
+    backingLayer.style.display = isVideo && showVideo ? "block" : "none";
+    media.muted = !audio;
+    const shouldPlay = track.playing && !blank;
+    if (shouldPlay) {
+      if (!backingStoppedAtEnd) {
+        if (backingCuePending) {
+          setBackingTime(media, clipStart);
+          backingCuePending = false;
+        }
+        if (media.paused) {
+          const playing = media.play();
+          if (playing && typeof playing.catch === "function") {
+            playing.catch(() => {
+              if (isVideo && !media.muted) {
+                media.muted = true;
+                media.play().catch(() => {});
+              }
+            });
+          }
+        }
+        watchBackingClipEnd();
+      }
+    } else {
+      if (!media.paused) media.pause();
+      stopBackingClipLoop();
+      if (!track.playing) {
+        if (backingWasPlaying) setBackingTime(media, clipStart);
+        backingCuePending = true;
+        backingStoppedAtEnd = false;
+        backingEndedReported = false;
+      }
+    }
+    backingWasPlaying = track.playing;
   }
 
   function applyRotations() {
@@ -1742,6 +1981,7 @@ body.sm-output-configured.mode-video .sm-footer {
     if (!deferBackground) applyBackground();
 
     applyVideoPlayback(state, blank, videoPageChange);
+    applyBackingTrack(state, configuredOutput, blank, previewing);
     if (!pageChanged) applyVideoSeek(state);
     applyWatermark(state);
 

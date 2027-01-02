@@ -40,4 +40,5 @@ export const EMPTY_LIVE: LiveState = {
   pendingUpdate: false,
   pendingRevision: null,
   refreshChangeCount: 0,
+  backingTrack: null,
 };

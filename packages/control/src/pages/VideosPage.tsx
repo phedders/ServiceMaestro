@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  isAudioMediaPath,
   normalizeSearchText,
   type VideoAsset,
   type VideoConversionJob,
   type LiveState,
   type SetlistSummary,
+  type YtDlpStatus,
 } from "@sm/shared";
 import { api, ApiError } from "../api";
 import { usePageAccess } from "../page-access";
@@ -19,7 +21,7 @@ interface FolderNode {
 }
 
 function buildTree(videos: VideoAsset[]): FolderNode {
-  const root: FolderNode = { name: "All videos", path: "", children: [], count: videos.length };
+  const root: FolderNode = { name: "All media", path: "", children: [], count: videos.length };
   const index = new Map<string, FolderNode>([["", root]]);
   for (const video of videos) {
     const parts = video.folder ? video.folder.split("/") : [];
@@ -63,7 +65,7 @@ function FolderBranch({
         className={`image-folder ${node.path === selected ? "current" : ""}`}
         style={{ paddingLeft: `${12 + depth * 16}px` }}
         onClick={() => onSelect(node.path)}
-        title={node.path ? `Show videos in “${node.name}”` : "Show all videos"}
+        title={node.path ? `Show media in “${node.name}”` : "Show all media"}
       >
         <span className="image-folder-icon">{node.path ? "▸" : "▣"}</span>
         <span>{node.name}</span>
@@ -114,6 +116,10 @@ export default function VideosPage({
   const [uploadFolder, setUploadFolder] = useState("uploads");
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [ytDlp, setYtDlp] = useState<YtDlpStatus | null>(null);
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [youtubeAudioOnly, setYoutubeAudioOnly] = useState(false);
+  const [youtubeDownloading, setYoutubeDownloading] = useState(false);
   const [loading, setLoading] = useState(true);
 
   async function load() {
@@ -121,6 +127,7 @@ export default function VideosPage({
     try {
       const result = await api.videos();
       setVideos(result.videos);
+      setYtDlp(result.ytDlp ?? { available: false, version: null });
       setConversions((current) => {
         const active = result.conversions ?? [];
         const activeIds = new Set(active.map((job) => job.id));
@@ -130,7 +137,7 @@ export default function VideosPage({
         return [...active, ...localErrors];
       });
     } catch (error) {
-      notify(error instanceof ApiError ? error.message : "Could not load videos", "error");
+      notify(error instanceof ApiError ? error.message : "Could not load media", "error");
     } finally {
       setLoading(false);
     }
@@ -250,9 +257,30 @@ export default function VideosPage({
       await load();
       notify(`Uploaded ${result.video.name}`);
     } catch (error) {
-      notify(error instanceof ApiError ? error.message : "Could not upload video", "error");
+      notify(error instanceof ApiError ? error.message : "Could not upload media", "error");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function pullYouTube() {
+    const url = youtubeUrl.trim();
+    if (!url || !canWrite) return;
+    setYoutubeDownloading(true);
+    try {
+      const result = await api.youtubeVideo(url, uploadFolder, {
+        extractAudio: youtubeAudioOnly,
+      });
+      setYoutubeUrl("");
+      await load();
+      notify(`Imported “${result.video.name}” from YouTube`);
+    } catch (error) {
+      notify(
+        error instanceof ApiError ? error.message : "Could not pull from YouTube",
+        "error",
+      );
+    } finally {
+      setYoutubeDownloading(false);
     }
   }
 
@@ -354,18 +382,19 @@ export default function VideosPage({
       <section className="panel">
         <div className="panel-heading">
           <div>
-            <h2>Videos</h2>
+            <h2>Audio &amp; video media</h2>
             <p className="muted">
-              Browse folders under <code>library/videos</code>, search globally or upload new videos.
+              Browse folders under <code>library/videos</code>, search globally or upload videos
+              and audio tracks for backing playback.
             </p>
           </div>
           <div className="button-row">
-            <span className="muted">{videos.length} videos</span>
+            <span className="muted">{videos.length} media items</span>
             <button
               className="button ghost small"
               onClick={() => void load()}
               disabled={loading}
-              title="Rescan the video library folder"
+              title="Rescan the media library folder"
             >
               {loading ? "Refreshing…" : "Refresh"}
             </button>
@@ -376,7 +405,7 @@ export default function VideosPage({
             className="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search all videos and folders…"
+            placeholder="Search all media and folders…"
           />
           <label>
             Upload to folder
@@ -389,10 +418,10 @@ export default function VideosPage({
           </label>
           <input
             type="file"
-            accept="video/mp4,video/x-m4v,video/webm,video/ogg,video/quicktime"
+            accept="video/mp4,video/x-m4v,video/webm,video/ogg,video/quicktime,audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/flac,audio/opus"
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             disabled={!canWrite}
-            title="Choose a video file to upload"
+            title="Choose an audio or video file to upload"
           />
           <button
             className="button primary"
@@ -400,17 +429,59 @@ export default function VideosPage({
             disabled={!canWrite || !file || uploading}
             title={
               !canWrite
-                ? "Read-only access to videos"
+                ? "Read-only access to media"
                 : file
                   ? `Upload “${file.name}” to the chosen folder`
-                  : "Choose a video file before uploading"
+                  : "Choose a file before uploading"
             }
           >
-            {uploading ? "Uploading…" : "Upload video"}
+            {uploading ? "Uploading…" : "Upload media"}
           </button>
         </div>
+        {ytDlp?.available && (
+          <div className="youtube-import-row">
+            <label className="grow">
+              Pull from YouTube
+              <input
+                value={youtubeUrl}
+                onChange={(event) => setYoutubeUrl(event.target.value)}
+                placeholder="https://www.youtube.com/watch?v=…"
+                disabled={!canWrite || youtubeDownloading}
+              />
+            </label>
+            <label
+              className="checkbox"
+              title="Use yt-dlp to save only the audio track as an audio media file"
+            >
+              <input
+                type="checkbox"
+                checked={youtubeAudioOnly}
+                onChange={(event) => setYoutubeAudioOnly(event.target.checked)}
+                disabled={!canWrite || youtubeDownloading}
+              />
+              Audio only
+            </label>
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => void pullYouTube()}
+              disabled={!canWrite || !youtubeUrl.trim() || youtubeDownloading}
+              title={
+                canWrite
+                  ? "Download media from YouTube into the selected folder using yt-dlp"
+                  : "Read-only access to media"
+              }
+            >
+              {youtubeDownloading ? "Pulling…" : "Pull from YouTube"}
+            </button>
+          </div>
+        )}
         <p className="hint">
-          Search ignores the selected folder. MP4, M4V, WebM, OGV, MOV and MKV play directly;
+          {ytDlp?.available
+            ? "yt-dlp is available for YouTube imports. "
+            : ""}
+          Search ignores the selected folder. MP4, M4V, WebM, OGV, MOV, MP3, M4A, AAC, WAV, OGG,
+          FLAC and OPUS play directly;
           MPEG, WMV, AVI and transport-stream files are listed for management and can be
           converted to MP4/H.264 in the background with their own placeholder card. Large files
           can also be synced directly into the folder.
@@ -446,11 +517,11 @@ export default function VideosPage({
 
         <section className="panel image-results">
           <div className="panel-heading">
-            <h3>{query ? `Search: “${search}”` : folder || "All videos"}</h3>
+            <h3>{query ? `Search: “${search}”` : folder || "All media"}</h3>
             <span className="muted">{visible.length + visibleConversions.length}</span>
           </div>
           {loading ? (
-            <p className="muted">Loading videos…</p>
+            <p className="muted">Loading media…</p>
           ) : visible.length || visibleConversions.length ? (
             <div className="image-grid">
               {visibleConversions.map((job) => {
@@ -524,6 +595,7 @@ export default function VideosPage({
               })}
               {visible.map((video) => {
                 const unplayable = video.playable === false;
+                const audio = isAudioMediaPath(video.path);
                 return (
                   <article key={video.path} className="image-card">
                     <a
@@ -531,12 +603,17 @@ export default function VideosPage({
                       target="_blank"
                       rel="noreferrer"
                       className="image-thumb"
-                      title={`Open “${video.name}” full size in a new tab`}
+                      title={audio ? `Open “${video.name}” in a new tab` : `Open “${video.name}” full size in a new tab`}
                     >
                       {unplayable ? (
                         <span className="video-unsupported">
                           Browser can’t play this format
                           <small>{video.mime} · convert to MP4/H.264</small>
+                        </span>
+                      ) : audio ? (
+                        <span className="video-unsupported">
+                          <strong>♪ Audio</strong>
+                          <small>{video.name}</small>
                         </span>
                       ) : (
                         <video src={video.url} muted preload="metadata" />
@@ -556,6 +633,14 @@ export default function VideosPage({
                           Not browser-playable
                         </span>
                       )}
+                      {audio && (
+                        <span
+                          className="badge"
+                          title="Assign this audio file as a backing track from the set-list item editor"
+                        >
+                          Backing track audio
+                        </span>
+                      )}
                     </div>
                     <div className="button-row">
                       {unplayable && (
@@ -565,7 +650,7 @@ export default function VideosPage({
                           disabled={!canWrite || Boolean(activeJobFor(video.path))}
                           title={
                             !canWrite
-                              ? "Read-only access to videos"
+                              ? "Read-only access to media"
                               : activeJobFor(video.path)
                                 ? "Conversion is already running in the background"
                                 : `Convert “${video.name}” to MP4/H.264 in the background`
@@ -584,17 +669,20 @@ export default function VideosPage({
                         disabled={
                           !canWrite ||
                           unplayable ||
+                          audio ||
                           live.status === "idle" ||
                           livePath === video.path
                         }
                         title={
-                          unplayable
-                            ? "Convert this file to MP4/H.264 before showing it"
-                            : !canWrite
-                              ? "Read-only access to videos"
-                              : live.status === "idle"
-                                ? "Start a live session first"
-                                : `Append “${video.name}” to the live page queue and show it without changing the set list`
+                          audio
+                            ? "Audio files are used as backing tracks from the set-list item editor"
+                            : unplayable
+                              ? "Convert this file to MP4/H.264 before showing it"
+                              : !canWrite
+                                ? "Read-only access to media"
+                                : live.status === "idle"
+                                  ? "Start a live session first"
+                                  : `Append “${video.name}” to the live page queue and show it without changing the set list`
                         }
                       >
                         {livePath === video.path ? "Sending…" : "LIVE"}
@@ -603,16 +691,22 @@ export default function VideosPage({
                         className="button primary small"
                         onClick={() => addToSetlist(video)}
                         disabled={
-                          !canWrite || unplayable || !targetSetlist || addingPath === video.path
+                          !canWrite ||
+                          unplayable ||
+                          audio ||
+                          !targetSetlist ||
+                          addingPath === video.path
                         }
                         title={
-                          unplayable
-                            ? "Convert this file to MP4/H.264 before adding it"
-                            : !canWrite
-                              ? "Read-only access to videos"
-                              : targetSetlist
-                                ? `Add “${video.name}” to the selected set list`
-                                : "Choose a target set list first"
+                          audio
+                            ? "Audio files are used as backing tracks from the set-list item editor"
+                            : unplayable
+                              ? "Convert this file to MP4/H.264 before adding it"
+                              : !canWrite
+                                ? "Read-only access to media"
+                                : targetSetlist
+                                  ? `Add “${video.name}” to the selected set list`
+                                  : "Choose a target set list first"
                         }
                       >
                         {addingPath === video.path ? "Adding…" : "+ setlist"}
@@ -623,14 +717,17 @@ export default function VideosPage({
                         disabled={
                           !canWriteBackgrounds ||
                           video.playable === false ||
+                          audio ||
                           backgroundPath === video.path
                         }
                         title={
-                          video.playable === false
-                            ? "Convert this file to MP4/H.264 before using it as a background"
-                            : !canWriteBackgrounds
-                              ? "Write access to Backgrounds is required"
-                              : `Create a background from “${video.name}”`
+                          audio
+                            ? "Audio files cannot be used as visual backgrounds"
+                            : video.playable === false
+                              ? "Convert this file to MP4/H.264 before using it as a background"
+                              : !canWriteBackgrounds
+                                ? "Write access to Backgrounds is required"
+                                : `Create a background from “${video.name}”`
                         }
                       >
                         {backgroundPath === video.path ? "Adding…" : "+bg"}
@@ -639,9 +736,9 @@ export default function VideosPage({
                         className="button ghost small"
                         onClick={() => {
                           navigator.clipboard?.writeText(video.path);
-                          notify("Video path copied");
+                          notify("Media path copied");
                         }}
-                        title="Copy this video's library-relative path"
+                        title="Copy this media file's library-relative path"
                       >
                         Copy path
                       </button>
@@ -651,8 +748,8 @@ export default function VideosPage({
                         disabled={!canWrite}
                         title={
                           canWrite
-                            ? `Delete “${video.name}” from the video library`
-                            : "Read-only access to videos"
+                            ? `Delete “${video.name}” from the media library`
+                            : "Read-only access to media"
                         }
                       >
                         Delete
@@ -663,7 +760,7 @@ export default function VideosPage({
               })}
             </div>
           ) : (
-            <p className="muted">No videos found.</p>
+            <p className="muted">No media found.</p>
           )}
         </section>
       </div>
