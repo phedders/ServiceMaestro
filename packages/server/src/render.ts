@@ -1181,6 +1181,7 @@ export function buildPages(
       section: page.section ?? null,
       html: page.html,
       source: page.source ?? null,
+      format: page.format ?? "text",
     }));
   }
 
@@ -1233,9 +1234,11 @@ export function buildPages(
   }
 
   let blocks: Block[];
+  let pageFormat: TextFormat | null = null;
   if (item.kind === "text" || item.kind === "bible") {
     const parsed = parseTextContent(item.content ?? "");
     const format = item.format ?? parsed.format;
+    pageFormat = format;
     const align = item.textAlign === "center" ? "center" : "left";
     if (format !== "text") {
       const chunks = parsed.body
@@ -1247,6 +1250,7 @@ export function buildPages(
         section: null,
         html: `<div class="text-html" style="text-align:${align}">${renderRichText(chunk, format)}</div>`,
         source: chunk,
+        format,
       }));
     }
     blocks = parsed.body
@@ -1303,6 +1307,7 @@ export function buildPages(
       section: block.section,
       html: `<div class="slide-inner"${alignStyle}>${label}${lines}</div>`,
       source,
+      ...(pageFormat ? { format: pageFormat } : {}),
       ...(block.locator ? { locator: block.locator } : {}),
       ...(block.split ? { split: block.split } : {}),
     };
@@ -1318,21 +1323,25 @@ export function renderPageSource(
   item: RenderItem,
   source: string,
   liveTranspose = 0,
+  formatOverride?: TextFormat | null,
 ): { html: string; section: string | null } {
   const base = item.transpose || 0;
   const keyShift = keyDelta(item.key ?? null, item.keyOverride ?? null);
   const semitones = base + liveTranspose + keyShift;
   const align = item.textAlign === "center" ? "center" : "left";
+  const parsedText = parseTextContent(item.content ?? "");
+  const format = formatOverride ?? item.format ?? parsedText.format;
 
-  if (item.kind === "text" || item.kind === "bible") {
-    const parsed = parseTextContent(item.content ?? "");
-    const format = item.format ?? parsed.format;
+  if (item.kind === "text" || item.kind === "bible" || item.kind === "song") {
     if (format !== "text") {
       return {
         section: null,
         html: `<div class="text-html" style="text-align:${align}">${renderRichText(source, format)}</div>`,
       };
     }
+  }
+
+  if (item.kind === "text" || item.kind === "bible") {
     const lines = parseText(source)
       .flatMap((block) => block.lines)
       .map(

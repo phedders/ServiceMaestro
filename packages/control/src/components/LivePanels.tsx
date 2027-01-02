@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { LivePage, LiveState, PageSplitInfo } from "@sm/shared";
+import type { LivePage, LiveState, PageSplitInfo, TextFormat } from "@sm/shared";
 import { PageEditDialog } from "./PageEditDialog";
 import { PageSplitDialog } from "./PageSplitDialog";
 
@@ -160,12 +160,13 @@ export function PageList({
           page={editing}
           canSaveToSetlist={Boolean(live.setlistId)}
           onClose={() => setEditing(null)}
-          onSave={(target, source) => {
+          onSave={(target, source, format: TextFormat) => {
             onCommand({
               type: "editPage",
               itemIndex: editing.itemIndex,
               pageIndex: editing.sourcePageIndex ?? editing.index,
               source,
+              format,
               target,
             });
           }}

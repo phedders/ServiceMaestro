@@ -64,6 +64,12 @@ test("page edits can be saved in the queue, set list or source item", () => {
       source: "[Verse 1]\\nSource saved line",
       target: "source",
     });
+    const sourceSetlistRow = db
+      .prepare("SELECT page_overrides_json FROM setlist_items WHERE id = ?")
+      .get("edit-item-song");
+    const sourceSongRow = db
+      .prepare("SELECT page_overrides_json FROM songs WHERE id = ?")
+      .get("edit-song");
     const sourceReloaded = live.command({ type: "goto", pageIndex: 0 });
 
     live.command({
@@ -94,6 +100,26 @@ test("page edits can be saved in the queue, set list or source item", () => {
     const requeued = live.command({ type: "queueItem", itemIndex: 1 });
 
     const preview = live.previewPageSource(0, "[Bridge]\\nPreview line");
+    const markupEdit = live.command({
+      type: "editPage",
+      itemIndex: 1,
+      pageIndex: 0,
+      source: "# Markup heading\\n\\n**Bold page text**",
+      format: "markdown",
+      target: "setlist",
+    });
+    const markupReloaded = live.command({ type: "goto", itemIndex: 1 });
+    const markupPreview = live.previewPageSource(1, "**Preview bold**", "markdown");
+    const songMarkupEdit = live.command({
+      type: "editPage",
+      itemIndex: 0,
+      pageIndex: 0,
+      source: "**Song bold page**",
+      format: "markdown",
+      target: "setlist",
+    });
+    const songMarkupReloaded = live.command({ type: "goto", itemIndex: 0 });
+    const songMarkupPreview = live.previewPageSource(0, "**Song preview**", "markdown");
 
     console.log(JSON.stringify({
       initial: {
@@ -124,8 +150,8 @@ test("page edits can be saved in the queue, set list or source item", () => {
       setlistRow: db.prepare("SELECT page_overrides_json FROM setlist_items WHERE id = ?").get("edit-item-song"),
       sourceEdit: {
         stale: sourceEdit.outOfDatePages,
-        setlistRow: db.prepare("SELECT page_overrides_json FROM setlist_items WHERE id = ?").get("edit-item-song"),
-        songRow: db.prepare("SELECT page_overrides_json FROM songs WHERE id = ?").get("edit-song"),
+        setlistRow: sourceSetlistRow,
+        songRow: sourceSongRow,
       },
       sourceReloaded: {
         stale: sourceReloaded.outOfDatePages,
@@ -158,6 +184,25 @@ test("page edits can be saved in the queue, set list or source item", () => {
         source: requeued.queuedPages[0].source,
       },
       preview,
+      markupEdit: {
+        stale: markupEdit.outOfDatePages,
+        setlistRow: db.prepare("SELECT page_overrides_json FROM setlist_items WHERE id = ?").get("edit-item-text"),
+      },
+      markupReloaded: {
+        format: markupReloaded.pages[0].format,
+        html: markupReloaded.pages[0].html,
+        source: markupReloaded.pages[0].source,
+      },
+      markupPreview,
+      songMarkupEdit: {
+        stale: songMarkupEdit.outOfDatePages,
+      },
+      songMarkupReloaded: {
+        format: songMarkupReloaded.pages[0].format,
+        html: songMarkupReloaded.pages[0].html,
+        source: songMarkupReloaded.pages[0].source,
+      },
+      songMarkupPreview,
     }));
   `;
 
@@ -237,6 +282,17 @@ test("page edits can be saved in the queue, set list or source item", () => {
     queuedItemIndex: 1,
     source: "first text page\nsecond line",
   });
+  const markupRow = JSON.parse(data.markupEdit.setlistRow.page_overrides_json);
+  assert.equal(markupRow["0"].format, "markdown");
+  assert.equal(data.markupReloaded.format, "markdown");
+  assert.match(data.markupReloaded.html, /<h1[^>]*>Markup heading<\/h1>/);
+  assert.match(data.markupReloaded.html, /<strong>Bold page text<\/strong>/);
+  assert.match(data.markupPreview.html, /<strong>Preview bold<\/strong>/);
+  assert.deepEqual(data.songMarkupEdit, { stale: [] });
+  assert.equal(data.songMarkupReloaded.format, "markdown");
+  assert.match(data.songMarkupReloaded.html, /<strong>Song bold page<\/strong>/);
+  assert.match(data.songMarkupPreview.html, /<strong>Song preview<\/strong>/);
+
   assert.deepEqual(data.preview, {
     section: "Bridge",
     html: '<div class="slide-inner"><div class="section-label">Bridge</div><div class="line">Preview line</div></div>',

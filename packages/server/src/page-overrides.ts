@@ -17,10 +17,18 @@ export function parsePageOverrides(
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
       const record = entry as Record<string, unknown>;
       if (typeof record.source !== "string" || typeof record.html !== "string") continue;
+      const format =
+        record.format === "text" ||
+        record.format === "markdown" ||
+        record.format === "html" ||
+        record.format === "rst"
+          ? record.format
+          : undefined;
       overrides[key] = {
         source: record.source,
         html: record.html,
         section: typeof record.section === "string" ? record.section : null,
+        ...(format ? { format } : {}),
         updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : undefined,
         ...(record.deleted === true ? { deleted: true } : {}),
       };

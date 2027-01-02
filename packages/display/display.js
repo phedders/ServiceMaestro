@@ -771,6 +771,10 @@ body.sm-output-configured.mode-video .sm-footer {
   let backingResumeTime = null;
   let backingLastSavedAt = 0;
   let backingReportable = false;
+  let backingPlayBlocked = false;
+  let backingAudioEnabled = false;
+  let backingShouldPlay = false;
+  let backingIsVideo = false;
 
   function reportBackingStatus() {
     if (!backingMedia || !backingReportable || !backingPath) {
@@ -790,11 +794,55 @@ body.sm-output-configured.mode-video .sm-footer {
           : 0,
         duration: Number.isFinite(backingMedia.duration) ? backingMedia.duration : 0,
         playing: !backingMedia.paused && !backingMedia.ended,
+        blocked: backingPlayBlocked,
       });
     } catch {
       // Ignore reporting failures while media is detaching.
     }
   }
+
+  function startBackingPlayback(media, isVideo) {
+    if (!media) return;
+    const attempt = media.play();
+    if (!attempt || typeof attempt.then !== "function") return;
+    attempt
+      .then(() => {
+        if (backingMedia !== media) return;
+        backingPlayBlocked = false;
+        reportBackingStatus();
+      })
+      .catch((error) => {
+        if (backingMedia !== media) return;
+        const notAllowed = Boolean(error && error.name === "NotAllowedError");
+        if (isVideo && !media.muted) {
+          if (notAllowed) backingPlayBlocked = backingAudioEnabled;
+          media.muted = true;
+          const retry = media.play();
+          if (retry && typeof retry.catch === "function") retry.catch(() => {});
+          return;
+        }
+        if (notAllowed) {
+          backingPlayBlocked = true;
+          reportBackingStatus();
+        }
+      });
+  }
+
+  function unlockBackingPlayback() {
+    const media = backingMedia;
+    if (!media || !backingShouldPlay) return;
+    media.muted = !backingAudioEnabled;
+    if (media.paused || backingPlayBlocked) {
+      startBackingPlayback(media, backingIsVideo);
+    }
+  }
+
+  window.addEventListener("pointerdown", unlockBackingPlayback, true);
+  window.addEventListener("keydown", unlockBackingPlayback, true);
+  window.addEventListener("touchstart", unlockBackingPlayback, {
+    capture: true,
+    passive: true,
+  });
 
   function backingStorageKey() {
     return `sm-backing:${outputId}:${previewMuted ? "preview" : "live"}`;
@@ -930,6 +978,10 @@ body.sm-output-configured.mode-video .sm-footer {
     backingStoppedAtEnd = false;
     backingEndedReported = false;
     backingReportable = false;
+    backingPlayBlocked = false;
+    backingAudioEnabled = false;
+    backingShouldPlay = false;
+    backingIsVideo = false;
     clearSavedBackingTime();
     backingLayer.style.display = "none";
     document.body.classList.remove(
@@ -951,6 +1003,10 @@ body.sm-output-configured.mode-video .sm-footer {
       backingStoppedAtEnd = false;
       backingEndedReported = false;
       backingReportable = false;
+      backingPlayBlocked = false;
+      backingAudioEnabled = false;
+      backingShouldPlay = false;
+      backingIsVideo = false;
       clearSavedBackingTime();
       stopBackingClipLoop();
       document.body.classList.remove(
@@ -970,8 +1026,12 @@ body.sm-output-configured.mode-video .sm-footer {
     const isVideo = track.mediaType === "video";
     const showVideo = isVideo && output?.video?.show !== false;
     const audio = output?.video?.backingTrackAudio === true && !previewMuted;
+    backingIsVideo = isVideo;
+    backingAudioEnabled = audio;
     if (!showVideo && !audio) {
       backingReportable = false;
+      backingPlayBlocked = false;
+      backingShouldPlay = false;
       stopBackingClipLoop();
       if (backingMedia) backingMedia.pause();
       backingLayer.style.display = "none";
@@ -1025,6 +1085,12 @@ body.sm-output-configured.mode-video .sm-footer {
         clearSavedBackingTime();
         reportBackingEnded();
       });
+      media.addEventListener("canplay", () => {
+        if (backingMedia !== media) return;
+        if (backingShouldPlay && media.paused && !backingPlayBlocked) {
+          startBackingPlayback(media, isVideo);
+        }
+      });
       media.addEventListener("play", () => {
         if (backingMedia !== media) return;
         watchBackingClipEnd();
@@ -1055,6 +1121,7 @@ body.sm-output-configured.mode-video .sm-footer {
     backingLayer.style.display = isVideo && showVideo ? "block" : "none";
     media.muted = !audio;
     const shouldPlay = track.playing && !blank;
+    backingShouldPlay = shouldPlay;
     if (shouldPlay) {
       if (!backingStoppedAtEnd) {
         if (backingCuePending) {
@@ -1069,17 +1136,7 @@ body.sm-output-configured.mode-video .sm-footer {
           setBackingTime(media, target);
           backingCuePending = false;
         }
-        if (media.paused) {
-          const playing = media.play();
-          if (playing && typeof playing.catch === "function") {
-            playing.catch(() => {
-              if (isVideo && !media.muted) {
-                media.muted = true;
-                media.play().catch(() => {});
-              }
-            });
-          }
-        }
+        if (media.paused) startBackingPlayback(media, isVideo);
         watchBackingClipEnd();
       }
     } else {
@@ -1091,6 +1148,7 @@ body.sm-output-configured.mode-video .sm-footer {
         backingResumeTime = null;
         backingStoppedAtEnd = false;
         backingEndedReported = false;
+        backingPlayBlocked = false;
         clearSavedBackingTime();
       }
     }

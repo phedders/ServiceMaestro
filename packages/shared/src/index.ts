@@ -1004,6 +1004,8 @@ export interface PageOverride {
   source: string;
   html: string;
   section: string | null;
+  /** Markup format used for this edited page; null inherits the item format. */
+  format?: TextFormat | null;
   updatedAt?: string;
   /** Removed page tombstone; the page is omitted from the item's page list. */
   deleted?: boolean;
@@ -1013,6 +1015,8 @@ export interface LivePage {
   index: number;
   section: string | null;
   html: string;
+  /** Markup format for editable text/Bible pages. */
+  format?: TextFormat | null;
   stinger?: StingerAsset | null;
   /** Raw lyric/text source for this page, when the page can be edited. */
   source?: string | null;
@@ -2660,6 +2664,8 @@ export interface LiveBackingPlayback {
   currentTime: number;
   duration: number;
   playing: boolean;
+  /** True when the display browser blocked unmuted autoplay. */
+  blocked?: boolean;
   outputId?: string;
   updatedAt: number;
 }
@@ -2748,6 +2754,8 @@ export interface LiveState {
   refreshChangeSummary: LiveRefreshChangeSummary | null;
   /** Backing track attached to the current live song item, if enabled. */
   backingTrack: LiveBackingTrack | null;
+  /** Backing track for the selected queued item, if it has one enabled. */
+  queuedBackingTrack?: LiveBackingTrack | null;
 }
 
 export interface LayoutItem {
@@ -3726,6 +3734,8 @@ export interface BibleItemPage {
   section: string | null;
   html: string;
   source: string | null;
+  /** Markup format for locally edited cached pages. */
+  format?: TextFormat | null;
 }
 
 export function formatBibleItemReference(
@@ -4113,6 +4123,7 @@ export const bibleItemPageSchema = z.object({
   section: z.string().nullable().default(null),
   html: z.string(),
   source: z.string().nullable().default(null),
+  format: z.enum(["text", "markdown", "html", "rst"]).nullable().optional(),
 });
 
 export function parseBibleItemReference(value: unknown): BibleItemReference | null {
@@ -4190,7 +4201,11 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("queueItem"), itemIndex: z.number().int().min(0) }),
   z.object({ type: z.literal("appendItem"), itemIndex: z.number().int().min(0) }),
   z.object({ type: z.literal("refreshItems") }),
-  z.object({ type: z.literal("backingTrack"), playing: z.boolean() }),
+  z.object({
+    type: z.literal("backingTrack"),
+    playing: z.boolean(),
+    itemIndex: z.number().int().min(0).optional(),
+  }),
   z.object({ type: z.literal("blank"), value: z.boolean().optional() }),
   z.object({ type: z.literal("transpose"), delta: z.number().int().min(-12).max(12) }),
   z.object({ type: z.literal("maxLines"), value: z.number().int().min(1).max(30) }),
@@ -4207,6 +4222,7 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
     itemIndex: z.number().int().min(0),
     pageIndex: z.number().int().min(0),
     source: z.string().max(200_000),
+    format: z.enum(["text", "markdown", "html", "rst"]).optional(),
     target: z.enum(["queue", "setlist", "source"]),
   }),
   z.object({
@@ -4237,6 +4253,7 @@ export const liveCommandSchema = z.discriminatedUnion("type", [
 export const livePagePreviewSchema = z.object({
   itemIndex: z.number().int().min(0),
   source: z.string().max(200_000),
+  format: z.enum(["text", "markdown", "html", "rst"]).optional(),
 });
 
 export const quickTextSchema = z.object({

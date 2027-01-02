@@ -70,6 +70,20 @@ test("set-list backing tracks persist and respond to live transport commands", (
       songId: song.body.song.id,
     });
     const itemId = added.body.setlist.items[0].id;
+    const addedSecond = await request("POST", "/api/setlists/" + setlistId + "/items", {
+      kind: "song",
+      songId: song.body.song.id,
+    });
+    const secondItemId = addedSecond.body.setlist.items[1].id;
+    await request(
+      "PATCH",
+      "/api/setlists/" + setlistId + "/items/" + secondItemId,
+      {
+        backingTrackPath: audio.path,
+        backingTrackEnabled: true,
+        backingTrackStartSeconds: 5,
+      },
+    );
     const patched = await request(
       "PATCH",
       "/api/setlists/" + setlistId + "/items/" + itemId,
@@ -114,6 +128,13 @@ test("set-list backing tracks persist and respond to live transport commands", (
     const videoEnded = live.getState();
     live.reportBackingStatus(null);
     const clearedBackingPlayback = live.getState().backingPlayback;
+    live.command({ type: "queueItem", itemIndex: 1 });
+    const queuedTrack = live.getState().queuedBackingTrack;
+    const queuedStarted = live.command({
+      type: "backingTrack",
+      playing: true,
+      itemIndex: 1,
+    });
 
     console.log(JSON.stringify({
       audio,
@@ -140,6 +161,12 @@ test("set-list backing tracks persist and respond to live transport commands", (
       backingPlayback,
       videoEnded: videoEnded.backingTrack,
       clearedBackingPlayback,
+      queuedTrack,
+      queuedStarted: {
+        itemIndex: queuedStarted.itemIndex,
+        backingTrack: queuedStarted.backingTrack,
+        queuedBackingTrack: queuedStarted.queuedBackingTrack,
+      },
     }));
   `;
 
@@ -199,4 +226,16 @@ test("set-list backing tracks persist and respond to live transport commands", (
   assert.equal(data.backingPlayback.outputId, "full");
   assert.equal(data.videoEnded?.playing, false);
   assert.equal(data.clearedBackingPlayback, null);
+  assert.deepEqual(data.queuedTrack, {
+    path: "backing/backing.mp3",
+    mediaType: "audio",
+    videoMode: "boxed",
+    startSeconds: 5,
+    endSeconds: null,
+    playing: false,
+  });
+  assert.equal(data.queuedStarted.itemIndex, 1);
+  assert.equal(data.queuedStarted.backingTrack?.path, "backing/backing.mp3");
+  assert.equal(data.queuedStarted.backingTrack?.playing, true);
+  assert.equal(data.queuedStarted.queuedBackingTrack, null);
 });

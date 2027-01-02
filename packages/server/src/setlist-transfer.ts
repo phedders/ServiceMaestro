@@ -131,6 +131,7 @@ const itemSchema = z.object({
         source: z.string(),
         html: z.string(),
         section: z.string().nullable().optional(),
+        format: z.enum(["text", "markdown", "html", "rst"]).nullable().optional(),
         updatedAt: z.string().optional(),
         deleted: z.boolean().optional(),
       }),

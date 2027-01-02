@@ -112,7 +112,11 @@ export async function liveRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(400).send({ error: "Invalid page preview", issues: parsed.error.issues });
       }
       try {
-        return live.previewPageSource(parsed.data.itemIndex, parsed.data.source);
+        return live.previewPageSource(
+          parsed.data.itemIndex,
+          parsed.data.source,
+          parsed.data.format ?? null,
+        );
       } catch (error) {
         return reply.code(400).send({ error: (error as Error).message });
       }

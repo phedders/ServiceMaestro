@@ -1,8 +1,14 @@
 import { useEffect, useState } from "react";
-import type { LivePage } from "@sm/shared";
+import type { LivePage, TextFormat } from "@sm/shared";
 import { api, ApiError } from "../api";
 
 type PageEditTarget = "queue" | "setlist" | "source";
+
+function pageFormat(value: TextFormat | null | undefined): TextFormat {
+  return value === "markdown" || value === "html" || value === "rst"
+    ? value
+    : "text";
+}
 
 export function PageEditDialog({
   page,
@@ -13,18 +19,21 @@ export function PageEditDialog({
 }: {
   page: LivePage;
   canSaveToSetlist: boolean;
-  onSave: (target: PageEditTarget, source: string) => void;
+  onSave: (target: PageEditTarget, source: string, format: TextFormat) => void;
   onDelete: (target: "queue" | "setlist") => void;
   onClose: () => void;
 }) {
   const [mode, setMode] = useState<"source" | "rendered">("source");
   const [source, setSource] = useState(page.source ?? "");
+  const [format, setFormat] = useState<TextFormat>(() => pageFormat(page.format));
   const [preview, setPreview] = useState(page.html);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const itemIndex = page.itemIndex;
   const itemKind = page.itemKind;
   const isBible = itemKind === "bible";
+  const showMarkupSelector =
+    itemKind === "song" || itemKind === "text" || itemKind === "bible";
   const pageNumber = (page.sourcePageIndex ?? page.index) + 1;
   const sourceLabel = itemKind === "song" ? "song" : "text";
 
@@ -41,7 +50,7 @@ export function PageEditDialog({
     let cancelled = false;
     const timer = window.setTimeout(() => {
       api
-        .livePagePreview(itemIndex, source)
+        .livePagePreview(itemIndex, source, format)
         .then((result) => {
           if (cancelled) return;
           setPreview(result.html);
@@ -58,10 +67,10 @@ export function PageEditDialog({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [mode, source, itemIndex]);
+  }, [mode, source, itemIndex, format]);
 
   const save = (target: PageEditTarget) => {
-    onSave(target, source);
+    onSave(target, source, format);
     onClose();
   };
 
@@ -111,6 +120,21 @@ export function PageEditDialog({
               Rendered text
             </button>
           </div>
+          {showMarkupSelector && (
+            <label className="page-edit-format">
+              <span>Markup</span>
+              <select
+                value={format}
+                onChange={(event) => setFormat(event.target.value as TextFormat)}
+                title="Choose how the raw source is rendered for this page"
+              >
+                <option value="text">Plain text</option>
+                <option value="markdown">Markdown</option>
+                <option value="html">HTML</option>
+                <option value="rst">reStructuredText</option>
+              </select>
+            </label>
+          )}
           <span className="hint">
             Saving marks this page for reload. Click its ↻ icon when you are ready to
             show it live.

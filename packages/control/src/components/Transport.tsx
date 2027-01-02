@@ -94,6 +94,18 @@ export function Transport({
             : "end"
         }`
       : "";
+  const queuedBackingTrack = live.queuedBackingTrack ?? null;
+  const queuedBackingClipLabel =
+    queuedBackingTrack &&
+    (queuedBackingTrack.startSeconds != null || queuedBackingTrack.endSeconds != null)
+      ? `Clip ${timeLabel(queuedBackingTrack.startSeconds ?? 0)}–${
+          queuedBackingTrack.endSeconds != null
+            ? timeLabel(queuedBackingTrack.endSeconds)
+            : "end"
+        }`
+      : "";
+  const queuedItemTitle =
+    live.queuedItemIndex != null ? live.items[live.queuedItemIndex]?.title ?? "" : "";
   const backingPlayback =
     live.backingTrack &&
     live.backingPlayback &&
@@ -265,8 +277,14 @@ export function Transport({
                   ? "Video · fullscreen"
                   : "Video · boxed above text"}{" "}
               · {live.backingTrack.playing ? "Playing" : "Stopped"}
+              {backingPlayback?.blocked ? " · Audio blocked" : ""}
               {backingClipLabel ? ` · ${backingClipLabel}` : ""}
             </span>
+            {backingPlayback?.blocked && (
+              <span className="muted backing-track-blocked">
+                Click the output display once to allow audio playback.
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -294,6 +312,38 @@ export function Transport({
                 {backingTimeLabel}
               </span>
             )}
+          </button>
+        </div>
+      )}
+      {active && queuedSelection && queuedBackingTrack && (
+        <div className="transport-row backing-track-row queued-backing-track-row">
+          <div className="backing-track-summary">
+            <strong>
+              Backing track{queuedItemTitle ? ` · ${queuedItemTitle}` : ""}
+            </strong>
+            <span className="muted">
+              {queuedBackingTrack.mediaType === "audio"
+                ? "Audio"
+                : queuedBackingTrack.videoMode === "fullscreen"
+                  ? "Video · fullscreen"
+                  : "Video · boxed above text"}{" "}
+              · Stopped
+              {queuedBackingClipLabel ? ` · ${queuedBackingClipLabel}` : ""}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="button primary"
+            onClick={() =>
+              onCommand({
+                type: "backingTrack",
+                playing: true,
+                itemIndex: live.queuedItemIndex,
+              })
+            }
+            title="Take this item live and start its backing track"
+          >
+            Start backing track
           </button>
         </div>
       )}

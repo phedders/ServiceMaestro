@@ -21,6 +21,7 @@ import type {
   LiveAutoplaySettings,
   LiveAutoplayState,
   LiveBackingPlayback,
+  LiveBackingTrack,
   LiveState,
   LivePage,
   PageOverride,
@@ -237,6 +238,7 @@ export function idleState(): LiveState {
     refreshChangeCount: 0,
     refreshChangeSummary: null,
     backingTrack: null,
+    queuedBackingTrack: null,
     backingPlayback: null,
   };
 }
@@ -330,6 +332,39 @@ function refreshChangeSummary(
     changed: changed.size,
     reordered: reordered.size,
     total: added.size + removed.size + changed.size + reordered.size,
+  };
+}
+
+function backingTrackForItem(
+  item: SnapshotItem | undefined,
+  playing = false,
+): LiveBackingTrack | null {
+  const path =
+    item?.kind === "song" && item.backingTrackEnabled && item.backingTrackPath
+      ? item.backingTrackPath
+      : "";
+  if (!path) return null;
+  const videoMode =
+    item?.backingTrackVideoMode === "fullscreen"
+      ? ("fullscreen" as const)
+      : ("boxed" as const);
+  const startRaw = Number(item?.backingTrackStartSeconds);
+  const start =
+    Number.isFinite(startRaw) && startRaw >= 0 ? startRaw : null;
+  const endRaw = Number(item?.backingTrackEndSeconds);
+  const end =
+    Number.isFinite(endRaw) &&
+    endRaw >= 0 &&
+    (start == null || endRaw > start)
+      ? endRaw
+      : null;
+  return {
+    path,
+    mediaType: isAudioMediaPath(path) ? ("audio" as const) : ("video" as const),
+    videoMode,
+    startSeconds: start,
+    endSeconds: end,
+    playing,
   };
 }
 
@@ -1201,6 +1236,7 @@ class LiveService {
       currentTime: Math.max(0, currentTime),
       duration: Math.max(0, duration),
       playing: value.playing === true,
+      blocked: value.blocked === true,
       outputId: typeof value.outputId === "string" ? value.outputId.slice(0, 80) : undefined,
       updatedAt: Date.now(),
     };
@@ -1293,20 +1329,20 @@ class LiveService {
       record.backingTrackPlaying = false;
       state.backingPlayback = null;
     }
-    const backingTrack = backingPath
-      ? {
-          path: backingPath,
-          mediaType: isAudioMediaPath(backingPath) ? ("audio" as const) : ("video" as const),
-          videoMode: backingVideoMode,
-          startSeconds: backingStart,
-          endSeconds: backingEnd,
-          playing: Boolean(record.backingTrackPlaying),
-        }
-      : null;
+    const backingTrack = backingTrackForItem(
+      item,
+      Boolean(record.backingTrackPlaying),
+    );
+    const queuedBackingTrack =
+      queuedItem && state.queuedItemIndex != null && state.queuedItemIndex !== state.itemIndex
+        ? backingTrackForItem(queuedItem, false)
+        : null;
+    state.queuedBackingTrack = queuedBackingTrack;
     return {
       ...state,
       pages: state.pages,
       backingTrack,
+      queuedBackingTrack,
       verseOrder: item?.verseOrder ?? null,
       verseOrderSource: item?.verseOrderSource ?? "none",
       pageNames: pageNamesFor(item),
@@ -1384,6 +1420,9 @@ class LiveService {
       if ((state as Partial<LiveState>).backingTrack === undefined) state.backingTrack = null;
       if ((state as Partial<LiveState>).backingPlayback === undefined) {
         state.backingPlayback = null;
+      }
+      if ((state as Partial<LiveState>).queuedBackingTrack === undefined) {
+        state.queuedBackingTrack = null;
       }
       if (typeof state.pagesOutOfDate !== "boolean") state.pagesOutOfDate = false;
       if (typeof state.obsForward !== "boolean") state.obsForward = false;
@@ -1486,6 +1525,7 @@ class LiveService {
       appendedItems: [],
       displayConfig,
       backingTrack: null,
+      queuedBackingTrack: null,
     };
 
     this.active = {
@@ -2090,14 +2130,31 @@ class LiveService {
       }
       case "backingTrack": {
         const record = this.active;
-        const currentItem = record?.transient ?? record?.items[state.itemIndex];
+        if (!record) break;
+        const requestedIndex =
+          typeof command.itemIndex === "number" && Number.isInteger(command.itemIndex)
+            ? command.itemIndex
+            : null;
+        if (
+          requestedIndex != null &&
+          requestedIndex >= 0 &&
+          requestedIndex < record.items.length &&
+          requestedIndex !== state.itemIndex &&
+          command.playing === true &&
+          backingTrackForItem(record.items[requestedIndex], false)
+        ) {
+          // Starting a selected queued item's backing track also takes that
+          // item live so the display receives the matching backing track.
+          this.setItem(requestedIndex);
+        }
+        const currentItem = record.transient ?? record.items[state.itemIndex];
         const path =
           currentItem?.kind === "song" &&
           currentItem.backingTrackEnabled &&
           currentItem.backingTrackPath
             ? currentItem.backingTrackPath
             : "";
-        if (record && path) {
+        if (path) {
           const mode =
             currentItem?.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed";
           const startRaw = Number(currentItem?.backingTrackStartSeconds);
@@ -2225,6 +2282,13 @@ class LiveService {
         break;
       }
       case "editPage": {
+        const format =
+          command.format === "text" ||
+          command.format === "markdown" ||
+          command.format === "html" ||
+          command.format === "rst"
+            ? command.format
+            : null;
         this.editPage(
           Number(command.itemIndex),
           Number(command.pageIndex),
@@ -2232,6 +2296,7 @@ class LiveService {
           command.target === "setlist" || command.target === "source"
             ? command.target
             : "queue",
+          format,
         );
         break;
       }
@@ -2857,6 +2922,7 @@ class LiveService {
   previewPageSource(
     itemIndex: number,
     source: string,
+    format?: TextFormat | null,
   ): { html: string; section: string | null } {
     const record = this.active;
     if (!record) throw new Error("No live session");
@@ -2865,7 +2931,8 @@ class LiveService {
     if (item.kind !== "song" && item.kind !== "text" && item.kind !== "bible") {
       throw new Error("This page cannot be edited here");
     }
-    return renderPageSource(item, source, record.state.transpose);
+    const effectiveFormat = format ?? item.format ?? null;
+    return renderPageSource(item, source, record.state.transpose, effectiveFormat);
   }
 
   private editPage(
@@ -2873,6 +2940,7 @@ class LiveService {
     pageIndex: number,
     source: string,
     target: "queue" | "setlist" | "source",
+    format: TextFormat | null = null,
   ): void {
     const record = this.active;
     if (!record || !Number.isInteger(itemIndex) || itemIndex < 0) return;
@@ -2881,11 +2949,18 @@ class LiveService {
     if (!item) return;
     if (item.kind !== "song" && item.kind !== "text" && item.kind !== "bible") return;
 
-    const rendered = renderPageSource(item, source, record.state.transpose);
+    const effectiveFormat = format ?? item.format ?? null;
+    const rendered = renderPageSource(
+      item,
+      source,
+      record.state.transpose,
+      effectiveFormat,
+    );
     const override: PageOverride = {
       source,
       html: rendered.html,
       section: rendered.section,
+      format: effectiveFormat,
       updatedAt: now(),
     };
     const key = String(pageIndex);
@@ -2911,6 +2986,7 @@ class LiveService {
         section: rendered.section,
         html: rendered.html,
         source,
+        format: effectiveFormat ?? "text",
       };
       if (existing) cachedPages[pageIndex] = { ...existing, ...nextPage };
       else cachedPages[pageIndex] = nextPage;
@@ -3197,12 +3273,14 @@ class LiveService {
           item,
           override.source,
           record.state.transpose,
+          override.format ?? null,
         );
         nextPage = {
           ...page,
           html: rendered.html,
           section: rendered.section,
           source: override.source,
+          format: override.format ?? page.format ?? null,
           edited: true,
         };
       } else if (item && item.kind === "bible") {
@@ -3213,6 +3291,7 @@ class LiveService {
             html: cached.html,
             section: cached.section,
             source: cached.source ?? page.source,
+            format: cached.format ?? page.format ?? null,
             edited: true,
           };
         }
@@ -3268,10 +3347,12 @@ class LiveService {
           item,
           override.source,
           this.active.state.transpose,
+          override.format ?? null,
         );
         page.html = rendered.html;
         page.section = rendered.section;
         page.source = override.source;
+        page.format = override.format ?? page.format ?? null;
         page.edited = true;
       }
       const stingerOverride = item.stingerPageOverrides?.[String(page.index + 1)];
