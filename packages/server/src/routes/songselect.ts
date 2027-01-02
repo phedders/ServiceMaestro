@@ -21,7 +21,7 @@ export async function songSelectRoutes(app: FastifyInstance): Promise<void> {
   app.get(
     "/api/integrations/songselect/watch",
     { preHandler: [requireAuth, requireSongSelect] },
-    async () => ({ status: getSongSelectWatchStatus() }),
+    async () => ({ status: await getSongSelectWatchStatus() }),
   );
 
   app.post(
@@ -36,7 +36,7 @@ export async function songSelectRoutes(app: FastifyInstance): Promise<void> {
       if (!report) {
         return reply.code(409).send({ error: "A scan is already running" });
       }
-      return { report, status: getSongSelectWatchStatus() };
+      return { report, status: await getSongSelectWatchStatus() };
     },
   );
 }

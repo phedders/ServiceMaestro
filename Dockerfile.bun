@@ -36,7 +36,7 @@ RUN bun build --compile --target=bun-linux-x64-musl \
 FROM alpine:3.22
 
 RUN apk add --no-cache libstdc++ ca-certificates tzdata \
-      git git-lfs openssh-client openssl \
+      git git-lfs openssh-client openssl curl \
   && addgroup -g 10001 sm \
   && adduser -D -u 10001 -G sm -H -s /sbin/nologin sm
 
@@ -67,6 +67,6 @@ EXPOSE 8080 8081
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD wget -q -O /dev/null "http://127.0.0.1:${SM_PORT}/api/health" || exit 1
+  CMD sh -c 'port="${SM_PORT:-8080}"; case "${SM_SSL_ENABLED:-true}" in 0|false|no|off) curl -fsS --max-time 2 "http://127.0.0.1:${port}/api/health" >/dev/null 2>&1 ;; *) curl -kfsS --max-time 2 "https://127.0.0.1:${port}/api/health" >/dev/null 2>&1 || curl -fsS --max-time 2 "http://127.0.0.1:${port}/api/health" >/dev/null 2>&1 ;; esac'
 
 ENTRYPOINT ["/app/service-maestro"]

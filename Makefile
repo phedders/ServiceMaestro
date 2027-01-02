@@ -18,7 +18,7 @@ PACKAGES_IMAGE_TAGS = --tag "$(PACKAGES_IMAGE):$(TAG)"$(if $(and $(filter 1,$(PU
 STREAMER_IMAGE_TAGS = --tag "$(IMAGE):$(TAG)-streamer"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest-streamer")
 BUN_IMAGE_TAGS = --tag "$(IMAGE):$(TAG)-bun"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest latest-bun,$(TAG))), --tag "$(IMAGE):latest-bun")
 
-.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages streamer streamer-ndi streamer-image deb desktop desktop-linux desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages appimages package-bundle package-bundle-contents package-bundle-image login publish publish-bun publish-all
+.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages streamer streamer-ndi streamer-image deb desktop desktop-linux desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages appimages package-bundle package-bundle-contents package-bundle-image login publish publish-bun publish-all clean-gh-actions
 
 help:
 	@printf '%s\n' \
@@ -47,6 +47,7 @@ help:
 		'  make publish          Build and push the app image (including the Bun image)' \
 		'  make publish-bun      Build and push the Bun image to GHCR' \
 		'  make publish-all      Build everything, push the app, Bun, streamer and package-bundle images to GHCR' \
+		'  make clean-gh-actions Delete older GitHub Actions runs (keeps the newest 4)' \
 		'' \
 		'Variables:' \
 		'  IMAGE=$(IMAGE)' \
@@ -252,3 +253,8 @@ publish-all: image image-bun streamer-image package-bundle package-bundle-image
 		$(DOCKER) push "$(PACKAGES_IMAGE):latest"; \
 	fi
 	@echo "Published $(IMAGE):$(TAG), $(IMAGE):$(TAG)-bun, $(IMAGE):$(TAG)-streamer and $(PACKAGES_IMAGE):$(TAG)"
+
+# Delete older GitHub Actions runs, keeping the newest four.
+clean-gh-actions:
+	@command -v gh >/dev/null 2>&1 || { echo 'gh CLI is required for clean-gh-actions'; exit 1; }
+	gh run list --limit 1000 --json databaseId --jq '.[].databaseId' | tail -n +10 | tac | xargs -r -II gh run delete I
