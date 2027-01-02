@@ -36,7 +36,7 @@ RUN bun build --compile --target=bun-linux-x64-musl \
 FROM alpine:3.22
 
 RUN apk add --no-cache libstdc++ ca-certificates tzdata \
-      git git-lfs openssh-client openssl curl \
+      git git-lfs openssh-client openssl curl ffmpeg \
   && addgroup -g 10001 sm \
   && adduser -D -u 10001 -G sm -H -s /sbin/nologin sm
 

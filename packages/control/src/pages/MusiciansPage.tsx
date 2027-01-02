@@ -9,6 +9,7 @@ import {
   type SetlistItem,
   type SetlistSummary,
   type Song,
+  type SongAlternative,
   type SongAsset,
 } from "@sm/shared";
 import { api, ApiError, type SetlistMediaType } from "../api";
@@ -222,6 +223,8 @@ export default function MusiciansPage({
   const [allSongAssets, setAllSongAssets] = useState<Record<string, SongAsset[]>>({});
   const [loadingAllSongAssets, setLoadingAllSongAssets] = useState<Record<string, boolean>>({});
   const [selectedAllAsset, setSelectedAllAsset] = useState("");
+  const [knownAlternatives, setKnownAlternatives] = useState<SongAlternative[]>([]);
+  const [altMenuOpen, setAltMenuOpen] = useState(false);
   const [itemTranspose, setItemTranspose] = useState<Record<string, number>>({});
   const [songTranspose, setSongTranspose] = useState<Record<string, number>>({});
   const viewerRef = useRef<HTMLElement | null>(null);
@@ -348,6 +351,44 @@ export default function MusiciansPage({
     if (list.some((asset) => asset.id === selectedAllAsset)) return;
     setSelectedAllAsset(list[0]?.id ?? "");
   }, [viewMode, selectedSongId, allSongAssets, selectedAllAsset]);
+
+  useEffect(() => {
+    setAltMenuOpen(false);
+    if (viewMode !== "songs" || !selectedSongId) {
+      setKnownAlternatives([]);
+      return;
+    }
+    let cancelled = false;
+    api
+      .songAlternatives(selectedSongId)
+      .then((result) => {
+        if (cancelled) return;
+        setKnownAlternatives(result.alternatives.filter((alternative) => alternative.known));
+      })
+      .catch(() => {
+        if (!cancelled) setKnownAlternatives([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewMode, selectedSongId]);
+
+  useEffect(() => {
+    if (!altMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!(event.target instanceof Element)) return;
+      if (!event.target.closest(".musicians-alt-menu")) setAltMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAltMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [altMenuOpen]);
 
   const availableMediaTypes = useMemo(() => {
     const present = new Set<Exclude<SetlistMediaType, "default">>();
@@ -531,6 +572,9 @@ export default function MusiciansPage({
                   </div>
                 ))}
               </div>
+              <p className="hint musicians-media-download-note">
+                Click the ↓ arrow to download a full PDF for that media type for the whole set list.
+              </p>
             </div>
           )}
         </section>
@@ -630,22 +674,26 @@ export default function MusiciansPage({
                           <span className={`item-icon ${item.kind}`}>
                             {item.kind === "song"
                               ? "♫"
-                              : item.kind === "image_list"
-                                ? "▦"
-                                : item.kind === "tarp"
-                                  ? "✦"
-                                  : "T"}
+                              : item.kind === "bible"
+                                ? "✝"
+                                : item.kind === "image_list"
+                                  ? "▦"
+                                  : item.kind === "tarp"
+                                    ? "✦"
+                                    : "T"}
                           </span>
                           <span>
                             <strong>{item.title}</strong>
                             <span className="muted">
                               {item.kind === "song"
                                 ? "Song"
-                                : item.kind === "image_list"
-                                  ? "Image list"
-                                  : item.kind === "tarp"
-                                    ? "Tarp"
-                                    : "Text"}
+                                : item.kind === "bible"
+                                  ? "Bible"
+                                  : item.kind === "image_list"
+                                    ? "Image list"
+                                    : item.kind === "tarp"
+                                      ? "Tarp"
+                                      : "Text"}
                               {key ? ` · key ${key}` : ""}
                               {semitones ? ` · transpose ${semitones > 0 ? "+" : ""}${semitones}` : ""}
                               {songAssets.length ? ` · ${songAssets.length} file${songAssets.length === 1 ? "" : "s"}` : ""}
@@ -851,6 +899,53 @@ export default function MusiciansPage({
                     </p>
                   </div>
                   <div className="button-row">
+                    {knownAlternatives.length > 0 && (
+                      <div className="musicians-alt-menu">
+                        <button
+                          type="button"
+                          className="button ghost small alt-button"
+                          aria-haspopup="menu"
+                          aria-expanded={altMenuOpen}
+                          onClick={() => setAltMenuOpen((current) => !current)}
+                          title={`Choose from ${knownAlternatives.length} known alternative${
+                            knownAlternatives.length === 1 ? "" : "s"
+                          }`}
+                        >
+                          ALT
+                        </button>
+                        {altMenuOpen && (
+                          <div
+                            className="musicians-alt-popover"
+                            role="menu"
+                            aria-label="Known alternatives"
+                          >
+                            <span className="musicians-alt-heading">Known alternatives</span>
+                            {knownAlternatives.map((alternative) => (
+                              <button
+                                key={alternative.id}
+                                type="button"
+                                role="menuitem"
+                                className={`musicians-alt-option ${
+                                  alternative.id === selectedSongId ? "current" : ""
+                                }`}
+                                onClick={() => {
+                                  setSelectedSongId(alternative.id);
+                                  setSelectedAllAsset("");
+                                  setAltMenuOpen(false);
+                                }}
+                                title={`Show “${alternative.title}”`}
+                              >
+                                <strong>{alternative.title}</strong>
+                                <span className="muted">
+                                  {alternative.author || "Unknown author"}
+                                  {alternative.key ? ` · key ${alternative.key}` : ""}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <TransposeControl
                       value={allSongsSemitones}
                       onChange={(delta) => adjustSongTranspose(selectedSongId, delta)}

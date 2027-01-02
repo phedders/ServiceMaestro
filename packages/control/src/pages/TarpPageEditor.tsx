@@ -21,6 +21,7 @@ import type {
 } from "@sm/shared";
 import { api, ApiError } from "../api";
 import { SaveButton } from "../components/SaveButton";
+import { SearchableSelect } from "../components/SearchableSelect";
 import { changeList } from "../form-changes";
 
 type ViewKey = "normal" | "lowerthird";
@@ -695,21 +696,21 @@ export default function TarpPageEditor({
               <label className="grow">
                 Image
                 {images.length ? (
-                  <select
+                  <SearchableSelect
                     value={selectedObject.content}
-                    onChange={(event) =>
+                    onChange={(path) =>
                       updateObject(selectedObject.id, (object) => {
-                        object.content = event.target.value;
+                        object.content = path;
                       })
                     }
-                  >
-                    <option value="">Choose an image…</option>
-                    {images.map((image) => (
-                      <option key={image.path} value={image.path}>
-                        {image.path}
-                      </option>
-                    ))}
-                  </select>
+                    options={images.map((image) => ({
+                      value: image.path,
+                      label: image.path,
+                    }))}
+                    placeholder="Choose an image…"
+                    searchPlaceholder="Search images…"
+                    title="Tarp image"
+                  />
                 ) : (
                   <input
                     value={selectedObject.content}

@@ -8,7 +8,12 @@ import type {
   SetlistImportReport,
   SongAssetKind,
 } from "@sm/shared";
-import { PAGE_SPLIT_MODES, parseTarpItemContent } from "@sm/shared";
+import {
+  PAGE_SPLIT_MODES,
+  bibleItemPageSchema,
+  bibleItemReferenceSchema,
+  parseTarpItemContent,
+} from "@sm/shared";
 import { db } from "./db.js";
 import { parsePageSplits } from "./page-splits.js";
 import { getAsset, listAssets, saveAsset } from "./assets.js";
@@ -21,6 +26,12 @@ import {
   serializeSongExternalLinkOverride,
   serializeSongExternalLinks,
 } from "./external-links.js";
+import {
+  parseBibleReferenceJson,
+  parseCachedBiblePagesJson,
+  serializeBibleReference,
+  serializeCachedBiblePages,
+} from "./bible-items.js";
 
 const FORMAT = "sm.setlist";
 const FORMAT_VERSION = 1;
@@ -46,6 +57,11 @@ const songSchema = z.object({
       }),
     )
     .optional(),
+  backingTrackPath: z.string().nullable().optional(),
+  backingTrackEnabled: z.boolean().optional(),
+  backingTrackVideoMode: z.enum(["fullscreen", "boxed"]).optional(),
+  backingTrackStartSeconds: z.number().min(0).max(86_400).nullable().optional(),
+  backingTrackEndSeconds: z.number().min(0).max(86_400).nullable().optional(),
   source: z.string().nullable().optional(),
   sourceRef: z.string().nullable().optional(),
   approvedBy: z.string().nullable().optional(),
@@ -59,7 +75,7 @@ const songSchema = z.object({
 
 const itemSchema = z.object({
   position: z.number().int().min(0),
-  kind: z.enum(["song", "text", "image", "image_list", "video", "tarp"]),
+  kind: z.enum(["song", "text", "bible", "image", "image_list", "video", "tarp"]),
   title: z.string(),
   songId: z.string().optional().nullable(),
   keyOverride: z.string().nullable().optional(),
@@ -83,6 +99,10 @@ const itemSchema = z.object({
   backingTrackVideoMode: z.enum(["fullscreen", "boxed"]).optional(),
   backingTrackStartSeconds: z.number().min(0).max(86_400).nullable().optional(),
   backingTrackEndSeconds: z.number().min(0).max(86_400).nullable().optional(),
+  backingTrackOverride: z.boolean().optional(),
+  bibleReference: bibleItemReferenceSchema.nullable().optional(),
+  cachedPages: z.array(bibleItemPageSchema).optional(),
+  cachedPagesMaxLines: z.number().int().min(1).max(30).nullable().optional(),
   notes: z.string().nullable().optional(),
   content: z.string().nullable().optional(),
   contentSource: z.enum(["text", "bible"]).optional(),
@@ -233,6 +253,11 @@ function songRow(id: string): {
   lyrics_markdown: number;
   songselect_info: string | null;
   external_links_json?: string | null;
+  backing_track_path?: string | null;
+  backing_track_enabled?: number | null;
+  backing_track_video_mode?: string | null;
+  backing_track_start_seconds?: number | null;
+  backing_track_end_seconds?: number | null;
   source: string;
   source_ref: string | null;
   approved_by: string | null;
@@ -242,7 +267,7 @@ function songRow(id: string): {
 } | undefined {
   return db
     .prepare(
-      "SELECT id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order, lyrics_markdown, songselect_info, external_links_json, source, source_ref, approved_by, approved_at, versions_json, head_version_id FROM songs WHERE id = ?",
+      "SELECT id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order, lyrics_markdown, songselect_info, external_links_json, backing_track_path, backing_track_enabled, backing_track_video_mode, backing_track_start_seconds, backing_track_end_seconds, source, source_ref, approved_by, approved_at, versions_json, head_version_id FROM songs WHERE id = ?",
     )
     .get(id) as
     | {
@@ -258,6 +283,11 @@ function songRow(id: string): {
         lyrics_markdown: number;
         songselect_info: string | null;
         external_links_json?: string | null;
+        backing_track_path?: string | null;
+        backing_track_enabled?: number | null;
+        backing_track_video_mode?: string | null;
+        backing_track_start_seconds?: number | null;
+        backing_track_end_seconds?: number | null;
         source: string;
         source_ref: string | null;
         approved_by: string | null;
@@ -305,7 +335,7 @@ export function buildSetlistExport(
   const rows = db
     .prepare("SELECT * FROM setlist_items WHERE setlist_id = ? ORDER BY position ASC, rowid ASC")
     .all(setlistId) as Array<{
-    kind: "song" | "text" | "image" | "image_list" | "video" | "tarp";
+    kind: "song" | "text" | "bible" | "image" | "image_list" | "video" | "tarp";
     song_id: string | null;
     title: string;
     content: string | null;
@@ -329,6 +359,9 @@ export function buildSetlistExport(
     backing_track_video_mode?: string | null;
     backing_track_start_seconds?: number | null;
     backing_track_end_seconds?: number | null;
+    backing_track_override?: number | null;
+    bible_reference_json?: string | null;
+    cached_pages_json?: string | null;
     notes: string | null;
     churchsuite_item_id: number | null;
     churchsuite_snapshot: string | null;
@@ -394,6 +427,7 @@ export function buildSetlistExport(
           typeof row.backing_track_end_seconds === "number"
             ? row.backing_track_end_seconds
             : null,
+        backingTrackOverride: Boolean(row.backing_track_override),
         notes: row.notes,
         content: row.content,
         format: null,
@@ -417,6 +451,20 @@ export function buildSetlistExport(
               lyricsMarkdown: Boolean(song.lyrics_markdown),
               songSelectInfo: song.songselect_info,
               externalLinks: parseSongExternalLinks(song.external_links_json),
+              backingTrackPath: song.backing_track_path ?? null,
+              backingTrackEnabled: Boolean(song.backing_track_enabled),
+              backingTrackVideoMode:
+                song.backing_track_video_mode === "fullscreen"
+                  ? ("fullscreen" as const)
+                  : ("boxed" as const),
+              backingTrackStartSeconds:
+                typeof song.backing_track_start_seconds === "number"
+                  ? song.backing_track_start_seconds
+                  : null,
+              backingTrackEndSeconds:
+                typeof song.backing_track_end_seconds === "number"
+                  ? song.backing_track_end_seconds
+                  : null,
               source: song.source,
               sourceRef: song.source_ref,
               approvedBy: song.approved_by,
@@ -427,6 +475,37 @@ export function buildSetlistExport(
             }
           : null,
         assetIds,
+      };
+    }
+    if (row.kind === "bible") {
+      const reference = parseBibleReferenceJson(row.bible_reference_json);
+      const cached = parseCachedBiblePagesJson(row.cached_pages_json);
+      return {
+        position: index,
+        kind: "bible" as const,
+        title: row.title,
+        songId: null,
+        keyOverride: row.key_override,
+        transpose: row.transpose,
+        maxLines: row.max_lines,
+        maxLinesOverride: row.max_lines_override ?? null,
+        verseOrder: null,
+        notes: row.notes,
+        content: row.content ?? "",
+        contentSource: "bible" as const,
+        format: "text" as const,
+        textAlign: (row.text_align === "center" ? "center" : "left") as "left" | "center",
+        imageFit: (row.image_fit as "scale" | "actual" | "crop" | "stretch" | null) ?? "scale",
+        rotation: Number(row.rotation) || 0,
+        backgroundId: row.background_id,
+        stingerId: row.stinger_id,
+        stingerPageOverrides: parseStingerOverrides(row.stinger_overrides_json),
+        pageSplits: pageSplitsForExport(row.page_splits_json),
+        churchsuiteItemId: row.churchsuite_item_id ?? null,
+        churchsuiteSnapshot: row.churchsuite_snapshot ?? null,
+        bibleReference: reference,
+        cachedPages: cached.pages,
+        cachedPagesMaxLines: cached.maxLines,
       };
     }
     if (row.kind === "image" || row.kind === "image_list" || row.kind === "video" || row.kind === "tarp") {
@@ -590,7 +669,7 @@ export function previewSetlistImport(buffer: Buffer, filename: string): SetlistI
     serviceTime: manifest.setlist.serviceTime ?? null,
     itemCount: manifest.items.length,
     songCount: songs.length,
-    textCount: manifest.items.filter((item) => item.kind === "text").length,
+    textCount: manifest.items.filter((item) => item.kind === "text" || item.kind === "bible").length,
     songs,
   };
 }
@@ -648,9 +727,10 @@ export function importSetlistFile(
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
       page_splits_json, verse_order, song_version_id, external_links_override_json,
       backing_track_path, backing_track_enabled, backing_track_video_mode,
-      backing_track_start_seconds, backing_track_end_seconds,
+      backing_track_start_seconds, backing_track_end_seconds, backing_track_override,
+      bible_reference_json, cached_pages_json,
       notes, churchsuite_item_id, churchsuite_snapshot)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   let importedItems = 0;
@@ -681,10 +761,12 @@ export function importSetlistFile(
         db.prepare(
           `INSERT INTO songs
            (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
-            lyrics_markdown, songselect_info, external_links_json, source, source_ref,
-            approved_by, approved_at, source_format, source_path, versions_json,
-            head_version_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', NULL, ?, ?, ?, ?)`,
+            lyrics_markdown, songselect_info, external_links_json,
+            backing_track_path, backing_track_enabled, backing_track_video_mode,
+            backing_track_start_seconds, backing_track_end_seconds,
+            source, source_ref, approved_by, approved_at, source_format, source_path,
+            versions_json, head_version_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', NULL, ?, ?, ?, ?)`,
         ).run(
           songId,
           item.song.title,
@@ -698,6 +780,11 @@ export function importSetlistFile(
           item.song.lyricsMarkdown ? 1 : 0,
           item.song.songSelectInfo ?? null,
           serializeSongExternalLinks(item.song.externalLinks),
+          item.song.backingTrackPath?.trim() || null,
+          item.song.backingTrackEnabled ? 1 : 0,
+          item.song.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
+          item.song.backingTrackStartSeconds ?? null,
+          item.song.backingTrackEndSeconds ?? null,
           item.song.source ?? "import",
           item.song.sourceRef ?? null,
           item.song.approvedBy ?? null,
@@ -725,11 +812,21 @@ export function importSetlistFile(
     const maxLinesOverride =
       item.maxLinesOverride ??
       (item.maxLines && item.maxLines !== 4 ? item.maxLines : null);
+    const backingOverride =
+      item.backingTrackOverride ??
+      (Boolean(item.backingTrackPath) ||
+        item.backingTrackEnabled === true ||
+        item.backingTrackStartSeconds != null ||
+        item.backingTrackEndSeconds != null);
     insertItem.run(
       randomUUID(),
       setlistId,
       item.position,
-      (item.kind === "image" || item.kind === "image_list" || item.kind === "video" || item.kind === "tarp")
+      (item.kind === "image" ||
+      item.kind === "image_list" ||
+      item.kind === "video" ||
+      item.kind === "tarp" ||
+      item.kind === "bible")
         ? item.kind
         : songId
           ? "song"
@@ -737,9 +834,9 @@ export function importSetlistFile(
       songId,
       item.title,
       content,
-      item.contentSource ?? "text",
-      item.kind === "text" ? item.format ?? null : null,
-      item.kind === "text" ? item.textAlign ?? "left" : null,
+      item.kind === "bible" ? "bible" : item.contentSource ?? "text",
+      item.kind === "bible" ? "text" : item.kind === "text" ? item.format ?? null : null,
+      item.kind === "text" || item.kind === "bible" ? item.textAlign ?? "left" : null,
       item.kind === "image" || item.kind === "image_list" || item.kind === "video" ? item.imageFit ?? "scale" : "scale",
       item.rotation ?? 0,
       item.backgroundId ?? null,
@@ -759,11 +856,19 @@ export function importSetlistFile(
         ? item.songVersionId
         : null,
       serializeSongExternalLinkOverride(item.externalLinksOverride),
-      item.backingTrackPath ?? null,
-      item.backingTrackEnabled ? 1 : 0,
-      item.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
-      item.backingTrackStartSeconds ?? null,
-      item.backingTrackEndSeconds ?? null,
+      backingOverride ? item.backingTrackPath ?? null : null,
+      backingOverride && item.backingTrackEnabled ? 1 : 0,
+      backingOverride && item.backingTrackVideoMode === "fullscreen"
+        ? "fullscreen"
+        : "boxed",
+      backingOverride ? item.backingTrackStartSeconds ?? null : null,
+      backingOverride ? item.backingTrackEndSeconds ?? null : null,
+      backingOverride ? 1 : 0,
+      serializeBibleReference(item.bibleReference ?? null),
+      serializeCachedBiblePages({
+        pages: item.cachedPages ?? [],
+        maxLines: item.cachedPagesMaxLines ?? null,
+      }),
       item.notes ?? null,
       item.churchsuiteItemId ?? null,
       item.churchsuiteSnapshot ?? null,

@@ -465,6 +465,11 @@ export interface Song {
   lyricsMarkdown: boolean;
   songSelectInfo: string | null;
   externalLinks: SongExternalLink[];
+  backingTrackPath: string | null;
+  backingTrackEnabled: boolean;
+  backingTrackVideoMode: BackingTrackVideoMode;
+  backingTrackStartSeconds: number | null;
+  backingTrackEndSeconds: number | null;
   verseOrders: SongVerseOrder[];
   priority: number;
   differentFromIds: string[];
@@ -645,7 +650,7 @@ export function songLinesDifferingApartFromSplits(
   );
 }
 
-export type ItemKind = "song" | "text" | "image" | "image_list" | "video" | "tarp";
+export type ItemKind = "song" | "text" | "bible" | "image" | "image_list" | "video" | "tarp";
 export type ImageFit = "scale" | "actual" | "crop" | "stretch";
 export type BackingTrackVideoMode = "fullscreen" | "boxed";
 
@@ -841,12 +846,19 @@ export interface SetlistItem {
   songHeadVersionId?: string | null;
   /** Overrides the song's external links for musicians; null inherits the song links. */
   externalLinksOverride?: ExternalLink[] | null;
-  /** Optional audio/video backing track from the media library. */
+  /** Optional audio/video backing track override from the media library. */
   backingTrackPath: string | null;
   backingTrackEnabled: boolean;
   backingTrackVideoMode: BackingTrackVideoMode;
   backingTrackStartSeconds: number | null;
   backingTrackEndSeconds: number | null;
+  /** False inherits the song's backing track; true uses the item fields. */
+  backingTrackOverride?: boolean;
+  /** Structured Bible module reference for kind === "bible". */
+  bibleReference?: BibleItemReference | null;
+  /** Cached display pages for kind === "bible". */
+  cachedPages?: BibleItemPage[];
+  cachedPagesMaxLines?: number | null;
   notes: string | null;
   pageOverrides?: Record<string, PageOverride>;
   pageSplits?: PageSplitSettings;
@@ -2661,6 +2673,7 @@ export interface LiveState {
   mode:
     | "song"
     | "text"
+    | "bible"
     | "image"
     | "image_list"
     | "video"
@@ -3670,6 +3683,54 @@ export interface BiblePassage {
 
 export type BibleLayout = "paragraph" | "verses";
 
+export interface BibleItemReference {
+  translation: string;
+  translationName: string;
+  book: number;
+  bookName: string;
+  chapter: number;
+  toChapter: number | null;
+  from: number;
+  to: number;
+  layout: BibleLayout;
+  includeReference: boolean;
+  separateReference: boolean;
+}
+
+export interface BibleItemPage {
+  index: number;
+  section: string | null;
+  html: string;
+  source: string | null;
+}
+
+export function formatBibleItemReference(
+  reference: Pick<
+    BibleItemReference,
+    | "bookName"
+    | "chapter"
+    | "toChapter"
+    | "from"
+    | "to"
+    | "translationName"
+    | "translation"
+  >,
+): string {
+  const bookName = reference.bookName.trim() || "Bible";
+  const endChapter =
+    reference.toChapter && reference.toChapter !== reference.chapter
+      ? reference.toChapter
+      : null;
+  const verseRange = endChapter
+    ? `${reference.chapter}:${reference.from}–${endChapter}:${reference.to}`
+    : `${reference.chapter}:${reference.from}${
+        reference.to !== reference.from ? `–${reference.to}` : ""
+      }`;
+  const translation =
+    reference.translationName.trim() || reference.translation.trim();
+  return `${bookName} ${verseRange}${translation ? ` (${translation})` : ""}`;
+}
+
 export function formatBibleVerses(
   verses: BibleVerse[],
   layout: BibleLayout,
@@ -3947,6 +4008,11 @@ export const songInputSchema = z.object({
   lyricsMarkdown: z.boolean().optional(),
   songSelectInfo: z.string().trim().max(20_000).optional().nullable(),
   externalLinks: z.array(songExternalLinkSchema).max(50).optional(),
+  backingTrackPath: z.string().trim().max(2000).nullable().optional(),
+  backingTrackEnabled: z.boolean().optional(),
+  backingTrackVideoMode: z.enum(["fullscreen", "boxed"]).optional(),
+  backingTrackStartSeconds: z.number().min(0).max(86_400).nullable().optional(),
+  backingTrackEndSeconds: z.number().min(0).max(86_400).nullable().optional(),
   approved: z.boolean().optional(),
 });
 
@@ -4004,8 +4070,34 @@ export const setlistInputSchema = z.object({
   syncChurchSuite: z.boolean().optional(),
 });
 
+export const bibleItemReferenceSchema = z.object({
+  translation: z.string().trim().min(1).max(80),
+  translationName: z.string().trim().max(200).default(""),
+  book: z.number().int().min(1).max(200),
+  bookName: z.string().trim().max(200).default(""),
+  chapter: z.number().int().min(1).max(1000),
+  toChapter: z.number().int().min(1).max(1000).nullable().default(null),
+  from: z.number().int().min(1).max(2000),
+  to: z.number().int().min(1).max(2000),
+  layout: z.enum(["paragraph", "verses"]).default("verses"),
+  includeReference: z.boolean().default(true),
+  separateReference: z.boolean().default(true),
+});
+
+export const bibleItemPageSchema = z.object({
+  index: z.number().int().min(0),
+  section: z.string().nullable().default(null),
+  html: z.string(),
+  source: z.string().nullable().default(null),
+});
+
+export function parseBibleItemReference(value: unknown): BibleItemReference | null {
+  const parsed = bibleItemReferenceSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
 export const setlistItemInputSchema = z.object({
-  kind: z.enum(["song", "text", "image", "image_list", "video", "tarp"]),
+  kind: z.enum(["song", "text", "bible", "image", "image_list", "video", "tarp"]),
   songId: z.string().optional().nullable(),
   title: z.string().trim().max(300).optional(),
   content: z.string().max(200_000).optional().nullable(),
@@ -4040,6 +4132,8 @@ export const setlistItemInputSchema = z.object({
   backingTrackVideoMode: z.enum(["fullscreen", "boxed"]).optional(),
   backingTrackStartSeconds: z.number().min(0).max(86_400).nullable().optional(),
   backingTrackEndSeconds: z.number().min(0).max(86_400).nullable().optional(),
+  backingTrackOverride: z.boolean().optional(),
+  bibleReference: bibleItemReferenceSchema.nullable().optional(),
   notes: z.string().trim().max(2000).optional().nullable(),
   confirmUnapprovedSong: z.boolean().optional(),
 });

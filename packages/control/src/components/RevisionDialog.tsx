@@ -207,13 +207,15 @@ export function RevisionDialog({
                               <span className={`revision-kind ${entry.kind}`}>
                                 {entry.kind === "song"
                                   ? "Song"
-                                  : entry.kind === "text"
-                                    ? "Text"
-                                    : entry.kind === "image"
-                                      ? "Image"
-                                      : entry.kind === "image_list"
-                                        ? "Images"
-                                        : "Tarp"}
+                                  : entry.kind === "bible"
+                                    ? "Bible"
+                                    : entry.kind === "text"
+                                      ? "Text"
+                                      : entry.kind === "image"
+                                        ? "Image"
+                                        : entry.kind === "image_list"
+                                          ? "Images"
+                                          : "Tarp"}
                               </span>
                               <span className="revision-item-title">
                                 {entry.title}

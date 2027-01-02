@@ -270,6 +270,7 @@ reports `"ndi": true` when NDI is built in. See
 - the app image to `ghcr.io/phedders/servicemaestro:<version>` and `:latest`
 - the Bun/Alpine image to `ghcr.io/phedders/servicemaestro:<version>-bun` and `:latest-bun`
 - the streamer image to `ghcr.io/phedders/servicemaestro:<version>-streamer` and `:latest-streamer`
+- the optional yt-dlp service image to `ghcr.io/phedders/servicemaestro:<version>-ytdlp` and `:latest-ytdlp`
 - AppImages for the desktop, server, CLI, AV-WS-Bridge and streamer components
 - a package bundle image to `ghcr.io/phedders/servicemaestro-packages:<version>`
   and `:latest`
@@ -306,7 +307,7 @@ the desktop ZIPs, CLI Debian package, server Debian/RPM/source RPM packages and
 AV-WS-Bridge Debian, RPM and portable ZIP packages, uploads them as workflow
 artifacts and attaches them to the GitHub release for the tag.
 
-The `images` job publishes the app, Bun, streamer and package-bundle images to
+The `images` job publishes the app, Bun, streamer, yt-dlp and package-bundle images to
 GHCR. It logs in with the repository secret `GHCR_TOKEN` if one is configured,
 otherwise with the workflow `GITHUB_TOKEN`. For the built-in token to overwrite
 packages that were originally pushed manually, the package must allow this

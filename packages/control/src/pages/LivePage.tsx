@@ -24,6 +24,7 @@ import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
 import { ReadOnlyFieldset } from "../page-access";
 import { SaveButton } from "../components/SaveButton";
+import { SearchableSelect } from "../components/SearchableSelect";
 import { changeList } from "../form-changes";
 import { ScaledPreviewFrame } from "../components/ScaledPreviewFrame";
 import { SlidePreview } from "../components/SlidePreview";
@@ -972,39 +973,41 @@ export default function LivePage({
               {displayConfig.background.type === "image" && (
                 <label className="display-background-wide">
                   Image
-                  <select
+                  <SearchableSelect
                     value={displayConfig.background.path}
-                    onChange={(event) =>
-                      setDisplayBackground({ type: "image", path: event.target.value })
+                    onChange={(path) =>
+                      setDisplayBackground({ type: "image", path })
                     }
-                  >
-                    <option value="">Choose an image…</option>
-                    {images.map((image) => (
-                      <option key={image.path} value={image.path}>
-                        {image.folder ? `${image.folder}/` : ""}
-                        {image.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={images.map((image) => ({
+                      value: image.path,
+                      label: `${image.folder ? `${image.folder}/` : ""}${image.name}`,
+                      searchText: image.path,
+                    }))}
+                    placeholder="Choose an image…"
+                    searchPlaceholder="Search images…"
+                    title="Background image"
+                  />
                 </label>
               )}
               {displayConfig.background.type === "video" && (
                 <label className="display-background-wide">
                   Video (looped, muted)
-                  <select
+                  <SearchableSelect
                     value={displayConfig.background.path}
-                    onChange={(event) =>
-                      setDisplayBackground({ type: "video", path: event.target.value })
+                    onChange={(path) =>
+                      setDisplayBackground({ type: "video", path })
                     }
-                  >
-                    <option value="">Choose a video…</option>
-                    {videos.filter((video) => video.playable !== false).map((video) => (
-                      <option key={video.path} value={video.path}>
-                        {video.folder ? `${video.folder}/` : ""}
-                        {video.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={videos
+                      .filter((video) => video.playable !== false)
+                      .map((video) => ({
+                        value: video.path,
+                        label: `${video.folder ? `${video.folder}/` : ""}${video.name}`,
+                        searchText: video.path,
+                      }))}
+                    placeholder="Choose a video…"
+                    searchPlaceholder="Search videos…"
+                    title="Background video"
+                  />
                 </label>
               )}
               <label className="display-background-wide">

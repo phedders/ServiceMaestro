@@ -86,6 +86,29 @@ Use **Convert to MP4** on an unplayable video card:
 The server container includes `ffmpeg` and `ffprobe`. Native/source installs
 need both on `PATH`, or set `SM_FFMPEG_PATH` and `SM_FFPROBE_PATH`.
 
+### YouTube imports and the optional `sm-ytdlp` service
+
+The Videos page upload section and the set-list backing-track editor can pull
+audio or video from a YouTube URL when `yt-dlp` is available. The main server
+images do not bundle `yt-dlp`; Docker Compose instead provides a separate,
+optional service image:
+
+```sh
+docker compose --profile yt-dlp up -d --build
+```
+
+- Service: `sm-ytdlp` (`Dockerfile.ytdlp`), internal address
+  `http://sm-ytdlp:47991`.
+- Main server settings: `SM_YTDLP_URL` (defaults to `http://sm-ytdlp:47991` in
+  Compose) and optional `SM_YTDLP_TOKEN` (shared bearer token).
+- The sidecar downloads with `yt-dlp` plus QuickJS EJS support, streams the
+  media back to the main server, and cleans up its temporary files.
+- Audio-only requests are converted to M4A by the main server, which keeps the
+  required FFmpeg support there.
+- Without the profile the YouTube controls are hidden in the UI. Native installs
+  can install `yt-dlp` on `PATH` or set `SM_YT_DLP_PATH` to use the local
+  executable instead of the sidecar.
+
 ### Adding media to backgrounds
 
 Every image and video card has a **`+bg`** button that creates a Background

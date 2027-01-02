@@ -1,0 +1,36 @@
+FROM alpine:3.22
+
+# Install the QuickJS EJS runtime first so the virtual yt-dlp-ejs-rt
+# dependency is satisfied without pulling in Deno.
+RUN apk add --no-cache yt-dlp-ejs-rt-quickjs \
+  && apk add --no-cache \
+      ca-certificates \
+      tzdata \
+      python3 \
+      attr \
+      yt-dlp-core \
+      yt-dlp-ejs \
+      py3-brotli \
+      py3-mutagen \
+      py3-pycryptodomex \
+      py3-secretstorage \
+      py3-websockets \
+  && addgroup -g 10001 sm \
+  && adduser -D -u 10001 -G sm -H -s /sbin/nologin sm
+
+WORKDIR /app
+COPY ytdlp-service/server.py /app/server.py
+
+ENV SM_YTDLP_ADDR=0.0.0.0:47991 \
+    SM_YTDLP_BIN=yt-dlp \
+    HOME=/tmp \
+    PYTHONUNBUFFERED=1
+
+RUN mkdir -p /tmp && chown 10001:10001 /tmp
+USER 10001:10001
+EXPOSE 47991
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD python3 -c "import os, urllib.request; token=os.environ.get('SM_YTDLP_TOKEN','').strip(); req=urllib.request.Request('http://127.0.0.1:47991/health', headers={'Authorization':'Bearer '+token} if token else {}); urllib.request.urlopen(req, timeout=4)"
+
+ENTRYPOINT ["python3", "-u", "/app/server.py"]

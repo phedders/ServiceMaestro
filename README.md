@@ -250,6 +250,8 @@ variables take precedence. Start from [`.env.example`](.env.example) and
 | `SM_SSL_DIR` | `SM_DATA_DIR/ssl` | Generated/local certificate directory |
 | `SM_SSL_CERT_FILE` / `SM_SSL_KEY_FILE` | `cert.pem` / `key.pem` | Trusted certificate and key |
 | `SM_FFMPEG_PATH` / `SM_FFPROBE_PATH` | `ffmpeg` / `ffprobe` | Video-conversion binaries; bundled in the Docker image |
+| `SM_YTDLP_URL` | unset (Compose sets `http://sm-ytdlp:47991`) | Optional yt-dlp sidecar URL for YouTube imports |
+| `SM_YTDLP_TOKEN` | unset | Shared bearer token for the optional yt-dlp sidecar |
 | `SM_WEBAUTHN_RP_ID` | derived | Passkey relying-party hostname |
 | `SM_WEBAUTHN_ORIGIN` | derived | Exact browser URL for passkeys |
 | `SM_GIT_ENABLED` | `true` (`false` in desktop builds) | Git-backed song/set-list persistence |
@@ -271,6 +273,21 @@ For public or untrusted networks:
 
 See [HTTPS certificates and passkeys](docs/05-container-deployment.md#41-https-certificate-options)
 and [Git-backed shared data](docs/11-git-data-sync.md) for the full options.
+
+### Optional YouTube import sidecar
+
+The server images do not bundle `yt-dlp`. Docker Compose provides an optional
+`sm-ytdlp` service instead:
+
+```sh
+docker compose --profile yt-dlp up -d --build
+```
+
+The main container reaches it at `http://sm-ytdlp:47991` by default. Set
+`SM_YTDLP_TOKEN` in `.env` to require a shared bearer token between the
+containers. Without the profile, YouTube import is simply hidden in the UI;
+local installs can still use an installed `yt-dlp` executable or set
+`SM_YT_DLP_PATH`.
 
 ## Data and backups
 
@@ -319,6 +336,7 @@ make server-packages    # server .deb, .rpm and .src.rpm
 make av-ws-bridge-packages  # bridge .deb, .rpm, ZIPs and raw binaries
 make streamer           # optional NDI/Teleport/Chromecast streamer binary
 make streamer-ndi       # streamer with NDI support (requires the NDI SDK)
+make ytdlp-image        # optional YouTube import sidecar image
 make desktop            # Windows and macOS desktop ZIPs
 make appimages           # AppImages for desktop, server, CLI, AV-WS-Bridge and streamer
 make package-bundle     # all packages plus SHA256SUMS
@@ -350,6 +368,7 @@ details.
 - `ghcr.io/phedders/servicemaestro:<version>` and `:latest`
 - `ghcr.io/phedders/servicemaestro:<version>-bun` and `:latest-bun`
 - `ghcr.io/phedders/servicemaestro:<version>-streamer` and `:latest-streamer`
+- `ghcr.io/phedders/servicemaestro:<version>-ytdlp` and `:latest-ytdlp`
 - `ghcr.io/phedders/servicemaestro-packages:<version>` and `:latest`
 
 Pushing a `v*` tag also runs the GitHub release pipeline to build all packages and container images.

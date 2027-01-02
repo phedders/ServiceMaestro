@@ -107,6 +107,11 @@ db.exec(`
     source_path TEXT,
     songselect_info TEXT,
     external_links_json TEXT,
+    backing_track_path TEXT,
+    backing_track_enabled INTEGER NOT NULL DEFAULT 0,
+    backing_track_video_mode TEXT NOT NULL DEFAULT 'boxed',
+    backing_track_start_seconds REAL,
+    backing_track_end_seconds REAL,
     approved_by TEXT,
     approved_at TEXT,
     archived_at TEXT,
@@ -161,6 +166,9 @@ db.exec(`
     backing_track_video_mode TEXT NOT NULL DEFAULT 'boxed',
     backing_track_start_seconds REAL,
     backing_track_end_seconds REAL,
+    backing_track_override INTEGER NOT NULL DEFAULT 0,
+    bible_reference_json TEXT,
+    cached_pages_json TEXT,
     notes TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_setlist_items_setlist ON setlist_items(setlist_id, position);
@@ -381,6 +389,11 @@ ensureColumn("songs", "source_format", "TEXT");
 ensureColumn("songs", "source_path", "TEXT");
 ensureColumn("songs", "songselect_info", "TEXT");
 ensureColumn("songs", "external_links_json", "TEXT");
+ensureColumn("songs", "backing_track_path", "TEXT");
+ensureColumn("songs", "backing_track_enabled", "INTEGER NOT NULL DEFAULT 0");
+ensureColumn("songs", "backing_track_video_mode", "TEXT NOT NULL DEFAULT 'boxed'");
+ensureColumn("songs", "backing_track_start_seconds", "REAL");
+ensureColumn("songs", "backing_track_end_seconds", "REAL");
 ensureColumn("songs", "approved_by", "TEXT");
 ensureColumn("songs", "approved_at", "TEXT");
 ensureColumn("songs", "verse_order", "TEXT");
@@ -395,6 +408,17 @@ ensureColumn("setlist_items", "backing_track_enabled", "INTEGER NOT NULL DEFAULT
 ensureColumn("setlist_items", "backing_track_video_mode", "TEXT NOT NULL DEFAULT 'boxed'");
 ensureColumn("setlist_items", "backing_track_start_seconds", "REAL");
 ensureColumn("setlist_items", "backing_track_end_seconds", "REAL");
+ensureColumn("setlist_items", "backing_track_override", "INTEGER NOT NULL DEFAULT 0");
+db.prepare(
+  `UPDATE setlist_items SET backing_track_override = 1
+   WHERE backing_track_override = 0
+     AND (backing_track_path IS NOT NULL
+       OR backing_track_enabled <> 0
+       OR backing_track_start_seconds IS NOT NULL
+       OR backing_track_end_seconds IS NOT NULL)`,
+).run();
+ensureColumn("setlist_items", "bible_reference_json", "TEXT");
+ensureColumn("setlist_items", "cached_pages_json", "TEXT");
 ensureColumn("musicians_login_tokens", "base_url", "TEXT");
 ensureColumn("setlist_items", "page_overrides_json", "TEXT");
 ensureColumn("setlist_items", "text_format", "TEXT");

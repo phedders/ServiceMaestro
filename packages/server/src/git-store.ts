@@ -29,6 +29,10 @@ import {
   serializeSongExternalLinkOverride,
   serializeSongExternalLinks,
 } from "./external-links.js";
+import {
+  serializeBibleReference,
+  serializeCachedBiblePages,
+} from "./bible-items.js";
 import { getDisplayConfig } from "./display-config.js";
 import { sharedDisplayOutputs } from "./display-outputs.js";
 import { getBackgroundColors } from "./backgrounds.js";
@@ -94,6 +98,11 @@ const songFileSchema = z.object({
       }),
     )
     .optional(),
+  backingTrackPath: z.string().nullable().optional(),
+  backingTrackEnabled: z.boolean().optional(),
+  backingTrackVideoMode: z.enum(["fullscreen", "boxed"]).optional(),
+  backingTrackStartSeconds: z.number().min(0).max(86_400).nullable().optional(),
+  backingTrackEndSeconds: z.number().min(0).max(86_400).nullable().optional(),
   source: z.string().nullable().optional(),
   sourceRef: z.string().nullable().optional(),
   approvedBy: z.string().nullable().optional(),
@@ -515,6 +524,11 @@ function songJson(id: string): string | null {
         lyrics_markdown: number;
         songselect_info: string | null;
         external_links_json: string | null;
+        backing_track_path: string | null;
+        backing_track_enabled: number;
+        backing_track_video_mode: string | null;
+        backing_track_start_seconds: number | null;
+        backing_track_end_seconds: number | null;
         source: string;
         source_ref: string | null;
         approved_by: string | null;
@@ -560,6 +574,18 @@ function songJson(id: string): string | null {
       lyricsMarkdown: Boolean(row.lyrics_markdown),
       songSelectInfo: row.songselect_info ?? null,
       externalLinks: parseSongExternalLinks(row.external_links_json),
+      backingTrackPath: row.backing_track_path ?? null,
+      backingTrackEnabled: Boolean(row.backing_track_enabled),
+      backingTrackVideoMode:
+        row.backing_track_video_mode === "fullscreen" ? "fullscreen" : "boxed",
+      backingTrackStartSeconds:
+        typeof row.backing_track_start_seconds === "number"
+          ? row.backing_track_start_seconds
+          : null,
+      backingTrackEndSeconds:
+        typeof row.backing_track_end_seconds === "number"
+          ? row.backing_track_end_seconds
+          : null,
       source: row.source ?? "manual",
       sourceRef: row.source_ref ?? null,
       approvedBy: row.approved_by ?? null,
@@ -718,8 +744,9 @@ function importSetlist(manifest: SetlistManifest): void {
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
       page_splits_json, verse_order, song_version_id, external_links_override_json,
       backing_track_path, backing_track_enabled, backing_track_video_mode,
-      backing_track_start_seconds, backing_track_end_seconds, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      backing_track_start_seconds, backing_track_end_seconds, backing_track_override,
+      bible_reference_json, cached_pages_json, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   for (const item of manifest.items) {
@@ -739,8 +766,10 @@ function importSetlist(manifest: SetlistManifest): void {
           db.prepare(
             `INSERT INTO songs
              (id, title, author, copyright, ccli, key, lyrics, verse_order,
+              backing_track_path, backing_track_enabled, backing_track_video_mode,
+              backing_track_start_seconds, backing_track_end_seconds,
               versions_json, head_version_id, source_format, source_path, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'git', NULL, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'git', NULL, ?, ?)`,
           ).run(
             songId,
             item.song.title,
@@ -750,6 +779,11 @@ function importSetlist(manifest: SetlistManifest): void {
             item.song.key ?? null,
             addDefaultVerseTags(item.song.lyrics),
             item.song.verseOrder ?? null,
+            item.song.backingTrackPath?.trim() || null,
+            item.song.backingTrackEnabled ? 1 : 0,
+            item.song.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
+            item.song.backingTrackStartSeconds ?? null,
+            item.song.backingTrackEndSeconds ?? null,
             embeddedVersions.length ? JSON.stringify(embeddedVersions) : null,
             item.song.headVersionId ??
               embeddedVersions[embeddedVersions.length - 1]?.id ??
@@ -766,11 +800,21 @@ function importSetlist(manifest: SetlistManifest): void {
     const maxLinesOverride =
       item.maxLinesOverride ??
       (item.maxLines && item.maxLines !== 4 ? item.maxLines : null);
+    const backingOverride =
+      item.backingTrackOverride ??
+      (Boolean(item.backingTrackPath) ||
+        item.backingTrackEnabled === true ||
+        item.backingTrackStartSeconds != null ||
+        item.backingTrackEndSeconds != null);
     insert.run(
       `git-item-${manifest.setlist.id}-${item.position}`,
       id,
       item.position,
-      (item.kind === "image" || item.kind === "image_list" || item.kind === "video" || item.kind === "tarp")
+      (item.kind === "image" ||
+      item.kind === "image_list" ||
+      item.kind === "video" ||
+      item.kind === "tarp" ||
+      item.kind === "bible")
         ? item.kind
         : songId
           ? "song"
@@ -778,9 +822,9 @@ function importSetlist(manifest: SetlistManifest): void {
       songId,
       item.title,
       content,
-      item.contentSource ?? "text",
-      item.kind === "text" ? item.format ?? null : null,
-      item.kind === "text" ? item.textAlign ?? "left" : null,
+      item.kind === "bible" ? "bible" : item.contentSource ?? "text",
+      item.kind === "bible" ? "text" : item.kind === "text" ? item.format ?? null : null,
+      item.kind === "text" || item.kind === "bible" ? item.textAlign ?? "left" : null,
       item.kind === "image" || item.kind === "image_list" || item.kind === "video" ? item.imageFit ?? "scale" : "scale",
       item.rotation ?? 0,
       item.backgroundId ?? null,
@@ -800,11 +844,19 @@ function importSetlist(manifest: SetlistManifest): void {
         ? item.songVersionId
         : null,
       serializeSongExternalLinkOverride(item.externalLinksOverride),
-      item.backingTrackPath ?? null,
-      item.backingTrackEnabled ? 1 : 0,
-      item.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
-      item.backingTrackStartSeconds ?? null,
-      item.backingTrackEndSeconds ?? null,
+      backingOverride ? item.backingTrackPath ?? null : null,
+      backingOverride && item.backingTrackEnabled ? 1 : 0,
+      backingOverride && item.backingTrackVideoMode === "fullscreen"
+        ? "fullscreen"
+        : "boxed",
+      backingOverride ? item.backingTrackStartSeconds ?? null : null,
+      backingOverride ? item.backingTrackEndSeconds ?? null : null,
+      backingOverride ? 1 : 0,
+      serializeBibleReference(item.bibleReference ?? null),
+      serializeCachedBiblePages({
+        pages: item.cachedPages ?? [],
+        maxLines: item.cachedPagesMaxLines ?? null,
+      }),
       item.notes ?? null,
     );
   }
@@ -830,6 +882,8 @@ async function importSongsFromRepo(runtime: RepoRuntime): Promise<number> {
         db.prepare(
           `UPDATE songs SET title = ?, alternate_titles = ?, author = ?, copyright = ?, ccli = ?, key = ?, lyrics = ?,
              verse_order = ?, lyrics_markdown = ?, songselect_info = ?, external_links_json = ?,
+             backing_track_path = ?, backing_track_enabled = ?, backing_track_video_mode = ?,
+             backing_track_start_seconds = ?, backing_track_end_seconds = ?,
              source = COALESCE(?, source),
              source_ref = COALESCE(?, source_ref), approved_by = ?, approved_at = ?,
              priority = ?, different_from_ids = ?, archived_at = ?,
@@ -848,6 +902,11 @@ async function importSongsFromRepo(runtime: RepoRuntime): Promise<number> {
           song.lyricsMarkdown ? 1 : 0,
           song.songSelectInfo ?? null,
           serializeSongExternalLinks(song.externalLinks),
+          song.backingTrackPath?.trim() || null,
+          song.backingTrackEnabled ? 1 : 0,
+          song.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
+          song.backingTrackStartSeconds ?? null,
+          song.backingTrackEndSeconds ?? null,
           song.source ?? null,
           song.sourceRef ?? null,
           song.approvedBy ?? null,
@@ -864,10 +923,13 @@ async function importSongsFromRepo(runtime: RepoRuntime): Promise<number> {
         db.prepare(
           `INSERT INTO songs
            (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
-            lyrics_markdown, songselect_info, external_links_json, source, source_ref,
-            approved_by, approved_at, priority, different_from_ids, source_format,
-            source_path, archived_at, versions_json, head_version_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'git', NULL, ?, ?, ?, ?, ?)`,
+            lyrics_markdown, songselect_info, external_links_json,
+            backing_track_path, backing_track_enabled, backing_track_video_mode,
+            backing_track_start_seconds, backing_track_end_seconds,
+            source, source_ref, approved_by, approved_at, priority, different_from_ids,
+            source_format, source_path, archived_at, versions_json, head_version_id,
+            created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'git', NULL, ?, ?, ?, ?, ?)`,
         ).run(
           song.id,
           song.title,
@@ -881,6 +943,11 @@ async function importSongsFromRepo(runtime: RepoRuntime): Promise<number> {
           song.lyricsMarkdown ? 1 : 0,
           song.songSelectInfo ?? null,
           serializeSongExternalLinks(song.externalLinks),
+          song.backingTrackPath?.trim() || null,
+          song.backingTrackEnabled ? 1 : 0,
+          song.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
+          song.backingTrackStartSeconds ?? null,
+          song.backingTrackEndSeconds ?? null,
           song.source ?? "git",
           song.sourceRef ?? null,
           song.approvedBy ?? null,

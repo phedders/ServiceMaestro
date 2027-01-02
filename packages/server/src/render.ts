@@ -6,6 +6,7 @@ import {
   suggestSongPageId,
   type LivePage,
   type LivePageLocator,
+  type BibleItemPage,
   type PageSplitInfo,
   type PageSplitMode,
   type PageSplitSettings,
@@ -19,7 +20,7 @@ import { OUTPUT_TOKEN } from "./config.js";
 import { bareSectionLabel, bracketedSectionLabel } from "./section-labels.js";
 
 export interface RenderItem {
-  kind: "song" | "text" | "image" | "image_list" | "video" | "tarp";
+  kind: "song" | "text" | "bible" | "image" | "image_list" | "video" | "tarp";
   title: string;
   lyrics?: string | null;
   content?: string | null;
@@ -35,6 +36,8 @@ export interface RenderItem {
   maxLines: number;
   verseOrder?: string | null;
   pageSplits?: PageSplitSettings;
+  cachedPages?: BibleItemPage[] | null;
+  cachedPagesMaxLines?: number | null;
 }
 
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];const NOTE_INDEX: Record<string, number> = {
@@ -1155,7 +1158,8 @@ export function buildPages(
     smartWrapModule:
       item.kind === "song"
         ? "songs"
-        : item.kind === "text" && item.contentSource === "bible"
+        : item.kind === "bible" ||
+            (item.kind === "text" && item.contentSource === "bible")
           ? "bible"
           : "text",
     textScale: options.textScale ?? 1,
@@ -1165,6 +1169,19 @@ export function buildPages(
   if (item.kind === "tarp") {
     // Tarp display rendering is the next Tarp implementation section.
     return [];
+  }
+
+  if (
+    item.kind === "bible" &&
+    item.cachedPages?.length &&
+    (item.cachedPagesMaxLines == null || item.cachedPagesMaxLines === maxLines)
+  ) {
+    return item.cachedPages.map((page, index) => ({
+      index,
+      section: page.section ?? null,
+      html: page.html,
+      source: page.source ?? null,
+    }));
   }
 
   if (item.kind === "video") {
@@ -1216,7 +1233,7 @@ export function buildPages(
   }
 
   let blocks: Block[];
-  if (item.kind === "text") {
+  if (item.kind === "text" || item.kind === "bible") {
     const parsed = parseTextContent(item.content ?? "");
     const format = item.format ?? parsed.format;
     const align = item.textAlign === "center" ? "center" : "left";
@@ -1263,7 +1280,9 @@ export function buildPages(
           `<div class="line">${renderLine(line.text, semitones, {
             markdown: item.kind === "song" && Boolean(item.lyricsMarkdown),
             splitWords: item.kind === "song",
-            bibleVerseNumbers: item.kind === "text" && item.contentSource === "bible",
+            bibleVerseNumbers:
+              item.kind === "bible" ||
+              (item.kind === "text" && item.contentSource === "bible"),
           })}</div>`,
       )
       .join("");
@@ -1271,7 +1290,7 @@ export function buildPages(
       ? `<div class="section-label">${escapeHtml(block.section)}</div>`
       : "";
     const alignStyle =
-      item.kind === "text"
+      item.kind === "text" || item.kind === "bible"
         ? ` style="text-align:${item.textAlign === "center" ? "center" : "left"}"`
         : "";
     const sourceLines = block.lines.map((line) => line.text);
@@ -1305,7 +1324,7 @@ export function renderPageSource(
   const semitones = base + liveTranspose + keyShift;
   const align = item.textAlign === "center" ? "center" : "left";
 
-  if (item.kind === "text") {
+  if (item.kind === "text" || item.kind === "bible") {
     const parsed = parseTextContent(item.content ?? "");
     const format = item.format ?? parsed.format;
     if (format !== "text") {
@@ -1321,7 +1340,8 @@ export function renderPageSource(
           `<div class="line">${renderLine(line.text, semitones, {
             markdown: false,
             splitWords: false,
-            bibleVerseNumbers: item.contentSource === "bible",
+            bibleVerseNumbers:
+              item.kind === "bible" || item.contentSource === "bible",
           })}</div>`,
       )
       .join("");

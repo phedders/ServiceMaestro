@@ -108,6 +108,9 @@ Environment-first, with optional file values and `_FILE` secret support:
 | `SM_IMAGES_DIR` | `/library/images` | Images and uploads |
 | `SM_VIDEOS_DIR` | `/library/videos` | Videos and uploads |
 | `SM_FFMPEG_PATH` / `SM_FFPROBE_PATH` | `ffmpeg` / `ffprobe` | Video-conversion binaries; the server image includes both |
+| `SM_YTDLP_URL` | unset in server code; Compose sets `http://sm-ytdlp:47991` | Optional yt-dlp sidecar URL for YouTube media import |
+| `SM_YTDLP_TOKEN` | unset | Shared bearer token sent to the optional yt-dlp sidecar |
+| `SM_YT_DLP_PATH` | `yt-dlp` | Local yt-dlp executable when `SM_YTDLP_URL` is not configured |
 | `SM_SONGSELECT_WATCH_DIR` | `/data/imports/songselect` | SongSelect drop folder for lyrics/text downloads |
 | `SM_SONGSELECT_WATCH_ENABLED` | `true` | Enable background drop-folder imports |
 | `SM_SONGSELECT_WATCH_INTERVAL` | `10` | Watched-folder poll interval in seconds |
@@ -133,6 +136,14 @@ Environment-first, with optional file values and `_FILE` secret support:
 `SM_PORT` and `SM_DISPLAY_PORT` are read at startup, must be different, and accept values from `1` to `65535`. The control interface on `SM_PORT` is HTTPS-only by default; a plain `http://` request to that same port is answered with a `308 Permanent Redirect` to the equivalent `https://` URL. The display listener on `SM_DISPLAY_PORT` remains plain HTTP for OBS and display devices. The display listener root `/` redirects to `/display/outputs`. Open `/display/outputs` on a display to choose an enabled output by its Outputs menu title; include `?token=…` when `SM_DISPLAY_REQUIRE_TOKEN` is enabled. The display listener does not require `?token=` by default, so a simple `http://host:8081/display/stage` URL is enough. Set `SM_DISPLAY_REQUIRE_TOKEN=true` to restore token enforcement on that listener; control-origin `/display/*` routes remain token-protected. Place `cert.pem` and `key.pem` in `SM_SSL_DIR` (default `/data/ssl`) or point `SM_SSL_CERT_FILE`/`SM_SSL_KEY_FILE` at a trusted certificate and key. If neither is present, a local self-signed certificate is generated and the Settings page shows a warning until it is replaced.
 
 The server image includes `ffmpeg` and `ffprobe` for background video conversion. Source or native installs need those binaries on `PATH` (or set `SM_FFMPEG_PATH`/`SM_FFPROBE_PATH`) to enable **Convert to MP4**.
+
+The server images do **not** include `yt-dlp`. For YouTube media imports in Docker, start the optional companion service:
+
+```sh
+docker compose --profile yt-dlp up -d --build
+```
+
+It listens only on the Compose network at `sm-ytdlp:47991`; the main service is pointed there by default. Set `SM_YTDLP_TOKEN` in `.env` to share a bearer token between the containers. Native installs can install `yt-dlp` on `PATH` or set `SM_YT_DLP_PATH` instead, or point `SM_YTDLP_URL` at an external compatible service.
 
 The optional **musicians listener** is configured in **Settings → Musicians listener**. It can be enabled or disabled, assigned any free port, and set to HTTPS or HTTP. It serves only `/musicians` (plus the assets, API and display routes that page needs); `/` and `/login` redirect to `/musicians`, and other control pages are not available on that port. When HTTPS is selected, plain HTTP requests to the same port are redirected to HTTPS. The repository's `compose.yaml` maps host `6113` to container `8082` by default; if you change the listener port, update the container port mapping to match.
 

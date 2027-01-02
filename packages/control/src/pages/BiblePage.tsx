@@ -315,16 +315,26 @@ export default function BiblePage({
 
   async function addToSetlist() {
     if (!canWrite) return;
-    const body = passageBody(layout === "paragraph");
-    if (!targetSetlist || !body) return;
+    const active = multiChapter ? rangePassage ?? chapterPassage : chapterPassage;
+    if (!targetSetlist || !verses.length || !active) return;
     setAdding(true);
     try {
       await api.addItem(targetSetlist, {
-        kind: "text",
+        kind: "bible",
         title: reference() || "Bible passage",
-        content: body,
-        contentSource: "bible",
-        format: "text",
+        bibleReference: {
+          translation: active.translation,
+          translationName: active.translationName,
+          book: active.book,
+          bookName: active.bookName,
+          chapter: active.chapter,
+          toChapter: multiChapter ? toChapter : null,
+          from,
+          to: endVerse,
+          layout,
+          includeReference,
+          separateReference,
+        },
       });
       const target = setlists.find((setlist) => setlist.id === targetSetlist);
       notify(
@@ -561,7 +571,7 @@ export default function BiblePage({
                 disabled={!canWrite || !targetSetlist || !verses.length || adding}
                 title={
                   canWrite
-                    ? "Adds a text item to the selected set list without changing the live output"
+                    ? "Adds a Bible item to the selected set list without changing the live output"
                     : "Read-only access to Bible"
                 }
               >

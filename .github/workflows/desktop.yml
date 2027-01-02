@@ -179,6 +179,16 @@ jobs:
           build-args: |
             SM_VERSION=${{ steps.meta.outputs.version }}
 
+      - name: Build and push yt-dlp service image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.ytdlp
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}-ytdlp
+            ${{ steps.meta.outputs.image }}:latest-ytdlp
+
       - name: Build and push packages image
         uses: docker/build-push-action@v7
         with:

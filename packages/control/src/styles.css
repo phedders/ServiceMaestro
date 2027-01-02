@@ -2220,6 +2220,22 @@ body.resizing-live-queue {
   color: #c4b5fd;
 }
 
+/* Set-list page item type icons are 200% of the base size. */
+.setlist-item .item-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  font-size: 2.8rem;
+}
+
+/* Live page item type icons are 20% larger than the base size. */
+.live-layout .item-icon {
+  width: 28.8px;
+  height: 28.8px;
+  border-radius: 8px;
+  font-size: 1.68rem;
+}
+
 .item-title {
   flex: 1;
 }
@@ -2711,6 +2727,69 @@ body.resizing-live-queue {
 .alt-button {
   color: #fbbf24;
   border-color: rgba(251, 191, 36, 0.4);
+}
+
+.musicians-alt-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.musicians-alt-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  width: max-content;
+  min-width: 230px;
+  max-width: min(340px, 80vw);
+  max-height: 320px;
+  overflow: auto;
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.musicians-alt-heading {
+  padding: 4px 8px 6px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.musicians-alt-option {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.musicians-alt-option:hover,
+.musicians-alt-option:focus-visible {
+  background: var(--accent-soft);
+}
+
+.musicians-alt-option.current {
+  background: var(--accent-soft);
+}
+
+.musicians-alt-option strong {
+  font-size: 0.82rem;
+}
+
+.musicians-alt-option .muted {
+  font-size: 0.7rem;
 }
 
 .alt-backdrop {
@@ -7858,6 +7937,11 @@ body.resizing-live-queue {
   padding-inline: 8px;
 }
 
+.musicians-media-download-note {
+  margin: 0;
+  font-size: 0.75rem;
+}
+
 .musician-media-heading {
   display: flex;
   align-items: baseline;
@@ -11015,7 +11099,8 @@ body.resizing-live-queue {
   }
 }
 
-.setlist-item-backing-track {
+.setlist-item-backing-track,
+.song-backing-track {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--panel-2);
@@ -11109,4 +11194,42 @@ body.resizing-live-queue {
 
 .backing-track-summary .muted {
   font-size: 0.76rem;
+}
+
+.bible-item-editor {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  padding: 10px 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.bible-item-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.bible-item-editor-grid label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.searchable-select {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.searchable-select-filter {
+  width: 100%;
+  min-width: 0;
+}
+
+.searchable-select-empty {
+  color: var(--muted);
+  font-size: 0.72rem;
 }

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { randomUUID } from "node:crypto";
 import {
   archiveBulkSchema,
+  formatBibleItemReference,
   parseImageListContent,
   parseTarpItemContent,
   reorderSchema,
@@ -34,6 +35,14 @@ import {
   serializeSongExternalLinkOverride,
   serializeSongExternalLinks,
 } from "../external-links.js";
+import {
+  parseBibleReferenceJson,
+  parseCachedBiblePagesJson,
+  resolveBibleItemData,
+  serializeBibleReference,
+  serializeCachedBiblePages,
+  type CachedBiblePages,
+} from "../bible-items.js";
 
 interface SetlistRow {
   id: string;
@@ -55,7 +64,7 @@ interface SetlistRow {
 interface ItemRow {
   id: string;
   position: number;
-  kind: "song" | "text" | "image" | "image_list" | "video" | "tarp";
+  kind: "song" | "text" | "bible" | "image" | "image_list" | "video" | "tarp";
   song_id: string | null;
   title: string;
   content: string | null;
@@ -79,6 +88,9 @@ interface ItemRow {
   backing_track_video_mode?: string | null;
   backing_track_start_seconds?: number | null;
   backing_track_end_seconds?: number | null;
+  backing_track_override?: number | null;
+  bible_reference_json?: string | null;
+  cached_pages_json?: string | null;
   notes: string | null;
   page_overrides_json: string | null;
   page_splits_json: string | null;
@@ -117,6 +129,53 @@ function songHeadVersionId(songId: string | null): string | null {
 }
 
 function mapItem(row: ItemRow): SetlistItem {
+  const cachedBiblePages = parseCachedBiblePagesJson(row.cached_pages_json);
+  const backingTrackOverride = Boolean(row.backing_track_override);
+  const songBacking =
+    !backingTrackOverride && row.kind === "song" && row.song_id
+      ? (db
+          .prepare(
+            `SELECT backing_track_path, backing_track_enabled, backing_track_video_mode,
+                    backing_track_start_seconds, backing_track_end_seconds
+             FROM songs WHERE id = ?`,
+          )
+          .get(row.song_id) as
+          | {
+              backing_track_path: string | null;
+              backing_track_enabled: number;
+              backing_track_video_mode: string | null;
+              backing_track_start_seconds: number | null;
+              backing_track_end_seconds: number | null;
+            }
+          | undefined)
+      : undefined;
+  const backingPath = backingTrackOverride
+    ? row.backing_track_path ?? null
+    : songBacking?.backing_track_path ?? null;
+  const backingEnabled = backingTrackOverride
+    ? Boolean(row.backing_track_enabled)
+    : Boolean(songBacking?.backing_track_enabled);
+  const backingVideoMode = backingTrackOverride
+    ? row.backing_track_video_mode === "fullscreen"
+      ? "fullscreen"
+      : "boxed"
+    : songBacking?.backing_track_video_mode === "fullscreen"
+      ? "fullscreen"
+      : "boxed";
+  const backingStart = backingTrackOverride
+    ? typeof row.backing_track_start_seconds === "number"
+      ? row.backing_track_start_seconds
+      : null
+    : typeof songBacking?.backing_track_start_seconds === "number"
+      ? songBacking.backing_track_start_seconds
+      : null;
+  const backingEnd = backingTrackOverride
+    ? typeof row.backing_track_end_seconds === "number"
+      ? row.backing_track_end_seconds
+      : null
+    : typeof songBacking?.backing_track_end_seconds === "number"
+      ? songBacking.backing_track_end_seconds
+      : null;
   return {
     id: row.id,
     position: row.position,
@@ -143,18 +202,15 @@ function mapItem(row: ItemRow): SetlistItem {
     songVersionId: row.song_version_id ?? null,
     songHeadVersionId: songHeadVersionId(row.song_id),
     externalLinksOverride: parseSongExternalLinkOverride(row.external_links_override_json),
-    backingTrackPath: row.backing_track_path ?? null,
-    backingTrackEnabled: Boolean(row.backing_track_enabled),
-    backingTrackVideoMode:
-      row.backing_track_video_mode === "fullscreen" ? "fullscreen" : "boxed",
-    backingTrackStartSeconds:
-      typeof row.backing_track_start_seconds === "number"
-        ? row.backing_track_start_seconds
-        : null,
-    backingTrackEndSeconds:
-      typeof row.backing_track_end_seconds === "number"
-        ? row.backing_track_end_seconds
-        : null,
+    backingTrackPath: backingPath,
+    backingTrackEnabled: backingEnabled,
+    backingTrackVideoMode: backingVideoMode,
+    backingTrackStartSeconds: backingStart,
+    backingTrackEndSeconds: backingEnd,
+    backingTrackOverride,
+    bibleReference: parseBibleReferenceJson(row.bible_reference_json),
+    cachedPages: cachedBiblePages.pages,
+    cachedPagesMaxLines: cachedBiblePages.maxLines,
     notes: row.notes,
     pageOverrides: parsePageOverrides(row.page_overrides_json),
     pageSplits: parsePageSplits(row.page_splits_json),
@@ -248,8 +304,8 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         .prepare("SELECT * FROM setlist_items WHERE id = ? AND setlist_id = ?")
         .get(itemId, id) as ItemRow | undefined;
       if (!row) return reply.code(404).send({ error: "Set list item not found" });
-      if (row.kind !== "text") {
-        return reply.code(400).send({ error: "Only text items have a fullscreen text preview" });
+      if (row.kind !== "text" && row.kind !== "bible") {
+        return reply.code(400).send({ error: "Only text and Bible items have a fullscreen text preview" });
       }
       const item = mapItem(row);
       const body = (request.body ?? {}) as { transpose?: unknown };
@@ -261,12 +317,14 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
       const maxLines = item.maxLinesOverride ?? config.maxLines;
       const pages = buildPages(
         {
-          kind: "text",
+          kind: row.kind === "bible" ? "bible" : "text",
           title: item.title,
           content: item.content,
-          format: item.format,
+          format: row.kind === "bible" ? "text" : item.format,
           textAlign: item.textAlign,
-          contentSource: item.contentSource,
+          contentSource: row.kind === "bible" ? "bible" : item.contentSource,
+          cachedPages: item.cachedPages,
+          cachedPagesMaxLines: item.cachedPagesMaxLines,
           transpose,
           maxLines,
         },
@@ -295,8 +353,8 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         .prepare("SELECT * FROM setlist_items WHERE id = ? AND setlist_id = ?")
         .get(itemId, id) as ItemRow | undefined;
       if (!row) return reply.code(404).send({ error: "Set list item not found" });
-      if (row.kind !== "song" && row.kind !== "text") {
-        return reply.code(400).send({ error: "Only song and text items have page previews" });
+      if (row.kind !== "song" && row.kind !== "text" && row.kind !== "bible") {
+        return reply.code(400).send({ error: "Only song, text and Bible items have page previews" });
       }
       const item = mapItem(row);
       const body = (request.body ?? {}) as {
@@ -369,10 +427,19 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
           kind: row.kind,
           title: item.title,
           lyrics: row.kind === "song" ? content : undefined,
-          content: row.kind === "text" ? content : item.content,
-          format: row.kind === "text" ? requestedFormat : null,
+          content:
+            row.kind === "text" || row.kind === "bible" ? content : item.content,
+          format:
+            row.kind === "bible"
+              ? "text"
+              : row.kind === "text"
+                ? requestedFormat
+                : null,
           textAlign: requestedAlign,
-          contentSource: item.contentSource,
+          contentSource: row.kind === "bible" ? "bible" : item.contentSource,
+          cachedPages: row.kind === "bible" ? item.cachedPages : undefined,
+          cachedPagesMaxLines:
+            row.kind === "bible" ? item.cachedPagesMaxLines : undefined,
           key: version?.key ?? song?.key ?? null,
           keyOverride: item.keyOverride,
           transpose,
@@ -583,7 +650,16 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
 
       let title = data.title?.trim() ?? "";
       let content = data.content ?? null;
-      let format = data.kind === "text" ? data.format ?? null : null;
+      let format =
+        data.kind === "text" ? data.format ?? null : data.kind === "bible" ? "text" : null;
+      let bibleReference: ReturnType<typeof parseBibleReferenceJson> = null;
+      let cachedBible: CachedBiblePages = { pages: [], maxLines: null };
+      const maxLinesOverride =
+        data.maxLinesOverride !== undefined
+          ? data.maxLinesOverride
+          : data.maxLines !== undefined
+            ? data.maxLines
+            : null;
       if (data.kind === "song") {
         if (!data.songId) return reply.code(400).send({ error: "songId is required for song items" });
         const song = db
@@ -627,6 +703,25 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         const tarp = parseTarpItemContent(content);
         if (!tarp) return reply.code(400).send({ error: "Invalid Tarp item" });
         title = title || "Tarp";
+      } else if (data.kind === "bible") {
+        if (!data.bibleReference) {
+          return reply.code(400).send({ error: "bibleReference is required for Bible items" });
+        }
+        try {
+          const resolved = resolveBibleItemData(data.bibleReference, {
+            maxLines: maxLinesOverride,
+            title: title || null,
+          });
+          bibleReference = resolved.reference;
+          cachedBible = resolved.cache;
+          content = resolved.content;
+          format = "text";
+          title = title || formatBibleItemReference(resolved.reference);
+        } catch (error) {
+          return reply
+            .code(400)
+            .send({ error: error instanceof Error ? error.message : "Invalid Bible reference" });
+        }
       } else {
         if (!content) return reply.code(400).send({ error: "content is required for text items" });
         const extracted = extractTextFormat(content);
@@ -641,20 +736,28 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         .prepare("SELECT COALESCE(MAX(position), -1) + 1 AS next FROM setlist_items WHERE setlist_id = ?")
         .get(id) as { next: number };
       const itemId = randomUUID();
-      const maxLinesOverride =
-        data.maxLinesOverride !== undefined
-          ? data.maxLinesOverride
-          : data.maxLines !== undefined
-            ? data.maxLines
-            : null;
       const songVersionId =
         data.kind === "song" && data.songId
           ? data.songVersionId && songVersionExists(data.songId, data.songVersionId)
             ? data.songVersionId
             : ensureSongVersion(data.songId, request.user!.username)?.id ?? null
           : null;
-      const backingStart = data.backingTrackStartSeconds ?? null;
-      const backingEnd = data.backingTrackEndSeconds ?? null;
+      const hasBackingInput =
+        data.backingTrackPath !== undefined ||
+        data.backingTrackEnabled !== undefined ||
+        data.backingTrackVideoMode !== undefined ||
+        data.backingTrackStartSeconds !== undefined ||
+        data.backingTrackEndSeconds !== undefined;
+      const backingOverride =
+        data.backingTrackOverride !== undefined
+          ? data.backingTrackOverride
+          : hasBackingInput;
+      const backingStart = backingOverride
+        ? data.backingTrackStartSeconds ?? null
+        : null;
+      const backingEnd = backingOverride
+        ? data.backingTrackEndSeconds ?? null
+        : null;
       if (backingStart != null && backingEnd != null && backingEnd <= backingStart) {
         return reply
           .code(400)
@@ -667,8 +770,9 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
           stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
           page_splits_json, verse_order, song_version_id, external_links_override_json,
           backing_track_path, backing_track_enabled, backing_track_video_mode,
-          backing_track_start_seconds, backing_track_end_seconds, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          backing_track_start_seconds, backing_track_end_seconds,
+          backing_track_override, bible_reference_json, cached_pages_json, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         itemId,
         id,
@@ -677,9 +781,11 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         data.songId ?? null,
         title,
         content,
-        data.contentSource ?? "text",
+        data.kind === "bible" ? "bible" : data.contentSource ?? "text",
         format,
-        data.kind === "text" ? data.textAlign ?? "left" : null,
+        data.kind === "text" || data.kind === "bible"
+          ? data.textAlign ?? "left"
+          : null,
         data.kind === "image" || data.kind === "image_list" || data.kind === "video"
           ? data.imageFit ?? "scale"
           : "scale",
@@ -699,11 +805,16 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         data.verseOrder ?? null,
         songVersionId,
         serializeSongExternalLinkOverride(data.externalLinksOverride),
-        data.backingTrackPath?.trim() || null,
-        data.backingTrackEnabled ? 1 : 0,
-        data.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
+        backingOverride ? data.backingTrackPath?.trim() || null : null,
+        backingOverride && data.backingTrackEnabled ? 1 : 0,
+        backingOverride && data.backingTrackVideoMode === "fullscreen"
+          ? "fullscreen"
+          : "boxed",
         backingStart,
         backingEnd,
+        backingOverride ? 1 : 0,
+        serializeBibleReference(bibleReference),
+        serializeCachedBiblePages(cachedBible),
         data.notes ?? null,
       );
       db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(new Date().toISOString(), id);
@@ -770,11 +881,21 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         .get(itemId, id) as ItemRow | undefined;
       if (!existing) return reply.code(404).send({ error: "Item not found" });
       const data = parsed.data;
+      let nextTitle = data.title ?? existing.title;
       let nextContent = data.content !== undefined ? data.content : existing.content;
+      let nextContentSource =
+        existing.kind === "bible"
+          ? "bible"
+          : data.contentSource ?? existing.content_source ?? "text";
       let nextFormat =
         data.format !== undefined
           ? data.format
           : (existing.text_format as SetlistItem["format"] | null);
+      let nextBibleReferenceJson = existing.bible_reference_json ?? null;
+      let nextCachedPagesJson = existing.cached_pages_json ?? null;
+      if (existing.kind === "bible" && data.content !== undefined) {
+        nextContent = existing.content;
+      }
       if (existing.kind === "text" && data.content !== undefined) {
         const extracted = extractTextFormat(nextContent ?? "");
         if (extracted.format) {
@@ -802,14 +923,77 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
           nextSongVersionId = null;
         }
       }
-      const nextBackingStart =
-        data.backingTrackStartSeconds !== undefined
+      if (existing.kind === "bible" && data.bibleReference !== undefined) {
+        if (!data.bibleReference) {
+          return reply.code(400).send({ error: "Bible reference is required for Bible items" });
+        }
+        try {
+          const previousReference = parseBibleReferenceJson(existing.bible_reference_json);
+          const previousLabel = previousReference
+            ? formatBibleItemReference(previousReference)
+            : "";
+          const resolved = resolveBibleItemData(data.bibleReference, {
+            maxLines: nextMaxLinesOverride,
+            title: data.title ?? existing.title,
+          });
+          nextContent = resolved.content;
+          nextContentSource = "bible";
+          nextFormat = "text";
+          nextBibleReferenceJson = serializeBibleReference(resolved.reference);
+          nextCachedPagesJson = serializeCachedBiblePages(resolved.cache);
+          if (
+            data.title === undefined &&
+            (!existing.title.trim() || existing.title === previousLabel)
+          ) {
+            nextTitle = formatBibleItemReference(resolved.reference);
+          }
+        } catch (error) {
+          return reply
+            .code(400)
+            .send({ error: error instanceof Error ? error.message : "Invalid Bible reference" });
+        }
+      }
+      const hasBackingInput =
+        data.backingTrackPath !== undefined ||
+        data.backingTrackEnabled !== undefined ||
+        data.backingTrackVideoMode !== undefined ||
+        data.backingTrackStartSeconds !== undefined ||
+        data.backingTrackEndSeconds !== undefined;
+      const nextBackingOverride =
+        data.backingTrackOverride !== undefined
+          ? data.backingTrackOverride
+          : hasBackingInput
+            ? true
+            : Boolean(existing.backing_track_override);
+      const nextBackingPath = nextBackingOverride
+        ? data.backingTrackPath !== undefined
+          ? data.backingTrackPath?.trim() || null
+          : existing.backing_track_path ?? null
+        : null;
+      const nextBackingEnabled = nextBackingOverride
+        ? data.backingTrackEnabled !== undefined
+          ? data.backingTrackEnabled
+          : Boolean(existing.backing_track_enabled)
+        : false;
+      const nextBackingMode = nextBackingOverride
+        ? data.backingTrackVideoMode !== undefined
+          ? data.backingTrackVideoMode === "fullscreen"
+            ? "fullscreen"
+            : "boxed"
+          : existing.backing_track_video_mode === "fullscreen"
+            ? "fullscreen"
+            : "boxed"
+        : "boxed";
+      const nextBackingStart = nextBackingOverride
+        ? data.backingTrackStartSeconds !== undefined
           ? data.backingTrackStartSeconds
-          : existing.backing_track_start_seconds ?? null;
-      const nextBackingEnd =
-        data.backingTrackEndSeconds !== undefined
+          : existing.backing_track_start_seconds ?? null
+        : null;
+      const nextBackingEnd = nextBackingOverride
+        ? data.backingTrackEndSeconds !== undefined
           ? data.backingTrackEndSeconds
-          : existing.backing_track_end_seconds ?? null;
+          : existing.backing_track_end_seconds ?? null
+        : null;
       if (
         nextBackingStart != null &&
         nextBackingEnd != null &&
@@ -826,13 +1010,15 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
          max_lines_override = ?, page_splits_json = ?, verse_order = ?, song_version_id = ?,
          external_links_override_json = ?, backing_track_path = ?,
          backing_track_enabled = ?, backing_track_video_mode = ?,
-         backing_track_start_seconds = ?, backing_track_end_seconds = ?, notes = ? WHERE id = ?`,
+         backing_track_start_seconds = ?, backing_track_end_seconds = ?,
+         backing_track_override = ?,
+         bible_reference_json = ?, cached_pages_json = ?, notes = ? WHERE id = ?`,
       ).run(
-        data.title ?? existing.title,
+        nextTitle,
         nextContent,
-        data.contentSource ?? existing.content_source ?? "text",
+        nextContentSource,
         nextFormat,
-        existing.kind === "text"
+        existing.kind === "text" || existing.kind === "bible"
           ? data.textAlign ?? existing.text_align ?? "left"
           : null,
         data.imageFit ?? existing.image_fit ?? "scale",
@@ -856,23 +1042,14 @@ export async function setlistRoutes(app: FastifyInstance): Promise<void> {
         data.externalLinksOverride !== undefined
           ? serializeSongExternalLinkOverride(data.externalLinksOverride)
           : existing.external_links_override_json ?? null,
-        data.backingTrackPath !== undefined
-          ? data.backingTrackPath?.trim() || null
-          : existing.backing_track_path ?? null,
-        data.backingTrackEnabled !== undefined
-          ? data.backingTrackEnabled
-            ? 1
-            : 0
-          : existing.backing_track_enabled ?? 0,
-        data.backingTrackVideoMode !== undefined
-          ? data.backingTrackVideoMode === "fullscreen"
-            ? "fullscreen"
-            : "boxed"
-          : existing.backing_track_video_mode === "fullscreen"
-            ? "fullscreen"
-            : "boxed",
+        nextBackingPath,
+        nextBackingEnabled ? 1 : 0,
+        nextBackingMode,
         nextBackingStart,
         nextBackingEnd,
+        nextBackingOverride ? 1 : 0,
+        nextBibleReferenceJson,
+        nextCachedPagesJson,
         data.notes !== undefined ? data.notes : existing.notes,
         itemId,
       );

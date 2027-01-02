@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
+import { Readable } from "node:stream";
 import { promisify } from "node:util";
 import type { VideoAsset, YtDlpStatus } from "@sm/shared";
 import { VIDEOS_DIR } from "./config.js";
@@ -9,11 +10,28 @@ import { saveVideo } from "./videos.js";
 const execFileAsync = promisify(execFile);
 const YTDLP_PREFIX = ".sm-ytdlp-";
 const STATUS_TTL_MS = 30_000;
+const UNAVAILABLE_TTL_MS = 5_000;
+const SERVICE_TIMEOUT_MS = 20 * 60 * 1000;
 
-let statusCache: { path: string; at: number; status: YtDlpStatus } | null = null;
+let statusCache: { key: string; at: number; status: YtDlpStatus } | null = null;
 
 function ytDlpPath(): string {
   return process.env.SM_YT_DLP_PATH?.trim() || "yt-dlp";
+}
+
+function ytDlpServiceUrl(): string {
+  return (process.env.SM_YTDLP_URL ?? process.env.SM_YT_DLP_URL ?? "")
+    .trim()
+    .replace(/\/+$/, "");
+}
+
+function ytDlpToken(): string {
+  return process.env.SM_YTDLP_TOKEN?.trim() ?? "";
+}
+
+function authHeaders(): Record<string, string> {
+  const token = ytDlpToken();
+  return token ? { authorization: `Bearer ${token}` } : {};
 }
 
 function ytDlpErrorSummary(stderr: string): string {
@@ -26,13 +44,47 @@ function ytDlpErrorSummary(stderr: string): string {
 }
 
 export async function getYtDlpStatus(refresh = false): Promise<YtDlpStatus> {
+  const serviceUrl = ytDlpServiceUrl();
   const executable = ytDlpPath();
+  const key = serviceUrl
+    ? `service:${serviceUrl}:${ytDlpToken()}`
+    : `binary:${executable}`;
+  const ttl = statusCache?.status.available ? STATUS_TTL_MS : UNAVAILABLE_TTL_MS;
   if (
     !refresh &&
     statusCache &&
-    statusCache.path === executable &&
-    Date.now() - statusCache.at < STATUS_TTL_MS
+    statusCache.key === key &&
+    Date.now() - statusCache.at < ttl
   ) {
+    return { ...statusCache.status };
+  }
+  if (serviceUrl) {
+    try {
+      const response = await fetch(`${serviceUrl}/health`, {
+        headers: authHeaders(),
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!response.ok) throw new Error(`Service returned ${response.status}`);
+      const data = (await response.json()) as {
+        available?: unknown;
+        version?: unknown;
+      };
+      const version =
+        typeof data.version === "string"
+          ? data.version.trim().slice(0, 100) || null
+          : null;
+      statusCache = {
+        key,
+        at: Date.now(),
+        status: { available: data.available !== false, version },
+      };
+    } catch {
+      statusCache = {
+        key,
+        at: Date.now(),
+        status: { available: false, version: null },
+      };
+    }
     return { ...statusCache.status };
   }
   try {
@@ -46,13 +98,13 @@ export async function getYtDlpStatus(refresh = false): Promise<YtDlpStatus> {
         .split(/\r?\n/)
         .find(Boolean)?.slice(0, 100) ?? null;
     statusCache = {
-      path: executable,
+      key,
       at: Date.now(),
       status: { available: true, version },
     };
   } catch {
     statusCache = {
-      path: executable,
+      key,
       at: Date.now(),
       status: { available: false, version: null },
     };
@@ -109,15 +161,94 @@ try {
   // The media library may not be writable yet; upload will surface the error.
 }
 
+async function downloadYouTubeFromService(
+  input: {
+    url: string;
+    folder?: string;
+    extractAudio?: boolean;
+  },
+  url: string,
+): Promise<VideoAsset> {
+  const serviceUrl = ytDlpServiceUrl();
+  let response: Response;
+  try {
+    response = await fetch(`${serviceUrl}/download`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...authHeaders(),
+      },
+      body: JSON.stringify({ url, audio: input.extractAudio === true }),
+      signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
+    });
+  } catch (error) {
+    statusCache = null;
+    const timedOut =
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError");
+    throw new Error(
+      timedOut
+        ? "YouTube download timed out"
+        : "YouTube import service is not reachable",
+    );
+  }
+  if (!response.ok) {
+    let message = "";
+    try {
+      const data = (await response.json()) as { error?: unknown };
+      if (typeof data?.error === "string") message = data.error;
+    } catch {
+      // Use the HTTP status below when the service did not return JSON.
+    }
+    if (response.status === 401) {
+      throw new Error("YouTube import service rejected the shared token");
+    }
+    throw new Error(
+      message
+        ? `Could not pull from YouTube: ${message}`
+        : `Could not pull from YouTube (service returned ${response.status})`,
+    );
+  }
+  const encoded = response.headers.get("x-ytdlp-filename") ?? "";
+  let filename = "youtube-media";
+  if (encoded) {
+    try {
+      filename = decodeURIComponent(encoded);
+    } catch {
+      filename = encoded;
+    }
+  }
+  if (!response.body) {
+    throw new Error("YouTube import service returned no media");
+  }
+  const stream = Readable.fromWeb(
+    response.body as unknown as import("node:stream/web").ReadableStream<Uint8Array>,
+  );
+  return await saveVideo({
+    stream,
+    filename,
+    folder: input.folder,
+    extractAudio: input.extractAudio,
+  });
+}
+
 export async function downloadYouTubeMedia(input: {
   url: string;
   folder?: string;
   extractAudio?: boolean;
 }): Promise<VideoAsset> {
   const url = normalizeYouTubeUrl(input.url);
+  const serviceUrl = ytDlpServiceUrl();
   const status = await getYtDlpStatus();
   if (!status.available) {
-    throw new Error("yt-dlp is not installed on the server");
+    throw new Error(
+      serviceUrl
+        ? "YouTube import service is not available"
+        : "yt-dlp is not installed on the server",
+    );
+  }
+  if (serviceUrl) {
+    return downloadYouTubeFromService(input, url);
   }
 
   fs.mkdirSync(VIDEOS_DIR, { recursive: true });

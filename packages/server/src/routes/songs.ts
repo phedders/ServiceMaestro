@@ -76,6 +76,11 @@ interface SongRow {
   source_path: string | null;
   songselect_info: string | null;
   external_links_json?: string | null;
+  backing_track_path?: string | null;
+  backing_track_enabled?: number | null;
+  backing_track_video_mode?: string | null;
+  backing_track_start_seconds?: number | null;
+  backing_track_end_seconds?: number | null;
   approved_by: string | null;
   approved_at: string | null;
   page_overrides_json?: string | null;
@@ -180,6 +185,18 @@ function mapSong(
     sourcePath: row.source_path,
     songSelectInfo: row.songselect_info,
     externalLinks: parseSongExternalLinks(row.external_links_json),
+    backingTrackPath: row.backing_track_path ?? null,
+    backingTrackEnabled: Boolean(row.backing_track_enabled),
+    backingTrackVideoMode:
+      row.backing_track_video_mode === "fullscreen" ? "fullscreen" : "boxed",
+    backingTrackStartSeconds:
+      typeof row.backing_track_start_seconds === "number"
+        ? row.backing_track_start_seconds
+        : null,
+    backingTrackEndSeconds:
+      typeof row.backing_track_end_seconds === "number"
+        ? row.backing_track_end_seconds
+        : null,
     approvedBy: row.approved_by ?? null,
     approvedAt: row.approved_at ?? null,
     pageOverrides: parsePageOverrides(row.page_overrides_json),
@@ -766,12 +783,21 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
       if (approved && !hasSongApprovalPermission(request.user!)) {
         return reply.code(403).send({ error: "No song approval permission" });
       }
+      const backingStart = parsed.data.backingTrackStartSeconds ?? null;
+      const backingEnd = parsed.data.backingTrackEndSeconds ?? null;
+      if (backingStart != null && backingEnd != null && backingEnd <= backingStart) {
+        return reply
+          .code(400)
+          .send({ error: "Backing track end must be greater than start" });
+      }
       db.prepare(
         `INSERT INTO songs
            (id, title, alternate_titles, author, copyright, ccli, key, lyrics, verse_order,
-            lyrics_markdown, songselect_info, external_links_json, approved_by, approved_at,
-            created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            lyrics_markdown, songselect_info, external_links_json,
+            backing_track_path, backing_track_enabled, backing_track_video_mode,
+            backing_track_start_seconds, backing_track_end_seconds,
+            approved_by, approved_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         parsed.data.title,
@@ -785,6 +811,11 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         parsed.data.lyricsMarkdown ? 1 : 0,
         parsed.data.songSelectInfo ?? null,
         serializeSongExternalLinks(parsed.data.externalLinks),
+        parsed.data.backingTrackPath?.trim() || null,
+        parsed.data.backingTrackEnabled ? 1 : 0,
+        parsed.data.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
+        backingStart,
+        backingEnd,
         approved ? request.user!.username : null,
         approved ? now : null,
         now,
@@ -823,9 +854,29 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
           : data.approved
             ? now
             : null;
+      const nextBackingStart =
+        data.backingTrackStartSeconds !== undefined
+          ? data.backingTrackStartSeconds
+          : existing.backing_track_start_seconds ?? null;
+      const nextBackingEnd =
+        data.backingTrackEndSeconds !== undefined
+          ? data.backingTrackEndSeconds
+          : existing.backing_track_end_seconds ?? null;
+      if (
+        nextBackingStart != null &&
+        nextBackingEnd != null &&
+        nextBackingEnd <= nextBackingStart
+      ) {
+        return reply
+          .code(400)
+          .send({ error: "Backing track end must be greater than start" });
+      }
       db.prepare(
         `UPDATE songs SET title = ?, alternate_titles = ?, author = ?, copyright = ?, ccli = ?, key = ?, lyrics = ?, verse_order = ?,
-           lyrics_markdown = ?, songselect_info = ?, external_links_json = ?, approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?`,
+           lyrics_markdown = ?, songselect_info = ?, external_links_json = ?,
+           backing_track_path = ?, backing_track_enabled = ?, backing_track_video_mode = ?,
+           backing_track_start_seconds = ?, backing_track_end_seconds = ?,
+           approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?`,
       ).run(
         data.title ?? existing.title,
         data.alternateTitles !== undefined ? data.alternateTitles : existing.alternate_titles,
@@ -840,6 +891,23 @@ export async function songRoutes(app: FastifyInstance): Promise<void> {
         data.externalLinks !== undefined
           ? serializeSongExternalLinks(data.externalLinks)
           : existing.external_links_json ?? null,
+        data.backingTrackPath !== undefined
+          ? data.backingTrackPath?.trim() || null
+          : existing.backing_track_path ?? null,
+        data.backingTrackEnabled !== undefined
+          ? data.backingTrackEnabled
+            ? 1
+            : 0
+          : existing.backing_track_enabled ?? 0,
+        data.backingTrackVideoMode !== undefined
+          ? data.backingTrackVideoMode === "fullscreen"
+            ? "fullscreen"
+            : "boxed"
+          : existing.backing_track_video_mode === "fullscreen"
+            ? "fullscreen"
+            : "boxed",
+        nextBackingStart,
+        nextBackingEnd,
         approvedBy,
         approvedAt,
         now,

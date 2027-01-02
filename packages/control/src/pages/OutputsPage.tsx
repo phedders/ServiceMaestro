@@ -17,6 +17,7 @@ import {
 } from "@sm/shared";
 import { api, ApiError } from "../api";
 import { SaveButton } from "../components/SaveButton";
+import { SearchableSelect } from "../components/SearchableSelect";
 import { changeList } from "../form-changes";
 import { ReadOnlyFieldset, usePageAccess } from "../page-access";
 
@@ -1550,19 +1551,17 @@ export default function OutputsPage({
               </label>
               <label>
                 Image
-                <select
+                <SearchableSelect
                   value={draft.watermark.imagePath ?? ""}
-                  onChange={(event) =>
-                    setWatermark("imagePath", event.target.value || null)
-                  }
-                >
-                  <option value="">Branding logo</option>
-                  {images.map((image) => (
-                    <option key={image.path} value={image.path}>
-                      {image.path}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(path) => setWatermark("imagePath", path || null)}
+                  options={images.map((image) => ({
+                    value: image.path,
+                    label: image.path,
+                  }))}
+                  placeholder="Branding logo"
+                  searchPlaceholder="Search images…"
+                  title="Watermark image"
+                />
               </label>
               <label>
                 Corner

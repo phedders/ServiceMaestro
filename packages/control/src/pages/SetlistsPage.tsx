@@ -4,9 +4,8 @@ import {
   NO_STINGER_ID,
   externalLinkDisplayLabel,
   externalLinkSite,
-  formatBiblePassageContent,
+  formatBibleItemReference,
   isAudioMediaPath,
-  formatBibleVerses,
   parseImageListContent,
   parseTarpItemContent,
   serializeImageListContent,
@@ -18,6 +17,7 @@ import {
   songPageOrder,
   type BackgroundAsset,
   type BibleBook,
+  type BibleItemReference,
   type BibleLayout,
   type BiblePassage,
   type BibleTranslationInfo,
@@ -47,6 +47,7 @@ import {
 import { useAdapters } from "../adapters";
 import { api, ApiError, type SetlistSheetFormat } from "../api";
 import { BibleLayoutButtons } from "../components/BibleLayoutButtons";
+import { BibleReferenceEditor } from "../components/BibleReferenceEditor";
 import { ArchiveDeleteDialog } from "../components/ArchiveDeleteDialog";
 import { ChurchSuiteSyncDialog } from "../components/ChurchSuiteSyncDialog";
 import { IsoDateInput } from "../components/IsoDateInput";
@@ -55,6 +56,7 @@ import { PageContentEditor } from "../components/PageContentEditor";
 import { PageSplitDialog } from "../components/PageSplitDialog";
 import { RevisionDialog } from "../components/RevisionDialog";
 import { SaveButton } from "../components/SaveButton";
+import { SearchableSelect } from "../components/SearchableSelect";
 import {
   ExternalLinkButtons,
   ExternalLinkSiteIcon,
@@ -103,6 +105,7 @@ function imageFolderOptions(images: ImageAsset[]): string[] {
 
 function itemKindLabel(kind: SetlistItem["kind"]): string {
   if (kind === "song") return "Song";
+  if (kind === "bible") return "Bible";
   if (kind === "image") return "Image";
   if (kind === "video") return "Video";
   if (kind === "image_list") return "Image list";
@@ -112,6 +115,7 @@ function itemKindLabel(kind: SetlistItem["kind"]): string {
 
 function itemIcon(kind: SetlistItem["kind"]): string {
   if (kind === "song") return "♫";
+  if (kind === "bible") return "✝";
   if (kind === "image") return "▣";
   if (kind === "video") return "▶";
   if (kind === "image_list") return "▦";
@@ -156,7 +160,7 @@ function previewLines(item: SetlistItem, song: Song | undefined): string {
   let raw = item.kind === "song" ? (item.content ?? song?.lyrics ?? "") : (item.content ?? "");
   if (!raw.trim()) return "";
   raw = raw.replace(/\r/g, "");
-  if (item.kind === "text") {
+  if (item.kind === "text" || item.kind === "bible") {
     raw = raw
       .replace(/^---\s*\n[\s\S]*?\n---\s*\n/, "")
       .replace(/^\s*(?:type|format|mode)\s*:\s*(?:html|htm|markdown|md|rst|text|plain)\s*\n/i, "")
@@ -286,6 +290,8 @@ interface ItemDraft {
   backingTrackVideoMode: "fullscreen" | "boxed";
   backingTrackStartSeconds: string;
   backingTrackEndSeconds: string;
+  backingTrackOverride: boolean;
+  bibleReference: string;
   notes: string;
 }
 
@@ -323,6 +329,8 @@ function itemDraftFrom(item: SetlistItem, song: Song | undefined): ItemDraft {
     backingTrackVideoMode: item.backingTrackVideoMode ?? "boxed",
     backingTrackStartSeconds: backingSecondsDraft(item.backingTrackStartSeconds),
     backingTrackEndSeconds: backingSecondsDraft(item.backingTrackEndSeconds),
+    backingTrackOverride: Boolean(item.backingTrackOverride),
+    bibleReference: item.bibleReference ? JSON.stringify(item.bibleReference) : "",
     notes: item.notes ?? "",
   };
 }
@@ -477,6 +485,12 @@ function ItemRow({
   const [backingTrackEndSeconds, setBackingTrackEndSeconds] = useState(() =>
     backingSecondsDraft(item.backingTrackEndSeconds),
   );
+  const [backingTrackOverride, setBackingTrackOverride] = useState(
+    Boolean(item.backingTrackOverride),
+  );
+  const [bibleReference, setBibleReference] = useState<BibleItemReference | null>(
+    () => item.bibleReference ?? null,
+  );
   const [extractBackingAudio, setExtractBackingAudio] = useState(false);
   const [backingYoutubeUrl, setBackingYoutubeUrl] = useState("");
   const [backingYoutubeBusy, setBackingYoutubeBusy] = useState(false);
@@ -515,6 +529,7 @@ function ItemRow({
     setTarpMode(nextTarp?.mode ?? "loop");
     setTarpDelay(nextTarp?.delaySeconds ?? 6);
     setContent(item.kind === "song" ? item.content ?? song?.lyrics ?? "" : next.content);
+    setBibleReference(item.bibleReference ?? null);
     setKeyOverride(item.keyOverride ?? "");
     setTranspose(item.transpose);
     setMaxLinesOverride(item.maxLinesOverride ?? null);
@@ -529,6 +544,7 @@ function ItemRow({
     setBackingTrackVideoMode(item.backingTrackVideoMode ?? "boxed");
     setBackingTrackStartSeconds(backingSecondsDraft(item.backingTrackStartSeconds));
     setBackingTrackEndSeconds(backingSecondsDraft(item.backingTrackEndSeconds));
+    setBackingTrackOverride(Boolean(item.backingTrackOverride));
     setExtractBackingAudio(false);
     setBackingYoutubeUrl("");
     setNotes(item.notes ?? "");
@@ -674,6 +690,8 @@ function ItemRow({
     backingTrackVideoMode,
     backingTrackStartSeconds,
     backingTrackEndSeconds,
+    backingTrackOverride,
+    bibleReference: bibleReference ? JSON.stringify(bibleReference) : "",
     notes,
   };
   const contentLabel =
@@ -681,12 +699,19 @@ function ItemRow({
       ? "Lyrics"
       : item.kind === "text"
         ? "Text"
-        : item.kind === "image"
-          ? "Image path"
-          : "Content";
+        : item.kind === "bible"
+          ? "Cached passage"
+          : item.kind === "image"
+            ? "Image path"
+            : "Content";
   const itemChanges = changeList([
     { label: "Title", before: savedDraft.title, after: currentDraft.title },
     { label: contentLabel, before: savedDraft.content, after: currentDraft.content },
+    {
+      label: "Bible reference",
+      before: savedDraft.bibleReference,
+      after: currentDraft.bibleReference,
+    },
     { label: "Text format", before: savedDraft.format, after: currentDraft.format },
     { label: "Text alignment", before: savedDraft.textAlign, after: currentDraft.textAlign },
     { label: "Image fit", before: savedDraft.imageFit, after: currentDraft.imageFit },
@@ -718,8 +743,12 @@ function ItemRow({
     },
     {
       label: "Backing track",
-      before: `${savedDraft.backingTrackEnabled ? "On" : "Off"} · ${savedDraft.backingTrackPath || "none"}`,
-      after: `${currentDraft.backingTrackEnabled ? "On" : "Off"} · ${currentDraft.backingTrackPath || "none"}`,
+      before: `${savedDraft.backingTrackOverride ? "Override" : "Song default"} · ${
+        savedDraft.backingTrackEnabled ? "On" : "Off"
+      } · ${savedDraft.backingTrackPath || "none"}`,
+      after: `${currentDraft.backingTrackOverride ? "Override" : "Song default"} · ${
+        currentDraft.backingTrackEnabled ? "On" : "Off"
+      } · ${currentDraft.backingTrackPath || "none"}`,
     },
     {
       label: "Backing video display",
@@ -755,6 +784,7 @@ function ItemRow({
     setTarpMode(nextTarp?.mode ?? "loop");
     setTarpDelay(nextTarp?.delaySeconds ?? 6);
     setContent(item.kind === "song" ? item.content ?? song?.lyrics ?? "" : next.content);
+    setBibleReference(item.bibleReference ?? null);
     setKeyOverride(item.keyOverride ?? "");
     setTranspose(item.transpose);
     setMaxLinesOverride(item.maxLinesOverride ?? null);
@@ -769,6 +799,7 @@ function ItemRow({
     setBackingTrackVideoMode(item.backingTrackVideoMode ?? "boxed");
     setBackingTrackStartSeconds(backingSecondsDraft(item.backingTrackStartSeconds));
     setBackingTrackEndSeconds(backingSecondsDraft(item.backingTrackEndSeconds));
+    setBackingTrackOverride(Boolean(item.backingTrackOverride));
     setExtractBackingAudio(false);
     setBackingYoutubeUrl("");
     setNotes(item.notes ?? "");
@@ -802,6 +833,17 @@ function ItemRow({
   }
 
   function payload(): Record<string, unknown> {
+    if (item.kind === "bible") {
+      if (!bibleReference) throw new Error("Choose a Bible reference");
+      return {
+        title: title.trim() || formatBibleItemReference(bibleReference),
+        bibleReference,
+        maxLinesOverride: maxLinesOverride ?? null,
+        notes: notes || null,
+        backgroundId: backgroundId || null,
+        ...stingerFields(),
+      };
+    }
     if (item.kind === "image" || item.kind === "video") {
       return {
         title:
@@ -883,11 +925,18 @@ function ItemRow({
                       provider: link.provider?.trim() || null,
                     }))
                     .filter((link) => link.url),
-            backingTrackPath: backingTrackPath.trim() || null,
-            backingTrackEnabled,
-            backingTrackVideoMode,
-            backingTrackStartSeconds: optionalBackingSeconds(backingTrackStartSeconds),
-            backingTrackEndSeconds: optionalBackingSeconds(backingTrackEndSeconds),
+            backingTrackOverride,
+            backingTrackPath: backingTrackOverride
+              ? backingTrackPath.trim() || null
+              : null,
+            backingTrackEnabled: backingTrackOverride ? backingTrackEnabled : false,
+            backingTrackVideoMode: backingTrackOverride ? backingTrackVideoMode : "boxed",
+            backingTrackStartSeconds: backingTrackOverride
+              ? optionalBackingSeconds(backingTrackStartSeconds)
+              : null,
+            backingTrackEndSeconds: backingTrackOverride
+              ? optionalBackingSeconds(backingTrackEndSeconds)
+              : null,
           }
         : {}),
       notes: notes || null,
@@ -1218,6 +1267,9 @@ function ItemRow({
             {item.kind === "image_list" && imageListPreview
               ? ` · ${imageListPreview.images.length} images`
               : ""}
+            {item.kind === "bible" && item.cachedPages?.length
+              ? ` · ${item.cachedPages.length} cached page${item.cachedPages.length === 1 ? "" : "s"}`
+              : ""}
             {item.notes ? ` · ${item.notes}` : ""}
           </span>
           {!editing && item.kind === "image" && content && (
@@ -1333,8 +1385,10 @@ function ItemRow({
             <strong>
               {item.kind === "song"
                 ? "Edit song for this set list"
-                : item.kind === "image"
-                  ? "Edit image"
+                : item.kind === "bible"
+                  ? "Edit Bible passage"
+                  : item.kind === "image"
+                    ? "Edit image"
                   : item.kind === "video"
                     ? "Edit video"
                     : item.kind === "image_list"
@@ -1462,14 +1516,17 @@ function ItemRow({
               )}
               <label>
                 Image
-                <select value={content} onChange={(event) => setContent(event.target.value)}>
-                  <option value="">Choose an image…</option>
-                  {images.map((image) => (
-                    <option key={image.path} value={image.path}>
-                      {image.path}
-                    </option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={content}
+                  onChange={setContent}
+                  options={images.map((image) => ({
+                    value: image.path,
+                    label: image.path,
+                  }))}
+                  placeholder="Choose an image…"
+                  searchPlaceholder="Search images…"
+                  title="Image"
+                />
               </label>
               <label>
                 Image display
@@ -1547,14 +1604,16 @@ function ItemRow({
               )}
               <label>
                 Video
-                <select value={content} onChange={(event) => setContent(event.target.value)}>
-                  <option value="">Choose a video…</option>
-                  {videos.filter((video) => video.playable !== false).map((video) => (
-                    <option key={video.path} value={video.path}>
-                      {video.path}
-                    </option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={content}
+                  onChange={setContent}
+                  options={videos
+                    .filter((video) => video.playable !== false)
+                    .map((video) => ({ value: video.path, label: video.path }))}
+                  placeholder="Choose a video…"
+                  searchPlaceholder="Search videos…"
+                  title="Video"
+                />
               </label>
               <label>
                 Video display
@@ -1796,6 +1855,63 @@ function ItemRow({
                   placeholder="Optional"
                 />
               </label>
+            </>
+          )}
+          {item.kind === "bible" && (
+            <>
+              {bibleReference ? (
+                <BibleReferenceEditor
+                  value={bibleReference}
+                  onChange={(next) => {
+                    const previousLabel = bibleReference
+                      ? formatBibleItemReference(bibleReference)
+                      : "";
+                    const nextLabel = formatBibleItemReference(next);
+                    setBibleReference(next);
+                    setTitle((current) =>
+                      !current.trim() || current === previousLabel ? nextLabel : current,
+                    );
+                  }}
+                />
+              ) : (
+                <p className="hint">
+                  This Bible item has no saved reference yet. Cached pages remain available
+                  for display.
+                </p>
+              )}
+              <div className="setlist-pages-preview">
+                <div className="setlist-pages-preview-heading">
+                  <span className="field-label">Cached pages</span>
+                  <span className="muted">
+                    {item.cachedPages?.length ?? 0} page
+                    {(item.cachedPages?.length ?? 0) === 1 ? "" : "s"}
+                  </span>
+                </div>
+                {item.cachedPages?.length ? (
+                  <div className="page-list setlist-page-list">
+                    {item.cachedPages.map((cachedPage) => (
+                      <div className="page-row-wrap" key={cachedPage.index}>
+                        <div className="page-row">
+                          <span className="page-meta">
+                            <span className="page-number">{cachedPage.index + 1}</span>
+                            {cachedPage.section && (
+                              <strong className="page-section">
+                                {cachedPage.section}
+                              </strong>
+                            )}
+                          </span>
+                          <span
+                            className="page-text"
+                            dangerouslySetInnerHTML={{ __html: cachedPage.html }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="hint">No cached pages saved yet.</p>
+                )}
+              </div>
             </>
           )}
           {(item.kind === "song" || item.kind === "text") && (
@@ -2049,167 +2165,202 @@ function ItemRow({
                 <div>
                   <strong>Backing track</strong>
                   <p className="hint">
-                    Play an audio track or video alongside this song on the live outputs. Use the
-                    live transport to start/stop and restart it.
+                    {backingTrackOverride
+                      ? "Override the song's backing track for this set list only. Saving does not change the song library."
+                      : "Inherited from the song library. Override for this service to use a different track, clip or display mode."}
                   </p>
                 </div>
-                <label className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={backingTrackEnabled}
-                    onChange={(event) => setBackingTrackEnabled(event.target.checked)}
-                  />
-                  Use backing track
-                </label>
-              </div>
-              <div className="backing-track-fields">
-                <label className="grow">
-                  Media file
-                  <select
-                    value={backingTrackPath}
-                    onChange={(event) => setBackingTrackPath(event.target.value)}
-                    onFocus={onNeedVideos}
-                  >
-                    <option value="">Choose audio or video…</option>
-                    {videos.filter((video) => video.playable !== false).map((video) => (
-                      <option key={video.path} value={video.path}>
-                        {video.path}
-                        {isAudioMediaPath(video.path) ? " · audio" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Import media
-                  <input
-                    type="file"
-                    accept="audio/*,video/mp4,video/webm,video/ogg,video/quicktime"
-                    onChange={async (event) => {
-                      const file = event.target.files?.[0];
-                      event.target.value = "";
-                      if (!file) return;
-                      try {
-                        const uploaded = await onUploadVideo(file, {
-                          extractAudio: extractBackingAudio,
-                        });
-                        setBackingTrackPath(uploaded.path);
-                        setBackingTrackEnabled(true);
-                        notify(
-                          extractBackingAudio && !isAudioMediaPath(file.name)
-                            ? `Extracted backing audio “${uploaded.name}”`
-                            : `Imported backing media “${uploaded.name}”`,
-                        );
-                      } catch (error) {
-                        notify(
-                          error instanceof ApiError
-                            ? error.message
-                            : "Could not import backing media",
-                          "error",
-                        );
-                      }
-                    }}
-                  />
-                </label>
-                <label
-                  className="checkbox backing-track-extract"
-                  title="Keep only an M4A audio track extracted from the uploaded video; the original video is discarded"
-                >
-                  <input
-                    type="checkbox"
-                    checked={extractBackingAudio}
-                    onChange={(event) => setExtractBackingAudio(event.target.checked)}
-                  />
-                  Extract audio only (M4A)
-                </label>
-                {ytDlpAvailable && (
-                  <div className="backing-track-youtube">
-                    <label className="grow">
-                      Pull from YouTube
+                {backingTrackOverride ? (
+                  <div className="button-row">
+                    <label className="checkbox">
                       <input
-                        value={backingYoutubeUrl}
-                        onChange={(event) => setBackingYoutubeUrl(event.target.value)}
-                        placeholder="https://www.youtube.com/watch?v=…"
-                        disabled={backingYoutubeBusy}
+                        type="checkbox"
+                        checked={backingTrackEnabled}
+                        onChange={(event) => setBackingTrackEnabled(event.target.checked)}
                       />
+                      Use backing track
                     </label>
                     <button
                       type="button"
-                      className="button small"
-                      disabled={!backingYoutubeUrl.trim() || backingYoutubeBusy}
-                      title="Download media from YouTube into the media library with yt-dlp"
-                      onClick={async () => {
-                        const url = backingYoutubeUrl.trim();
-                        if (!url) return;
-                        setBackingYoutubeBusy(true);
+                      className="button ghost small"
+                      onClick={() => setBackingTrackOverride(false)}
+                      title="Stop overriding the song's backing track for this set list"
+                    >
+                      Use song backing track
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    onClick={() => setBackingTrackOverride(true)}
+                    title="Override the song's backing track for this set list only"
+                  >
+                    Override for this service
+                  </button>
+                )}
+              </div>
+              {!backingTrackOverride && (
+                <p className="hint">
+                  {backingTrackPath
+                    ? `Using song backing track “${backingTrackPath}”${
+                        backingTrackEnabled ? "" : " (currently disabled on the song)"
+                      }.`
+                    : "The song has no backing track set. Override for this service to add one."}
+                </p>
+              )}
+              {backingTrackOverride && (
+                <div className="backing-track-fields">
+                  <label className="grow">
+                    Media file
+                    <SearchableSelect
+                      value={backingTrackPath}
+                      onChange={setBackingTrackPath}
+                      onFocus={onNeedVideos}
+                      options={videos
+                        .filter((video) => video.playable !== false)
+                        .map((video) => ({
+                          value: video.path,
+                          label: `${video.path}${isAudioMediaPath(video.path) ? " · audio" : ""}`,
+                          searchText: video.path,
+                        }))}
+                      placeholder="Choose audio or video…"
+                      searchPlaceholder="Search audio & video…"
+                      title="Backing track media"
+                    />
+                  </label>
+                  <label>
+                    Import media
+                    <input
+                      type="file"
+                      accept="audio/*,video/mp4,video/webm,video/ogg,video/quicktime"
+                      onChange={async (event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (!file) return;
                         try {
-                          const imported = await onPullYouTube(url, {
+                          const uploaded = await onUploadVideo(file, {
                             extractAudio: extractBackingAudio,
                           });
-                          setBackingTrackPath(imported.path);
+                          setBackingTrackPath(uploaded.path);
                           setBackingTrackEnabled(true);
-                          setBackingYoutubeUrl("");
                           notify(
-                            extractBackingAudio && !isAudioMediaPath(imported.name)
-                              ? `Extracted backing audio from YouTube “${imported.name}”`
-                              : `Imported YouTube media “${imported.name}”`,
+                            extractBackingAudio && !isAudioMediaPath(file.name)
+                              ? `Extracted backing audio “${uploaded.name}”`
+                              : `Imported backing media “${uploaded.name}”`,
                           );
                         } catch (error) {
                           notify(
                             error instanceof ApiError
                               ? error.message
-                              : "Could not pull from YouTube",
+                              : "Could not import backing media",
                             "error",
                           );
-                        } finally {
-                          setBackingYoutubeBusy(false);
                         }
                       }}
-                    >
-                      {backingYoutubeBusy ? "Pulling…" : "Pull"}
-                    </button>
-                  </div>
-                )}
-                <label>
-                  Clip start (seconds)
-                  <input
-                    type="number"
-                    min={0}
-                    step={0.1}
-                    value={backingTrackStartSeconds}
-                    onChange={(event) => setBackingTrackStartSeconds(event.target.value)}
-                    placeholder="Beginning"
-                    title="Leave blank to start at the beginning of the media"
-                  />
-                </label>
-                <label>
-                  Clip end (seconds)
-                  <input
-                    type="number"
-                    min={0}
-                    step={0.1}
-                    value={backingTrackEndSeconds}
-                    onChange={(event) => setBackingTrackEndSeconds(event.target.value)}
-                    placeholder="End of media"
-                    title="Leave blank to play to the end of the media"
-                  />
-                </label>
-                {backingTrackPath && !isAudioMediaPath(backingTrackPath) && (
-                  <label>
-                    Video display
-                    <select
-                      value={backingTrackVideoMode}
-                      onChange={(event) =>
-                        setBackingTrackVideoMode(
-                          event.target.value === "fullscreen" ? "fullscreen" : "boxed",
-                        )
-                      }
-                    >
-                      <option value="boxed">Boxed above text</option>
-                      <option value="fullscreen">Fullscreen video</option>
-                    </select>
+                    />
                   </label>
-                )}
-              </div>
+                  <label
+                    className="checkbox backing-track-extract"
+                    title="Keep only an M4A audio track extracted from the uploaded video; the original video is discarded"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={extractBackingAudio}
+                      onChange={(event) => setExtractBackingAudio(event.target.checked)}
+                    />
+                    Extract audio only (M4A)
+                  </label>
+                  {ytDlpAvailable && (
+                    <div className="backing-track-youtube">
+                      <label className="grow">
+                        Pull from YouTube
+                        <input
+                          value={backingYoutubeUrl}
+                          onChange={(event) => setBackingYoutubeUrl(event.target.value)}
+                          placeholder="https://www.youtube.com/watch?v=…"
+                          disabled={backingYoutubeBusy}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="button small"
+                        disabled={!backingYoutubeUrl.trim() || backingYoutubeBusy}
+                        title="Download media from YouTube into the media library with yt-dlp"
+                        onClick={async () => {
+                          const url = backingYoutubeUrl.trim();
+                          if (!url) return;
+                          setBackingYoutubeBusy(true);
+                          try {
+                            const imported = await onPullYouTube(url, {
+                              extractAudio: extractBackingAudio,
+                            });
+                            setBackingTrackPath(imported.path);
+                            setBackingTrackEnabled(true);
+                            setBackingYoutubeUrl("");
+                            notify(
+                              extractBackingAudio && !isAudioMediaPath(imported.name)
+                                ? `Extracted backing audio from YouTube “${imported.name}”`
+                                : `Imported YouTube media “${imported.name}”`,
+                            );
+                          } catch (error) {
+                            notify(
+                              error instanceof ApiError
+                                ? error.message
+                                : "Could not pull from YouTube",
+                              "error",
+                            );
+                          } finally {
+                            setBackingYoutubeBusy(false);
+                          }
+                        }}
+                      >
+                        {backingYoutubeBusy ? "Pulling…" : "Pull"}
+                      </button>
+                    </div>
+                  )}
+                  <label>
+                    Clip start (seconds)
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      value={backingTrackStartSeconds}
+                      onChange={(event) => setBackingTrackStartSeconds(event.target.value)}
+                      placeholder="Beginning"
+                      title="Leave blank to start at the beginning of the media"
+                    />
+                  </label>
+                  <label>
+                    Clip end (seconds)
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      value={backingTrackEndSeconds}
+                      onChange={(event) => setBackingTrackEndSeconds(event.target.value)}
+                      placeholder="End of media"
+                      title="Leave blank to play to the end of the media"
+                    />
+                  </label>
+                  {backingTrackPath && !isAudioMediaPath(backingTrackPath) && (
+                    <label>
+                      Video display
+                      <select
+                        value={backingTrackVideoMode}
+                        onChange={(event) =>
+                          setBackingTrackVideoMode(
+                            event.target.value === "fullscreen" ? "fullscreen" : "boxed",
+                          )
+                        }
+                      >
+                        <option value="boxed">Boxed above text</option>
+                        <option value="fullscreen">Fullscreen video</option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+              )}
             </div>
           )}
             </>
@@ -3043,19 +3194,23 @@ export default function SetlistsPage({
     );
     if (!verses.length) return;
     const reference = bibleReference();
-    const body = formatBibleVerses(verses, bibleLayout, {
-      verseNumbers: bibleLayout === "paragraph",
-    });
     try {
       const result = await api.addItem(detail.id, {
-        kind: "text",
+        kind: "bible",
         title: reference || "Bible passage",
-        content: formatBiblePassageContent(reference, body, {
+        bibleReference: {
+          translation: biblePassage.translation,
+          translationName: biblePassage.translationName,
+          book: biblePassage.book,
+          bookName: biblePassage.bookName,
+          chapter: biblePassage.chapter,
+          toChapter: null,
+          from: bibleFrom,
+          to: bibleTo,
+          layout: bibleLayout,
           includeReference: bibleIncludeReference,
           separateReference: bibleSeparateReference,
-        }),
-        contentSource: "bible",
-        format: "text",
+        },
       });
       setDetail(result.setlist);
       await loadList(detail.id);
@@ -4457,18 +4612,17 @@ export default function SetlistsPage({
 
               {addKind === "image" && (
                 <>
-                  <select
+                  <SearchableSelect
                     value={imageToAdd}
-                    onChange={(event) => setImageToAdd(event.target.value)}
+                    onChange={setImageToAdd}
+                    options={images.map((image) => ({
+                      value: image.path,
+                      label: image.path,
+                    }))}
+                    placeholder="Choose an image…"
+                    searchPlaceholder="Search images…"
                     title="Image to add"
-                  >
-                    <option value="">Choose an image…</option>
-                    {images.map((image) => (
-                      <option key={image.path} value={image.path}>
-                        {image.path}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml"
@@ -4524,18 +4678,16 @@ export default function SetlistsPage({
 
               {addKind === "video" && (
                 <>
-                  <select
+                  <SearchableSelect
                     value={videoToAdd}
-                    onChange={(event) => setVideoToAdd(event.target.value)}
+                    onChange={setVideoToAdd}
+                    options={videos
+                      .filter((video) => video.playable !== false)
+                      .map((video) => ({ value: video.path, label: video.path }))}
+                    placeholder="Choose a video…"
+                    searchPlaceholder="Search videos…"
                     title="Video to add"
-                  >
-                    <option value="">Choose a video…</option>
-                    {videos.filter((video) => video.playable !== false).map((video) => (
-                      <option key={video.path} value={video.path}>
-                        {video.path}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   <input
                     type="file"
                     accept="video/mp4,video/x-m4v,video/webm,video/ogg,video/quicktime"

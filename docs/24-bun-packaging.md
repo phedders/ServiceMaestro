@@ -49,12 +49,16 @@ docker run -d --name service-maestro \
 ```
 
 The image contains one server executable plus the control and display assets.
-The effective runtime size is about 160 MB; roughly 110 MB is the Bun runtime
-and application, and the rest is Alpine, `libstdc++`, Git/OpenSSL and the web
-assets. Remove `git`, `git-lfs`, `openssh-client` and `openssl` from the
-`apk add` line if those integrations are not used. Background **Convert to MP4**
-for legacy videos requires `ffmpeg`/`ffprobe` on `PATH` (or `SM_FFMPEG_PATH` /
-`SM_FFPROBE_PATH`); the Alpine image does not bundle them.
+The effective runtime size is about 160 MB before ffmpeg; roughly 110 MB is the
+Bun runtime and application, and the rest is Alpine, `libstdc++`, Git/OpenSSL
+and the web assets. Remove `git`, `git-lfs`, `openssh-client` and `openssl` from
+the `apk add` line if those integrations are not used. Background **Convert to
+MP4** for legacy videos and backing-track audio extraction require `ffmpeg` /
+`ffprobe`; both are bundled in the Alpine image on `PATH` (override with
+`SM_FFMPEG_PATH` / `SM_FFPROBE_PATH` if needed). `yt-dlp` is intentionally not
+bundled; Docker Compose can start the optional `sm-ytdlp` service image with
+`docker compose --profile yt-dlp up -d --build` and the main image connects to
+it via `SM_YTDLP_URL=http://sm-ytdlp:47991`.
 
 The health check uses BusyBox `wget` against `/api/health`. It assumes
 `SM_SSL_ENABLED=false`; if TLS is enabled in the container, change or disable

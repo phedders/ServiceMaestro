@@ -52,6 +52,8 @@ services:
       SM_STREAMER_URL: ${SM_STREAMER_URL:-http://host.docker.internal:47990}
       SM_STREAMER_TOKEN: ${SM_STREAMER_TOKEN:-change-me-streamer}
       SM_STREAMER_DISPLAY_URL: ${SM_STREAMER_DISPLAY_URL:-http://127.0.0.1:6112}
+      SM_YTDLP_URL: ${SM_YTDLP_URL:-http://sm-ytdlp:47991}
+      SM_YTDLP_TOKEN: ${SM_YTDLP_TOKEN:-}
       SM_GIT_ENABLED: ${SM_GIT_ENABLED:-true}
       SM_GIT_AUTO_SAVE: ${SM_GIT_AUTO_SAVE:-true}
       SM_GIT_AUTO_PUSH: ${SM_GIT_AUTO_PUSH:-true}
@@ -118,3 +120,34 @@ services:
       - ALL
     mem_limit: 2g
     cpus: 2.0
+
+  # Optional yt-dlp YouTube import companion.
+  #
+  # Enable with the profile when YouTube imports are wanted:
+  #   docker compose --profile yt-dlp up -d
+  #
+  # The main server reaches this service at http://sm-ytdlp:47991. It is not
+  # published on the host and requires no host ports or library mounts.
+  sm-ytdlp:
+    profiles:
+      - yt-dlp
+    build:
+      context: .
+      dockerfile: Dockerfile.ytdlp
+    image: service-maestro-ytdlp:dev
+    container_name: service-maestro-ytdlp
+    restart: unless-stopped
+    environment:
+      SM_YTDLP_ADDR: 0.0.0.0:47991
+      SM_YTDLP_TOKEN: ${SM_YTDLP_TOKEN:-}
+      SM_YTDLP_BIN: yt-dlp
+      SM_YTDLP_TIMEOUT_SECONDS: ${SM_YTDLP_TIMEOUT_SECONDS:-900}
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    cpus: 1.0

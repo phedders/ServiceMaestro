@@ -3,6 +3,7 @@ import {
   externalLinkDisplayLabel,
   externalLinkSite,
   formatVerseOrder,
+  isAudioMediaPath,
   isRepeatCountInstruction,
   italicizeRepeatInstructions,
   normalizeSearchText,
@@ -27,6 +28,7 @@ import type {
   SongAlternative,
   SongLowercaseChordChange,
   SongVersion,
+  VideoAsset,
 } from "@sm/shared";
 import { useAdapters } from "../adapters";
 import { api, ApiError } from "../api";
@@ -34,6 +36,7 @@ import { ArchiveDeleteDialog } from "../components/ArchiveDeleteDialog";
 import { ChordProUpdateDialog } from "../components/ChordProUpdateDialog";
 import { PageContentEditor } from "../components/PageContentEditor";
 import { SaveButton } from "../components/SaveButton";
+import { SearchableSelect } from "../components/SearchableSelect";
 import { LowercaseChordFixDialog } from "../components/LowercaseChordFixDialog";
 import { SiteSongDownloadPanel } from "../components/SiteSongDownloadPanel";
 import { SongFullscreenPreview } from "../components/SongFullscreenPreview";
@@ -61,7 +64,23 @@ const EMPTY = {
   lyrics: "",
   songSelectInfo: "",
   externalLinks: [] as SongExternalLink[],
+  backingTrackPath: "",
+  backingTrackEnabled: false,
+  backingTrackVideoMode: "boxed" as "fullscreen" | "boxed",
+  backingTrackStartSeconds: "",
+  backingTrackEndSeconds: "",
 };
+
+function backingSecondsDraft(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value) ? String(value) : "";
+}
+
+function optionalBackingSeconds(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
 
 function formFromSong(song: Song) {
   return {
@@ -76,6 +95,11 @@ function formFromSong(song: Song) {
     lyrics: song.lyrics,
     songSelectInfo: song.songSelectInfo ?? "",
     externalLinks: song.externalLinks ?? [],
+    backingTrackPath: song.backingTrackPath ?? "",
+    backingTrackEnabled: Boolean(song.backingTrackEnabled),
+    backingTrackVideoMode: song.backingTrackVideoMode ?? "boxed",
+    backingTrackStartSeconds: backingSecondsDraft(song.backingTrackStartSeconds),
+    backingTrackEndSeconds: backingSecondsDraft(song.backingTrackEndSeconds),
   };
 }
 
@@ -198,6 +222,12 @@ export default function SongsPage({
   const [addingToSetlist, setAddingToSetlist] = useState(false);
   const [showingLive, setShowingLive] = useState(false);
   const [appendingLive, setAppendingLive] = useState(false);
+  const [videos, setVideos] = useState<VideoAsset[]>([]);
+  const [ytDlpAvailable, setYtDlpAvailable] = useState(false);
+  const [extractBackingAudio, setExtractBackingAudio] = useState(false);
+  const [uploadingBackingMedia, setUploadingBackingMedia] = useState(false);
+  const [backingYoutubeUrl, setBackingYoutubeUrl] = useState("");
+  const [backingYoutubeBusy, setBackingYoutubeBusy] = useState(false);
 
   async function load(): Promise<Song[]> {
     const result = await api.songs();
@@ -207,6 +237,16 @@ export default function SongsPage({
 
   useEffect(() => {
     load().catch(() => notify("Could not load songs", "error"));
+  }, []);
+
+  useEffect(() => {
+    api
+      .videos()
+      .then((result) => {
+        setVideos(result.videos);
+        setYtDlpAvailable(Boolean(result.ytDlp?.available));
+      })
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -591,6 +631,29 @@ export default function SongsPage({
       before: baselineForm.externalLinks.map((link) => link.url).join(", "),
       after: form.externalLinks.map((link) => link.url).join(", "),
     },
+    {
+      label: "Backing track",
+      before: `${baselineForm.backingTrackEnabled ? "On" : "Off"} · ${
+        baselineForm.backingTrackPath || "none"
+      }`,
+      after: `${form.backingTrackEnabled ? "On" : "Off"} · ${
+        form.backingTrackPath || "none"
+      }`,
+    },
+    {
+      label: "Backing track clip",
+      before: `${baselineForm.backingTrackStartSeconds || "0"}–${
+        baselineForm.backingTrackEndSeconds || "end"
+      }`,
+      after: `${form.backingTrackStartSeconds || "0"}–${
+        form.backingTrackEndSeconds || "end"
+      }`,
+    },
+    {
+      label: "Backing video display",
+      before: baselineForm.backingTrackVideoMode,
+      after: form.backingTrackVideoMode,
+    },
     { label: "Simplify page IDs", before: false, after: simplifyPageIds },
   ]);
   const duplicateFiles = (scan?.files ?? []).filter((file) => file.duplicate);
@@ -872,6 +935,11 @@ export default function SongsPage({
             provider: link.provider?.trim() || null,
           }))
           .filter((link) => link.url),
+        backingTrackPath: form.backingTrackPath.trim() || null,
+        backingTrackEnabled: form.backingTrackEnabled,
+        backingTrackVideoMode: form.backingTrackVideoMode,
+        backingTrackStartSeconds: optionalBackingSeconds(form.backingTrackStartSeconds),
+        backingTrackEndSeconds: optionalBackingSeconds(form.backingTrackEndSeconds),
       };
       const result = selectedId
         ? await api.updateSong(selectedId, payload)
@@ -1962,6 +2030,203 @@ export default function SongsPage({
           songTitle={form.title}
           songAuthor={form.author}
         />
+
+        <div className="song-backing-track">
+          <div className="setlist-item-external-heading">
+            <div>
+              <strong>Backing track</strong>
+              <p className="hint">
+                Saved permanently with this song and inherited by song items in set lists unless
+                overridden for a service.
+              </p>
+            </div>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={form.backingTrackEnabled}
+                onChange={(event) =>
+                  setForm({ ...form, backingTrackEnabled: event.target.checked })
+                }
+              />
+              Use backing track
+            </label>
+          </div>
+          <div className="backing-track-fields">
+            <label className="grow">
+              Media file
+              <SearchableSelect
+                value={form.backingTrackPath}
+                onChange={(backingTrackPath) => setForm({ ...form, backingTrackPath })}
+                options={videos
+                  .filter((video) => video.playable !== false)
+                  .map((video) => ({
+                    value: video.path,
+                    label: `${video.path}${isAudioMediaPath(video.path) ? " · audio" : ""}`,
+                    searchText: video.path,
+                  }))}
+                placeholder="Choose audio or video…"
+                searchPlaceholder="Search audio & video…"
+                title="Backing track media"
+              />
+            </label>
+            <label>
+              Import media
+              <input
+                type="file"
+                accept="audio/*,video/mp4,video/webm,video/ogg,video/quicktime"
+                disabled={uploadingBackingMedia}
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  setUploadingBackingMedia(true);
+                  try {
+                    const uploaded = await api.uploadVideo(file, "songs", {
+                      extractAudio: extractBackingAudio,
+                    });
+                    setVideos((current) =>
+                      [...current, uploaded.video].sort((a, b) =>
+                        a.path.localeCompare(b.path),
+                      ),
+                    );
+                    setForm((current) => ({
+                      ...current,
+                      backingTrackPath: uploaded.video.path,
+                      backingTrackEnabled: true,
+                    }));
+                    notify(
+                      extractBackingAudio && !isAudioMediaPath(file.name)
+                        ? `Extracted backing audio “${uploaded.video.name}”`
+                        : `Imported backing media “${uploaded.video.name}”`,
+                    );
+                  } catch (error) {
+                    notify(
+                      error instanceof ApiError
+                        ? error.message
+                        : "Could not import backing media",
+                      "error",
+                    );
+                  } finally {
+                    setUploadingBackingMedia(false);
+                  }
+                }}
+              />
+            </label>
+            <label
+              className="checkbox backing-track-extract"
+              title="Keep only an M4A audio track extracted from the uploaded video; the original video is discarded"
+            >
+              <input
+                type="checkbox"
+                checked={extractBackingAudio}
+                onChange={(event) => setExtractBackingAudio(event.target.checked)}
+              />
+              Extract audio only (M4A)
+            </label>
+            {ytDlpAvailable && (
+              <div className="backing-track-youtube">
+                <label className="grow">
+                  Pull from YouTube
+                  <input
+                    value={backingYoutubeUrl}
+                    onChange={(event) => setBackingYoutubeUrl(event.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=…"
+                    disabled={backingYoutubeBusy}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="button small"
+                  disabled={!backingYoutubeUrl.trim() || backingYoutubeBusy}
+                  title="Download media from YouTube into the song's backing track"
+                  onClick={async () => {
+                    const url = backingYoutubeUrl.trim();
+                    if (!url) return;
+                    setBackingYoutubeBusy(true);
+                    try {
+                      const result = await api.youtubeVideo(url, "songs", {
+                        extractAudio: extractBackingAudio,
+                      });
+                      setVideos((current) =>
+                        [...current, result.video].sort((a, b) =>
+                          a.path.localeCompare(b.path),
+                        ),
+                      );
+                      setForm((current) => ({
+                        ...current,
+                        backingTrackPath: result.video.path,
+                        backingTrackEnabled: true,
+                      }));
+                      setBackingYoutubeUrl("");
+                      notify(
+                        extractBackingAudio && !isAudioMediaPath(result.video.name)
+                          ? `Extracted backing audio from YouTube “${result.video.name}”`
+                          : `Imported YouTube media “${result.video.name}”`,
+                      );
+                    } catch (error) {
+                      notify(
+                        error instanceof ApiError
+                          ? error.message
+                          : "Could not pull from YouTube",
+                        "error",
+                      );
+                    } finally {
+                      setBackingYoutubeBusy(false);
+                    }
+                  }}
+                >
+                  {backingYoutubeBusy ? "Pulling…" : "Pull"}
+                </button>
+              </div>
+            )}
+            <label>
+              Clip start (seconds)
+              <input
+                type="number"
+                min={0}
+                step={0.1}
+                value={form.backingTrackStartSeconds}
+                onChange={(event) =>
+                  setForm({ ...form, backingTrackStartSeconds: event.target.value })
+                }
+                placeholder="Beginning"
+                title="Leave blank to start at the beginning of the media"
+              />
+            </label>
+            <label>
+              Clip end (seconds)
+              <input
+                type="number"
+                min={0}
+                step={0.1}
+                value={form.backingTrackEndSeconds}
+                onChange={(event) =>
+                  setForm({ ...form, backingTrackEndSeconds: event.target.value })
+                }
+                placeholder="End of media"
+                title="Leave blank to play to the end of the media"
+              />
+            </label>
+            {form.backingTrackPath && !isAudioMediaPath(form.backingTrackPath) && (
+              <label>
+                Video display
+                <select
+                  value={form.backingTrackVideoMode}
+                  onChange={(event) =>
+                    setForm({
+                      ...form,
+                      backingTrackVideoMode:
+                        event.target.value === "fullscreen" ? "fullscreen" : "boxed",
+                    })
+                  }
+                >
+                  <option value="boxed">Boxed above text</option>
+                  <option value="fullscreen">Fullscreen video</option>
+                </select>
+              </label>
+            )}
+          </div>
+        </div>
 
         <label className="songselect-info-field">
           SongSelect info

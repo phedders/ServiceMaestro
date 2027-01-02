@@ -214,13 +214,15 @@ export function ItemList({ live, onCommand }: { live: LiveState; onCommand: (pay
               <span className="item-icon">
                 {item.kind === "song"
                   ? "♫"
-                  : item.kind === "image"
-                    ? "▣"
-                    : item.kind === "image_list"
-                      ? "▦"
-                      : item.kind === "tarp"
-                        ? "✦"
-                        : "T"}
+                  : item.kind === "bible"
+                    ? "✝"
+                    : item.kind === "image"
+                      ? "▣"
+                      : item.kind === "image_list"
+                        ? "▦"
+                        : item.kind === "tarp"
+                          ? "✦"
+                          : "T"}
               </span>
               <span className="item-title">{item.title}</span>
               {item.notes && <span className="item-notes">{item.notes}</span>}

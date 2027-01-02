@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { BackgroundAsset, BackgroundColors, VideoAsset } from "@sm/shared";
 import { api, ApiError } from "../api";
 import { SaveButton } from "../components/SaveButton";
+import { SearchableSelect } from "../components/SearchableSelect";
 import { changeList } from "../form-changes";
 import { ReadOnlyFieldset, usePageAccess } from "../page-access";
 
@@ -261,24 +262,25 @@ export default function BackgroundsPage({
           </div>
         </div>
         <div className="background-upload">
-          <select
+          <SearchableSelect
             value={videoPath}
-            onChange={(event) => {
-              setVideoPath(event.target.value);
+            onChange={(path) => {
+              setVideoPath(path);
               if (!videoName.trim()) {
-                setVideoName(event.target.value.split("/").pop() ?? "");
+                setVideoName(path.split("/").pop() ?? "");
               }
             }}
+            options={videos
+              .filter((video) => video.playable !== false)
+              .map((video) => ({
+                value: video.path,
+                label: `${video.folder ? `${video.folder}/` : ""}${video.name}`,
+                searchText: video.path,
+              }))}
+            placeholder="Choose a video…"
+            searchPlaceholder="Search videos…"
             title="Choose a video background"
-          >
-            <option value="">Choose a video…</option>
-            {videos.filter((video) => video.playable !== false).map((video) => (
-              <option key={video.path} value={video.path}>
-                {video.folder ? `${video.folder}/` : ""}
-                {video.name}
-              </option>
-            ))}
-          </select>
+          />
           <input
             value={videoName}
             onChange={(event) => setVideoName(event.target.value)}

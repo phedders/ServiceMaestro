@@ -56,6 +56,12 @@ import {
   parseSongExternalLinkOverride,
   serializeSongExternalLinkOverride,
 } from "./external-links.js";
+import {
+  parseBibleReferenceJson,
+  parseCachedBiblePagesJson,
+  serializeBibleReference,
+  serializeCachedBiblePages,
+} from "./bible-items.js";
 
 interface SnapshotItem extends RenderItem {
   itemId: string | null;
@@ -69,6 +75,10 @@ interface SnapshotItem extends RenderItem {
   backingTrackVideoMode?: "fullscreen" | "boxed";
   backingTrackStartSeconds?: number | null;
   backingTrackEndSeconds?: number | null;
+  backingTrackOverride?: boolean;
+  bibleReference?: import("@sm/shared").BibleItemReference | null;
+  cachedPages?: import("@sm/shared").BibleItemPage[];
+  cachedPagesMaxLines?: number | null;
   backgroundId?: string | null;
   stingerId?: string | null;
   stingerPageOverrides?: Record<string, string>;
@@ -312,7 +322,7 @@ function summaries(items: SnapshotItem[]): LiveState["items"] {
 function itemText(item: SnapshotItem | undefined): string {
   if (!item) return "";
   if (item.kind === "song") return item.lyrics ?? "";
-  if (item.kind === "text") return item.content ?? "";
+  if (item.kind === "text" || item.kind === "bible") return item.content ?? "";
   return "";
 }
 
@@ -397,7 +407,7 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
     .prepare("SELECT * FROM setlist_items WHERE setlist_id = ? ORDER BY position ASC, rowid ASC")
     .all(setlistId) as Array<{
     id: string;
-    kind: "song" | "text" | "image" | "image_list" | "video" | "tarp";
+    kind: "song" | "text" | "bible" | "image" | "image_list" | "video" | "tarp";
     song_id: string | null;
     title: string;
     content: string | null;
@@ -421,6 +431,9 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
     backing_track_video_mode?: string | null;
     backing_track_start_seconds?: number | null;
     backing_track_end_seconds?: number | null;
+    backing_track_override?: number | null;
+    bible_reference_json?: string | null;
+    cached_pages_json?: string | null;
     notes: string | null;
     page_overrides_json: string | null;
     page_splits_json: string | null;
@@ -463,6 +476,23 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
         pageOverrides: parsePageOverrides(row.page_overrides_json),
         sourcePageOverrides:
           version?.pageOverrides ?? parsePageOverrides(song?.page_overrides_json),
+        notes: row.notes,
+      };
+    }
+    if (row.kind === "bible") {
+      return {
+        kind: "bible",
+        itemId: row.id,
+        songId: null,
+        title: row.title || "Bible passage",
+        content: row.content ?? "",
+        format: "text",
+        textAlign: "left",
+        transpose: 0,
+        maxLines: row.max_lines,
+        maxLinesOverride: row.max_lines_override ?? null,
+        verseOrder: null,
+        pageOverrides: parsePageOverrides(row.page_overrides_json),
         notes: row.notes,
       };
     }
@@ -523,7 +553,12 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
 
   for (const [index, item] of items.entries()) {
     const row = rows[index];
-    item.contentSource = row?.content_source === "bible" ? "bible" : "text";
+    item.contentSource =
+      row?.kind === "bible" || row?.content_source === "bible" ? "bible" : "text";
+    const cachedBible = parseCachedBiblePagesJson(row?.cached_pages_json ?? null);
+    item.bibleReference = parseBibleReferenceJson(row?.bible_reference_json ?? null);
+    item.cachedPages = cachedBible.pages;
+    item.cachedPagesMaxLines = cachedBible.maxLines;
     const backgroundOverride = row?.background_id;
     item.backgroundId =
       backgroundOverride === NO_BACKGROUND_ID
@@ -539,18 +574,53 @@ function resolveSetlistItems(setlistId: string): { name: string; items: Snapshot
     item.externalLinksOverride = parseSongExternalLinkOverride(
       row?.external_links_override_json ?? null,
     );
-    item.backingTrackPath = row?.backing_track_path ?? null;
-    item.backingTrackEnabled = Boolean(row?.backing_track_enabled);
-    item.backingTrackVideoMode =
-      row?.backing_track_video_mode === "fullscreen" ? "fullscreen" : "boxed";
-    item.backingTrackStartSeconds =
-      typeof row?.backing_track_start_seconds === "number"
-        ? row.backing_track_start_seconds
-        : null;
-    item.backingTrackEndSeconds =
-      typeof row?.backing_track_end_seconds === "number"
-        ? row.backing_track_end_seconds
-        : null;
+    const backingOverride = Boolean(row?.backing_track_override);
+    item.backingTrackOverride = backingOverride;
+    const songBacking =
+      !backingOverride && row?.kind === "song" && row.song_id
+        ? (db
+            .prepare(
+              `SELECT backing_track_path, backing_track_enabled, backing_track_video_mode,
+                      backing_track_start_seconds, backing_track_end_seconds
+               FROM songs WHERE id = ?`,
+            )
+            .get(row.song_id) as
+            | {
+                backing_track_path: string | null;
+                backing_track_enabled: number;
+                backing_track_video_mode: string | null;
+                backing_track_start_seconds: number | null;
+                backing_track_end_seconds: number | null;
+              }
+            | undefined)
+        : undefined;
+    if (songBacking) {
+      item.backingTrackPath = songBacking.backing_track_path ?? null;
+      item.backingTrackEnabled = Boolean(songBacking.backing_track_enabled);
+      item.backingTrackVideoMode =
+        songBacking.backing_track_video_mode === "fullscreen" ? "fullscreen" : "boxed";
+      item.backingTrackStartSeconds =
+        typeof songBacking.backing_track_start_seconds === "number"
+          ? songBacking.backing_track_start_seconds
+          : null;
+      item.backingTrackEndSeconds =
+        typeof songBacking.backing_track_end_seconds === "number"
+          ? songBacking.backing_track_end_seconds
+          : null;
+    } else {
+      item.backingTrackPath = row?.backing_track_path ?? null;
+      item.backingTrackEnabled = Boolean(row?.backing_track_enabled);
+      item.backingTrackVideoMode =
+        row?.backing_track_video_mode === "fullscreen" ? "fullscreen" : "boxed";
+      item.backingTrackStartSeconds =
+        typeof row?.backing_track_start_seconds === "number"
+          ? row.backing_track_start_seconds
+          : null;
+      item.backingTrackEndSeconds =
+        typeof row?.backing_track_end_seconds === "number"
+          ? row.backing_track_end_seconds
+          : null;
+    }
   }
 
   if (!items.length) throw new Error("Set list is empty");
@@ -644,7 +714,7 @@ function revisionStats(items: SnapshotItem[]): SetlistRevisionStats {
     if (item.kind === "song") {
       songCount += 1;
       if (item.songId) songs.add(item.songId);
-    } else if (item.kind === "text") {
+    } else if (item.kind === "text" || item.kind === "bible") {
       textCount += 1;
     } else {
       mediaCount += 1;
@@ -712,9 +782,18 @@ function revisionItemFields(
     (revision.backingTrackStartSeconds ?? null) !==
       (current.backingTrackStartSeconds ?? null) ||
     (revision.backingTrackEndSeconds ?? null) !==
-      (current.backingTrackEndSeconds ?? null)
+      (current.backingTrackEndSeconds ?? null) ||
+    Boolean(revision.backingTrackOverride) !== Boolean(current.backingTrackOverride)
   ) {
     fields.push("backing track");
+  }
+  if (
+    JSON.stringify(revision.bibleReference ?? null) !==
+      JSON.stringify(current.bibleReference ?? null) ||
+    JSON.stringify(revision.cachedPages ?? []) !==
+      JSON.stringify(current.cachedPages ?? [])
+  ) {
+    fields.push("Bible reference");
   }
   if (
     JSON.stringify(revision.stingerPageOverrides ?? {}) !==
@@ -862,9 +941,10 @@ export function revertSetlistToRevision(
       stinger_overrides_json, key_override, transpose, max_lines, max_lines_override,
       page_splits_json, verse_order, song_version_id, external_links_override_json,
       backing_track_path, backing_track_enabled, backing_track_video_mode,
-      backing_track_start_seconds, backing_track_end_seconds,
+      backing_track_start_seconds, backing_track_end_seconds, backing_track_override,
+      bible_reference_json, cached_pages_json,
       notes, page_overrides_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   const restore = db.transaction(() => {
@@ -948,11 +1028,19 @@ export function revertSetlistToRevision(
         item.verseOrder ?? null,
         songVersionId,
         serializeSongExternalLinkOverride(item.externalLinksOverride),
-        item.backingTrackPath ?? null,
-        item.backingTrackEnabled ? 1 : 0,
-        item.backingTrackVideoMode === "fullscreen" ? "fullscreen" : "boxed",
-        item.backingTrackStartSeconds ?? null,
-        item.backingTrackEndSeconds ?? null,
+        item.backingTrackOverride ? item.backingTrackPath ?? null : null,
+        item.backingTrackOverride && item.backingTrackEnabled ? 1 : 0,
+        item.backingTrackOverride && item.backingTrackVideoMode === "fullscreen"
+          ? "fullscreen"
+          : "boxed",
+        item.backingTrackOverride ? item.backingTrackStartSeconds ?? null : null,
+        item.backingTrackOverride ? item.backingTrackEndSeconds ?? null : null,
+        item.backingTrackOverride ? 1 : 0,
+        serializeBibleReference(item.bibleReference),
+        serializeCachedBiblePages({
+          pages: item.cachedPages ?? [],
+          maxLines: item.cachedPagesMaxLines ?? null,
+        }),
         item.notes ?? null,
         Object.keys(pageOverrides).length ? JSON.stringify(pageOverrides) : null,
       );

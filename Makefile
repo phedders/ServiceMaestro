@@ -16,9 +16,10 @@ PACKAGE_BUNDLE_DIR ?= dist/package-bundle
 IMAGE_TAGS = --tag "$(IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest")
 PACKAGES_IMAGE_TAGS = --tag "$(PACKAGES_IMAGE):$(TAG)"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(PACKAGES_IMAGE):latest")
 STREAMER_IMAGE_TAGS = --tag "$(IMAGE):$(TAG)-streamer"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest-streamer")
+YTDLP_IMAGE_TAGS = --tag "$(IMAGE):$(TAG)-ytdlp"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest,$(TAG))), --tag "$(IMAGE):latest-ytdlp")
 BUN_IMAGE_TAGS = --tag "$(IMAGE):$(TAG)-bun"$(if $(and $(filter 1,$(PUBLISH_LATEST)),$(filter-out latest latest-bun,$(TAG))), --tag "$(IMAGE):latest-bun")
 
-.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages streamer streamer-ndi streamer-image deb desktop desktop-linux desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages appimages package-bundle package-bundle-contents package-bundle-image login publish publish-bun publish-all clean-gh-actions
+.PHONY: help image image-bun bun-linux av-ws-bridge av-ws-bridge-packages streamer streamer-ndi streamer-image ytdlp-image deb desktop desktop-linux desktop-windows desktop-macos server-packages server-deb server-rpm packages all-packages appimages package-bundle package-bundle-contents package-bundle-image login publish publish-bun publish-all clean-gh-actions
 
 help:
 	@printf '%s\n' \
@@ -31,6 +32,7 @@ help:
 		'  make streamer         Build the optional Service Maestro Streamer companion' \
 		'  make streamer-ndi     Build the streamer with NDI support (requires the NDI SDK)' \
 		'  make streamer-image   Build the optional streamer container image' \
+		'  make ytdlp-image      Build the optional yt-dlp YouTube import service image' \
 		'  make deb              Build the CLI Debian package' \
 		'  make server-packages  Build server .deb, .rpm and .src.rpm' \
 		'  make server-deb       Build the server Debian package' \
@@ -46,7 +48,7 @@ help:
 		'  make login            Log in to GHCR using GHCR_TOKEN or GITHUB_TOKEN' \
 		'  make publish          Build and push the app image (including the Bun image)' \
 		'  make publish-bun      Build and push the Bun image to GHCR' \
-		'  make publish-all      Build everything, push the app, Bun, streamer and package-bundle images to GHCR' \
+		'  make publish-all      Build everything, push the app, Bun, streamer, yt-dlp and package-bundle images to GHCR' \
 		'  make clean-gh-actions Delete older GitHub Actions runs (keeps the newest 4)' \
 		'' \
 		'Variables:' \
@@ -133,6 +135,16 @@ streamer-image:
 		--build-arg "SM_VERSION=$(TAG)" \
 		-f Dockerfile.streamer \
 		$(STREAMER_IMAGE_TAGS) \
+		.
+
+ytdlp-image:
+	@test -n "$(TAG)" || { echo "TAG is empty; set TAG=... or add a version to package.json"; exit 1; }
+	$(DOCKER) build \
+		--label "org.opencontainers.image.source=https://github.com/phedders/ServiceMaestro" \
+		--label "org.opencontainers.image.title=Service Maestro yt-dlp Import Service" \
+		--label "org.opencontainers.image.version=$(TAG)" \
+		-f Dockerfile.ytdlp \
+		$(YTDLP_IMAGE_TAGS) \
 		.
 
 deb:
@@ -236,7 +248,7 @@ publish-bun: image-bun
 	fi
 	@echo "Published $(IMAGE):$(TAG)-bun"
 
-publish-all: image image-bun streamer-image package-bundle package-bundle-image
+publish-all: image image-bun streamer-image ytdlp-image package-bundle package-bundle-image
 	git push
 	@TOKEN="$${GHCR_TOKEN:-$${GITHUB_TOKEN:-}}"; \
 	if [ -n "$$TOKEN" ]; then \
@@ -245,14 +257,16 @@ publish-all: image image-bun streamer-image package-bundle package-bundle-image
 	$(DOCKER) push "$(IMAGE):$(TAG)"
 	$(DOCKER) push "$(IMAGE):$(TAG)-bun"
 	$(DOCKER) push "$(IMAGE):$(TAG)-streamer"
+	$(DOCKER) push "$(IMAGE):$(TAG)-ytdlp"
 	$(DOCKER) push "$(PACKAGES_IMAGE):$(TAG)"
 	@if [ "$(PUBLISH_LATEST)" = "1" ] && [ "$(TAG)" != "latest" ]; then \
 		$(DOCKER) push "$(IMAGE):latest"; \
 		$(DOCKER) push "$(IMAGE):latest-bun"; \
 		$(DOCKER) push "$(IMAGE):latest-streamer"; \
+		$(DOCKER) push "$(IMAGE):latest-ytdlp"; \
 		$(DOCKER) push "$(PACKAGES_IMAGE):latest"; \
 	fi
-	@echo "Published $(IMAGE):$(TAG), $(IMAGE):$(TAG)-bun, $(IMAGE):$(TAG)-streamer and $(PACKAGES_IMAGE):$(TAG)"
+	@echo "Published $(IMAGE):$(TAG), $(IMAGE):$(TAG)-bun, $(IMAGE):$(TAG)-streamer, $(IMAGE):$(TAG)-ytdlp and $(PACKAGES_IMAGE):$(TAG)"
 
 # Delete older GitHub Actions runs, keeping the newest four.
 clean-gh-actions:
