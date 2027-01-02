@@ -18,6 +18,7 @@ export interface MatchingSongRow {
   verse_order: string | null;
   lyrics_markdown: number;
   priority: number;
+  source?: string | null;
   different_from_ids?: string | null;
   created_at: string;
   updated_at: string;
@@ -216,6 +217,7 @@ export function matchSummary(match: SongMatch): SongMatchSummary {
     copyright: song.copyright,
     ccli: song.ccli,
     key: song.key,
+    source: song.source ?? "manual",
     firstLines: firstLines(song.lyrics),
     score: match.score,
     priority: song.priority ?? 0,

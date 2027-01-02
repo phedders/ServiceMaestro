@@ -939,6 +939,7 @@ export default function MusiciansPage({
                                 <span className="muted">
                                   {alternative.author || "Unknown author"}
                                   {alternative.key ? ` · key ${alternative.key}` : ""}
+                                  {alternative.source ? ` · source ${alternative.source}` : ""}
                                 </span>
                               </button>
                             ))}

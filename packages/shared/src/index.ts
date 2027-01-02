@@ -2489,6 +2489,7 @@ export interface SongMatchSummary {
   copyright: string | null;
   ccli: string | null;
   key: string | null;
+  source?: string;
   firstLines: string;
   score: number;
   priority: number;
