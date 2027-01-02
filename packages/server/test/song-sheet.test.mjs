@@ -518,3 +518,59 @@ test("ignores page split hints in printable song and chord sheets", () => {
   const flatChords = data.chords.flatMap((line) => line.chords);
   assert.deepEqual(flatChords, ["F", "C"]);
 });
+
+
+test("joins SongSelect syllable split markers in printable song and chord sheets", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sm-song-splits-"));
+  const emptyEnv = path.join(dir, "empty.env");
+  const emptyConfig = path.join(dir, "config.yaml");
+  fs.writeFileSync(emptyEnv, "");
+  fs.writeFileSync(emptyConfig, "{}\n");
+
+  const script = `
+    const { songSheetLines, chordSheetLines } = await import(
+      process.env.SM_MODULE_BASE + "song-sheet.js"
+    );
+    const lyrics = [
+      "[Verse 1]",
+      "Now He reigns we will sing for - ev - er",
+      "Well-known grace and a - men",
+      "Now He [C]reigns we will [G]sing for - [D]ev - er",
+    ].join("\\n");
+    const chords = chordSheetLines(lyrics).map((line) => ({
+      text: line.text,
+      chords: line.chords.map((chord) => ({ index: chord.index, chord: chord.chord })),
+    }));
+    console.log(JSON.stringify({ words: songSheetLines(lyrics), chords }));
+  `;
+
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      SM_ENV_FILE: emptyEnv,
+      SM_CONFIG_FILE: emptyConfig,
+      SM_DATA_DIR: dir,
+      SM_GIT_ENABLED: "false",
+      SM_MODULE_BASE: moduleBase,
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const data = JSON.parse(result.stdout);
+  assert.deepEqual(data.words, [
+    "Now He reigns we will sing forever",
+    "Well-known grace and amen",
+    "Now He reigns we will sing forever",
+  ]);
+  const lyricLine = data.chords.find(
+    (line) =>
+      line.chords.length > 0 &&
+      line.text.startsWith("Now He reigns we will sing forever"),
+  );
+  assert.ok(lyricLine);
+  assert.deepEqual(lyricLine.chords, [
+    { index: 7, chord: "C" },
+    { index: 22, chord: "G" },
+    { index: 30, chord: "D" },
+  ]);
+});

@@ -138,6 +138,17 @@ function decodeEntities(value: string): string {
     .replace(/&#x0*27;/gi, "'");
 }
 
+// SongSelect stores syllable splits as spaced hyphens ("for - ev - er").
+// Display outputs hide those markers; print output should join the syllables
+// back into words instead of printing the markers.
+function removeSongSplitMarkers(value: string): string {
+  return value
+    .replace(/(\s+)(?=\[[^\]]*\]\s*-\s*)/g, "")
+    .replace(/(?<=\])\s*-\s*(?=\S)/g, "")
+    .replace(/(?<=\S)\s+-\s*(?=\[)/g, "")
+    .replace(/(?<=\S)\s+-\s+(?=\S)/g, "");
+}
+
 function plainLyricLine(value: string): string {
   return decodeEntities(
     value
@@ -236,7 +247,7 @@ export function songSheetLayout(lyrics: string): SongSheetLine[] {
       });
       continue;
     }
-    const text = plainLyricLine(raw);
+    const text = plainLyricLine(removeSongSplitMarkers(raw));
     if (!text) {
       const previous = lines[lines.length - 1];
       if (previous && (previous.text || previous.section)) {
@@ -350,13 +361,14 @@ export function chordSheetLines(lyrics: string): ChordSheetLine[] {
       continue;
     }
 
+    const cleanedRaw = removeSongSplitMarkers(raw);
     let text = "";
     const chords: Array<{ index: number; chord: string }> = [];
     let last = 0;
     const re = /\[([^\]]+)\]/g;
     let match: RegExpExecArray | null;
-    while ((match = re.exec(raw))) {
-      text += plainChordSegment(raw.slice(last, match.index));
+    while ((match = re.exec(cleanedRaw))) {
+      text += plainChordSegment(cleanedRaw.slice(last, match.index));
       const token = match[1].trim();
       if (isSongChordToken(token)) {
         chords.push({ index: text.length, chord: token });
@@ -365,7 +377,7 @@ export function chordSheetLines(lyrics: string): ChordSheetLine[] {
       }
       last = match.index + match[0].length;
     }
-    text += plainChordSegment(raw.slice(last));
+    text += plainChordSegment(cleanedRaw.slice(last));
     text = text.replace(/[ \t]+$/, "");
 
     if (!text && !chords.length) {

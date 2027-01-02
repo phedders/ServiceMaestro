@@ -2805,6 +2805,20 @@ class LiveService {
     this.setItem(nextItem);
   }
 
+  private saveActiveSetlistToGit(): void {
+    const setlistId = this.active?.setlistId;
+    if (!setlistId) return;
+    void import("./git-store.js")
+      .then(({ saveSetlistToGit }) => saveSetlistToGit(setlistId))
+      .catch(() => undefined);
+  }
+
+  private saveSongToGit(songId: string): void {
+    void import("./git-store.js")
+      .then(({ saveSongToGit }) => saveSongToGit(songId))
+      .catch(() => undefined);
+  }
+
   private persistItemMaxLines(item: SnapshotItem, value: number): void {
     const record = this.active;
     if (!record || !item.itemId) return;
@@ -2818,6 +2832,7 @@ class LiveService {
       );
     }
     this.persistSnapshotItems();
+    this.saveActiveSetlistToGit();
   }
 
   private rememberItemMaxLines(value: number): void {
@@ -2847,6 +2862,7 @@ class LiveService {
       );
     }
     this.persistSnapshotItems();
+    this.saveActiveSetlistToGit();
   }
 
   private renderCurrent(): void {
@@ -3186,6 +3202,7 @@ class LiveService {
         record.setlistId,
       );
     }
+    this.saveActiveSetlistToGit();
   }
 
   private persistItemPageOverrides(item: SnapshotItem): void {
@@ -3201,6 +3218,7 @@ class LiveService {
         record.setlistId,
       );
     }
+    this.saveActiveSetlistToGit();
   }
 
   private persistItemCachedBiblePages(item: SnapshotItem): void {
@@ -3219,6 +3237,7 @@ class LiveService {
         record.setlistId,
       );
     }
+    this.saveActiveSetlistToGit();
   }
 
   private persistSongPageOverrides(
@@ -3228,6 +3247,7 @@ class LiveService {
     db.prepare(
       "UPDATE songs SET page_overrides_json = ?, updated_at = ? WHERE id = ?",
     ).run(JSON.stringify(overrides), now(), songId);
+    this.saveSongToGit(songId);
   }
 
   private persistSnapshotItems(): void {
