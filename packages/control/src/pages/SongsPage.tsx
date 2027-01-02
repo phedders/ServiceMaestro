@@ -1497,13 +1497,6 @@ export default function SongsPage({
 
         </div>
 
-        <SongExternalLinksEditor
-          value={form.externalLinks}
-          onChange={(externalLinks) => setForm({ ...form, externalLinks })}
-          songTitle={form.title}
-          songAuthor={form.author}
-        />
-
         <div className="lyrics-field" ref={lyricsRef}>
           <span className="field-label">Lyrics and chords</span>
           {selectedSong && (
@@ -1962,6 +1955,13 @@ export default function SongsPage({
             <p className="muted">Save the song first, then attach PDF scores or tabs.</p>
           )}
         </div>
+
+        <SongExternalLinksEditor
+          value={form.externalLinks}
+          onChange={(externalLinks) => setForm({ ...form, externalLinks })}
+          songTitle={form.title}
+          songAuthor={form.author}
+        />
 
         <label className="songselect-info-field">
           SongSelect info

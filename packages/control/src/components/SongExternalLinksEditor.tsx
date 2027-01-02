@@ -214,6 +214,14 @@ export function SongExternalLinksEditor({
         <div className="external-links-search-buttons">
           <button
             type="button"
+            className="button small"
+            onClick={() => onChange([...value, { ...EMPTY_LINK }])}
+            title="Add another external link URL"
+          >
+            +URL
+          </button>
+          <button
+            type="button"
             className={`button ghost small ${provider === "youtube" ? "active" : ""}`}
             onClick={() =>
               provider === "youtube"
@@ -386,18 +394,6 @@ export function SongExternalLinksEditor({
             </div>
           );
         })}
-      </div>
-      <div className="external-link-actions">
-        <button
-          type="button"
-          className="button ghost small"
-          onClick={() => onChange([...value, { ...EMPTY_LINK }])}
-        >
-          + Add link
-        </button>
-        <span className="hint">
-          YouTube, Spotify or any other web link. Multiple links are supported.
-        </span>
       </div>
     </div>
   );
